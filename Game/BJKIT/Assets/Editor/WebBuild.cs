@@ -206,7 +206,7 @@ public static class WebBuild
         SetFloat(a, "m_Cascade2Split", 0.55f);   // of the 200 m shadow distance: near cascade 0-110 m
         SetInt(a, "m_SoftShadowQuality", 2);     // Medium
         SetBool(a, "m_RequireOpaqueTexture", false);
-        SetBool(a, "m_RequireDepthTexture", false);   // only the heat haze needed it; SSAO asks for its own depth
+        SetBool(a, "m_RequireDepthTexture", false);   // only the heat haze needed it; SSAO asks for its own depth (the lake shader needs none)
         SetBool(a, "m_AllowPostProcessAlphaOutput", true);
         SetInt(a, "m_HDRColorBufferPrecision", 1);   // 64 bits: a colour buffer with alpha
         a.ApplyModifiedPropertiesWithoutUndo();
