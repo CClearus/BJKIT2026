@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C-Boys Frontier logo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rye&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #c8302b;
+    --red-dark: #8f1f1c;
+    --ink: #2b1510;
+    --cream: #f5e6c8;
+    --gold: #e8a33d;
+    --sand: #f1d9b0;
+  }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: grid; place-items: center;
+    background: linear-gradient(#f6c98a 0%, #eaa26a 55%, #c9714a 100%);
+    font-family: Rye, Georgia, serif;
+    overflow: hidden;
+  }
+  .scene { position: relative; width: min(96vw, 1100px); }
+  .mesas { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: 30vh; z-index: 0; }
+  svg.logo { position: relative; z-index: 1; width: 100%; height: auto; display: block;
+             filter: drop-shadow(0 14px 18px rgba(60, 20, 10, .35)); }
+  .bar { position: fixed; top: 10px; right: 12px; z-index: 2; display: flex; gap: 8px; }
+  .bar button { font: 600 13px system-ui, sans-serif; padding: 6px 12px; border-radius: 8px;
+                border: 1px solid #0003; background: #fff8; cursor: pointer; }
+  body.dark { background: linear-gradient(#2a1612, #120a08); }
+</style>
+</head>
+<body>
+
+<svg class="mesas" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M0 300V190h70l20-30h110l15 30h60V120h40l15-25h120l15 25h30v70h90l20-40h130l20 40h80V170h50l15-35h120l15 35h60v30h110l20-45h100l15 45h70V300z" fill="#7a3f2e" opacity=".55"/>
+  <path d="M0 300V235h140l20-25h90l15 25h100v-45h60l12-20h100l12 20h50v45h160l18-30h110l18 30h120v-35h40l15-22h100l15 22h30v35h90l15-28h80l15 28h120V300z" fill="#4a2318"/>
+</svg>
+
+<div class="bar"><button id="bg">Dark background</button><button id="dl">Save SVG</button></div>
+
+<div class="scene">
+<svg class="logo" id="logo" viewBox="0 0 960 620" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="C-Boys Frontier">
+  <defs>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7e7b5"/>
+      <stop offset=".5" stop-color="#d9a64e"/>
+      <stop offset="1" stop-color="#9c6a26"/>
+    </linearGradient>
+    <linearGradient id="creamGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff6dc"/>
+      <stop offset="1" stop-color="#ecd5a6"/>
+    </linearGradient>
+    <linearGradient id="redGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dc3f38"/>
+      <stop offset="1" stop-color="#a82420"/>
+    </linearGradient>
+    <pattern id="rope" width="14" height="30" patternUnits="userSpaceOnUse" patternTransform="skewX(-25)">
+      <rect width="14" height="30" fill="#d8b274"/>
+      <rect width="5" height="30" fill="#a27a3c"/>
+    </pattern>
+    <!-- rough printed edge -->
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2"/>
+    </filter>
+    <path id="ray" d="M0 0 L-26 -520 L26 -520Z"/>
+  </defs>
+
+  <!-- sunburst -->
+  <g transform="translate(480 270)" fill="#fff3c4" opacity=".28">
+    <use href="#ray"/><use href="#ray" transform="rotate(30)"/><use href="#ray" transform="rotate(60)"/>
+    <use href="#ray" transform="rotate(90)"/><use href="#ray" transform="rotate(120)"/><use href="#ray" transform="rotate(150)"/>
+    <use href="#ray" transform="rotate(180)"/><use href="#ray" transform="rotate(210)"/><use href="#ray" transform="rotate(240)"/>
+    <use href="#ray" transform="rotate(270)"/><use href="#ray" transform="rotate(300)"/><use href="#ray" transform="rotate(330)"/>
+  </g>
+
+  <g filter="url(#rough)">
+
+    <!-- small top line -->
+    <g font-family="Rye, Georgia, serif" font-size="26" fill="#2b1510" text-anchor="middle" letter-spacing="5">
+      <text x="480" y="92">ICTP CODING CAMP · 2026</text>
+    </g>
+    <path d="M70 80h130M760 80h130" stroke="#2b1510" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- HORSESHOE "C" -->
+    <g>
+      <path d="M270.3 172A105 105 0 1 0 270.3 328" fill="none" stroke="#2b1510" stroke-width="76"/>
+      <path d="M270.3 172A105 105 0 1 0 270.3 328" fill="none" stroke="url(#brass)" stroke-width="58"/>
+      <path d="M270.3 172A105 105 0 1 0 270.3 328" fill="none" stroke="#2b1510" stroke-width="13"
+            stroke-linecap="round" stroke-dasharray="0 69" stroke-dashoffset="-34"/>
+      <path d="M270.3 172A121 121 0 1 0 270.3 328" fill="none" stroke="#fff6dc" stroke-opacity=".55" stroke-width="4"
+            transform="translate(-13 0)" opacity="0"/>
+      <path d="M262 160A92 92 0 0 0 112 250" fill="none" stroke="#fff6dc" stroke-opacity=".6" stroke-width="5" stroke-linecap="round"/>
+    </g>
+
+    <!-- rope hyphen -->
+    <g>
+      <rect x="318" y="236" width="74" height="30" rx="14" fill="#2b1510"/>
+      <rect x="322" y="240" width="66" height="22" rx="10" fill="url(#rope)"/>
+    </g>
+
+    <!-- BOYS wordmark: shadow, outline, fill -->
+    <g font-family="Rye, Georgia, serif" font-size="196" font-weight="700" text-anchor="start">
+      <text x="414" y="334" textLength="470" lengthAdjust="spacingAndGlyphs" fill="#8f1f1c" stroke="#8f1f1c" stroke-width="16" stroke-linejoin="round" transform="translate(7 9)">BOYS</text>
+      <text x="414" y="334" textLength="470" lengthAdjust="spacingAndGlyphs" fill="#2b1510" stroke="#2b1510" stroke-width="16" stroke-linejoin="round">BOYS</text>
+      <text x="414" y="334" textLength="470" lengthAdjust="spacingAndGlyphs" fill="url(#creamGrad)">BOYS</text>
+    </g>
+
+    <!-- bullet holes -->
+    <g>
+      <g transform="translate(468 232)"><circle r="12" fill="#2b1510" opacity=".25"/><circle r="7.5" fill="#1a0c08"/>
+        <path d="M-12 -4l-7-4M10 -8l6-7M4 11l3 8" stroke="#2b1510" stroke-width="2" stroke-linecap="round"/></g>
+      <g transform="translate(792 290)"><circle r="12" fill="#2b1510" opacity=".25"/><circle r="7.5" fill="#1a0c08"/>
+        <path d="M-11 5l-8 3M9 -9l7 -5M2 -12l-2 -8" stroke="#2b1510" stroke-width="2" stroke-linecap="round"/></g>
+    </g>
+
+    <!-- sheriff star with </> -->
+    <g transform="translate(884 120) rotate(12) scale(.8)">
+      <polygon points="0,-62 15,-21 59,-19 25,8 37,50 0,26 -37,50 -25,8 -59,-19 -15,-21" fill="#2b1510" stroke="#2b1510" stroke-width="12" stroke-linejoin="round"/>
+      <polygon points="0,-62 15,-21 59,-19 25,8 37,50 0,26 -37,50 -25,8 -59,-19 -15,-21" fill="url(#brass)"/>
+      <g fill="#2b1510">
+        <circle cx="0" cy="-64" r="8"/><circle cx="61" cy="-20" r="8"/><circle cx="38" cy="52" r="8"/>
+        <circle cx="-38" cy="52" r="8"/><circle cx="-61" cy="-20" r="8"/>
+      </g>
+      <text x="0" y="12" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-weight="700" font-size="22" fill="#2b1510">&lt;/&gt;</text>
+    </g>
+
+    <!-- FRONTIER banner -->
+    <g>
+      <!-- tails -->
+      <polygon points="96,424 210,424 210,512 96,512 128,468" fill="#2b1510" transform="translate(0 0)"/>
+      <polygon points="104,430 204,430 204,504 104,504 134,467" fill="#8f1f1c"/>
+      <polygon points="864,424 750,424 750,512 864,512 832,468" fill="#2b1510"/>
+      <polygon points="856,430 756,430 756,504 856,504 826,467" fill="#8f1f1c"/>
+      <!-- main -->
+      <rect x="170" y="408" width="620" height="88" rx="6" fill="#2b1510"/>
+      <rect x="178" y="416" width="604" height="72" rx="3" fill="url(#redGrad)"/>
+      <rect x="186" y="423" width="588" height="58" rx="2" fill="none" stroke="#f5e6c8" stroke-opacity=".7" stroke-width="2.5" stroke-dasharray="2 8" stroke-linecap="round"/>
+      <!-- stars -->
+      <g fill="#f5e6c8">
+        <polygon transform="translate(224 452) scale(.55)" points="0,-30 9,-9 31,-9 13,5 20,27 0,14 -20,27 -13,5 -31,-9 -9,-9"/>
+        <polygon transform="translate(736 452) scale(.55)" points="0,-30 9,-9 31,-9 13,5 20,27 0,14 -20,27 -13,5 -31,-9 -9,-9"/>
+      </g>
+      <g font-family="Rye, Georgia, serif" font-size="58" text-anchor="middle">
+        <text x="480" y="472" textLength="440" lengthAdjust="spacingAndGlyphs" fill="#2b1510" stroke="#2b1510" stroke-width="6" stroke-linejoin="round" transform="translate(2 3)">FRONTIER</text>
+        <text x="480" y="472" textLength="440" lengthAdjust="spacingAndGlyphs" fill="#f5e6c8">FRONTIER</text>
+      </g>
+    </g>
+
+    <!-- tagline -->
+    <g font-family="Rye, Georgia, serif" font-size="24" fill="#2b1510" text-anchor="middle" letter-spacing="4">
+      <text x="480" y="560">WANTED: YOUNG PROGRAMMERS</text>
+    </g>
+    <path d="M70 551h110M780 551h110" stroke="#2b1510" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>
+</div>
+
+<script>
+  document.getElementById('bg').onclick = function () {
+    document.body.classList.toggle('dark');
+    this.textContent = document.body.classList.contains('dark') ? 'Light background' : 'Dark background';
+  };
+  document.getElementById('dl').onclick = function () {
+    var s = new XMLSerializer().serializeToString(document.getElementById('logo'));
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' }));
+    a.download = 'c-boys-frontier-logo.svg';
+    a.click();
+  };
+</script>
+</body>
+</html>

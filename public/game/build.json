@@ -1,9 +1,9 @@
 {
-  "loader": "efd12988d653e6cd80b6beafbd5d0450.loader.js",
-  "data": "d7fa54e5cfe27bfcb809dd87e575012a.data",
+  "loader": "61cfc94a7331ae705fd2b9656f757ff6.loader.js",
+  "data": "548c9c4ff8ba7f71c8c2144e53a45381.data",
   "framework": "365416c45aa3274f5cb5be957a1ac7ba.framework.js",
-  "code": "5cbaf7a44c3422f99fec84c128a00e1f.wasm",
+  "code": "ce41d61a2788c0efe5c8111c11edd4ff.wasm",
   "productName": "BJKIT",
   "productVersion": "0.1.0",
-  "builtAt": "2026-11-27T22:45:26"
+  "builtAt": "2026-11-30T20:20:01"
 }

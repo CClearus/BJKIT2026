@@ -5,12 +5,8 @@
   "difficulty": "0",
   "madeBy": [
     {
-      "name": "รัฐบาล ICTP รุ่น 67",
-      "avatar": ""
-    },
-    {
       "name": "คณะบริหารเมิอง cspro",
-      "avatar": ""
+      "rank": ""
     }
   ],
   "timeLimit": 1,
@@ -58,5 +54,11 @@
     }
   ],
   "createdAt": "2026-11-22T17:21:19.123Z",
-  "updatedAt": "2026-11-26T08:17:12.208Z"
+  "updatedAt": "2026-11-30T13:28:24.324Z",
+  "reviewedBy": [
+    {
+      "name": "รัฐบาล ICTP รุ่น 67",
+      "rank": ""
+    }
+  ]
 }
