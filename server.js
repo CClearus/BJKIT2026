@@ -28,6 +28,13 @@ const ON_VERCEL = !!process.env.VERCEL;
 const REMOTE_JUDGE = process.env.COMPILE_API || '';   // optional: a Piston-compatible execute API
 const SANDBOX_JUDGE = ON_VERCEL && !REMOTE_JUDGE;     // default on Vercel: gcc inside a Vercel Sandbox
 let DATA_DIR = path.join(__dirname, 'data');
+// DATA_DIR=<folder outside the app> keeps logins, progress and edits when the app is redeployed (Hostinger replaces the app folder
+// on every deploy). On the first start the folder is filled from the bundled data/.
+if (!ON_VERCEL && process.env.DATA_DIR) {
+  const wanted = path.resolve(process.env.DATA_DIR);
+  if (!fs.existsSync(wanted)) fs.cpSync(DATA_DIR, wanted, { recursive: true });
+  DATA_DIR = wanted;
+}
 if (ON_VERCEL) {
   const tmpData = path.join(os.tmpdir(), 'bjkit-data');
   if (!fs.existsSync(tmpData)) fs.cpSync(DATA_DIR, tmpData, { recursive: true });
@@ -374,6 +381,17 @@ function partStage(problem, files, part) {
 
 // =============== compiler ===============
 
+// Which C compiler to use: gcc if there is one, else g++ told to treat the files as C (`-x c`), as on Hostinger Cloud hosting,
+// where only g++ is installed. Without a static libc, -static is dropped there.
+const GCC = (() => {
+  const works = (c) => { const r = require('child_process').spawnSync(compilerPath(c), ['--version'], { timeout: 10000 }); return !r.error && r.status === 0; };
+  if (works('gcc')) return { cmd: 'gcc', pre: [], noStatic: false };
+  if (works('g++')) return { cmd: 'g++', pre: ['-x', 'c'], noStatic: true };
+  return { cmd: 'gcc', pre: [], noStatic: false };
+})();
+// Compiled programs run from here. Some hosts mount /tmp without permission to run programs: set JUDGE_TMP to another folder.
+const WORK_BASE = process.env.JUDGE_TMP ? path.resolve(process.env.JUDGE_TMP) : os.tmpdir();
+
 function compilerPath(name) {
   const local = path.join(LOCAL_GCC_BIN, name + (IS_WIN ? '.exe' : ''));
   return fs.existsSync(local) ? local : name;
@@ -594,7 +612,8 @@ async function compileAndRun(args) {
 
 async function localCompileAndRun({ stages, inputs, lang, timeLimitMs, maxOutputs = [], deadline = Infinity }) {
   const cfg = LANGS[lang] || LANGS.c;
-  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'webgcc-'));
+  await fsp.mkdir(WORK_BASE, { recursive: true });
+  const dir = await fsp.mkdtemp(path.join(WORK_BASE, 'webgcc-'));
   try {
     const exes = [];
     const messages = [];
@@ -605,8 +624,8 @@ async function localCompileAndRun({ stages, inputs, lang, timeLimitMs, maxOutput
       for (const f of [...(st.headers || []), ...st.sources]) await fsp.writeFile(path.join(sub, f.name), f.code);
       const exe = path.join(sub, IS_WIN ? 'prog.exe' : 'prog');
       const compile = await runProcess(
-        compilerPath(cfg.compiler),
-        [...cfg.flags, ...st.sources.map((f) => f.name), '-o', exe, ...cfg.libs],
+        compilerPath(GCC.cmd),
+        [...cfg.flags.filter((f) => !(GCC.noStatic && f === '-static')), ...GCC.pre, ...st.sources.map((f) => f.name), '-o', exe, ...cfg.libs],
         { cwd: sub, timeoutMs: LIMITS.compileTimeoutMs },
       );
       if (compile.error === 'not-found') {
@@ -791,7 +810,7 @@ let gccVersion = null;
 async function detectGcc() {
   if (SANDBOX_JUDGE) return gccVersion = 'gcc in a Vercel Sandbox';
   if (REMOTE_JUDGE) return gccVersion = 'online runner (Piston, gcc)';
-  const r = await runProcess(compilerPath('gcc'), ['--version'], { timeoutMs: 10000 });
+  const r = await runProcess(compilerPath(GCC.cmd), ['--version'], { timeoutMs: 10000 });
   gccVersion = r.code === 0 ? r.stdout.split('\n')[0].trim() : null;
   return gccVersion;
 }

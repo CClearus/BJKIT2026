@@ -37,3 +37,13 @@ Notes:
 - **Nothing is saved between requests.** The bundled `data/` is copied to `/tmp` when a function instance starts. Logins, the example problems and tests always work, but clan progress, hints, saved code, admin edits and uploads live only as long as that instance and are not shared between instances. For a real camp use a normal server (`deploy/`) or add a database.
 - Logins are signed cookies, so "a new login ends the old one" no longer applies.
 - Do not store the real student list in a repo that is deployed this way.
+
+## Hosting on Hostinger Cloud (Node.js app)
+
+Tested on the Cloud Startup plan. Deploy the folder as a Node.js app (entry file `server.js`, Node 22) from hPanel, the Hostinger CLI, or the Hostinger MCP. The server has GCC 11 as `g++` but no `gcc` command, so the site compiles C with `g++ -x c` automatically (no `-static`, which needs a static libc). A compile plus run takes about 0.1 s.
+
+Environment variables to set on the Node.js app:
+
+- `ADMIN_PASSWORD` - the admin page password.
+- `DATA_DIR` - a folder **outside** the app, e.g. `/home/<user>/bjkit-test-data`. Hostinger replaces the app folder on every deploy, so anything written there would be lost. The folder is filled from the bundled `data/` on the first start; later deploys keep the data in it (so changes to the bundled `data/` do not reach it: edit through the admin page, or delete the folder to start again).
+- `JUDGE_TMP` - a folder where compiled programs may run, e.g. `/home/<user>/bjkit-judge-work`. `/tmp` on this host does not allow running programs.
