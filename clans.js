@@ -18,6 +18,13 @@ const CLANS = [
   { id: 'khrutha', no: 6, name: 'Khrutha', thai: 'ครุฑา', color: '#E5675A' },
 ];
 const CLAN_IDS = new Set(CLANS.map((c) => c.id));
+// Every clan has Team A and Team B (3 students each). Everything below is kept PER TEAM, under the key "erawan-a":
+// cleared missions, score, money, hints, shared code and the Player 1 / Player 2 picks. The clan is only the name, colour and logo.
+const TEAMS = CLANS.flatMap((c) => ['a', 'b'].map((t) => ({
+  ...c, id: `${c.id}-${t}`, clan: c.id, team: t, name: `${c.name} · Team ${t.toUpperCase()}`, thai: `${c.thai} · ทีม ${t.toUpperCase()}`,
+})));
+const TEAM_IDS = new Set(TEAMS.map((t) => t.id));
+const clanIdOf = (teamId) => String(teamId || '').replace(/-[ab]$/, '');
 
 // Points for a mission (never shown per mission, only the clan's total).
 // Normal missions: points × the share of hidden tests passed in the clan's best Submit, rounded down
@@ -27,7 +34,9 @@ const POINTS = { 0: 0, 1: 5, 2: 20, 3: 30, 4: 60, 5: 120, 6: 200 };   // level 0
 const SPECIAL_FIRST = 50;
 const SPECIAL_LATER = 20;
 const HINTS_PER_CLAN = 3;
-const CODE_SLOTS = ['p1', 'p2', 'c'];   // co-op: Player 1 / Player 2 boxes; solo: the one box
+// co-op: Player 1 / Player 2 boxes; solo: the one box. The 4D matrix mission (maze.js) keeps one box per player
+// per stage: p1s1 ... p2s9 (a player's own code only; the server never sends the partner's).
+const CODE_SLOTS = ['p1', 'p2', 'c', ...['p1', 'p2'].flatMap((p) => Array.from({ length: 10 }, (_, i) => `${p}s${i}`))];
 
 let STATE_FILE, CODE_FILE;
 // clanId -> { solved: {pid: iso}, progress: {pid: {passed, total}}, suites: {pid: {team|p1|p2: {passed, total}}},
@@ -67,6 +76,12 @@ function clanOf(req) {
   const u = students.userOf(req);
   return u && CLAN_IDS.has(u.clan) ? u.clan : null;
 }
+// The key of the logged-in student's TEAM ("khrutha-b"): what progress, hints, code and parts are stored under.
+function teamOf(req) {
+  const u = students.userOf(req);
+  const id = u && CLAN_IDS.has(u.clan) ? `${u.clan}-${u.team === 'b' ? 'b' : 'a'}` : null;
+  return id && TEAM_IDS.has(id) ? id : null;
+}
 
 /* ---------- score ---------- */
 // Special missions: which clan cleared each one first.
@@ -75,7 +90,7 @@ function firstClears(problems) {
   for (const p of problems) {
     if (p.difficulty !== 'special') continue;
     let best = null;
-    for (const c of CLANS) {
+    for (const c of TEAMS) {
       const at = state[c.id] && state[c.id].solved[p.id];
       if (at && (!best || at < best.at)) best = { id: c.id, at };
     }
@@ -130,6 +145,10 @@ function recordSubmit(id, pid, passed, total, accepted, sets = {}) {
   if (accepted && !s.solved[pid]) s.solved[pid] = new Date().toISOString();
   persist('state');
 }
+
+// The clan's best result per test set of a mission ({ team|p1|p2|s1..: { passed, total } }); the maze mission uses s1..sN.
+const suitesOf = (id, pid) => ((state[id] && state[id].suites && state[id].suites[pid]) || {});
+const hintRevealed = (id, pid, scope) => !!(state[id] && state[id].revealed && state[id].revealed[`${pid}:${scope}`]);
 
 /* ---------- hints: one pool per clan; a revealed hint is open to the whole clan ---------- */
 const hintKey = (pid, scope) => `${pid}:${scope}`;
@@ -230,11 +249,12 @@ function freeRole(id, pid, part) {
 /* ---------- what a clan member's browser needs ---------- */
 function stateFor(id, problems) {
   const firsts = firstClears(problems);
-  if (!id) return { clan: null, firsts };
+  const firstClan = Object.fromEntries(Object.entries(firsts).map(([pid, t]) => [pid, clanIdOf(t)]));   // the pages show the first CLAN
+  if (!id) return { clan: null, firsts: firstClan };
   const s = clanState(id);
   const ids = new Set(problems.map((p) => p.id));
   return {
-    clan: id,
+    clan: clanIdOf(id), team: id.slice(-1), teamId: id,
     score: scoreOf(id, problems, firsts),
     money: moneyOf(id, problems, firsts),
     solved: Object.keys(s.solved).filter((pid) => ids.has(pid)),
@@ -244,7 +264,7 @@ function stateFor(id, problems) {
     started: Object.keys(code[id] || {}).filter((pid) => ids.has(pid)),
     hintsLeft: hintsLeft(id),
     revealed: Object.keys(s.revealed),
-    firsts,
+    firsts: firstClan,
   };
 }
 
@@ -255,7 +275,7 @@ function overview(problems) {
   return {
     points: { ...POINTS, specialFirst: SPECIAL_FIRST, specialLater: SPECIAL_LATER },
     hintsPerClan: HINTS_PER_CLAN,
-    clans: CLANS.map((c) => {
+    clans: TEAMS.map((c) => {
       const s = state[c.id] || blank();
       return {
         ...c,
@@ -281,7 +301,7 @@ function reset(id) {
 function resetAll() {
   const now = Date.now();
   state = {};
-  for (const c of CLANS) state[c.id] = { ...blank(), resetAt: now };
+  for (const c of TEAMS) state[c.id] = { ...blank(), resetAt: now };
   code = {};
   persist('state');
   persist('code');
@@ -289,6 +309,6 @@ function resetAll() {
 const resetAtOf = (id) => (state[id] && state[id].resetAt) || 0;
 
 module.exports = {
-  CLANS, CODE_SLOTS, load, clanOf, recordSubmit, useHint, hintsLeft, getCode, putCode, stateFor, overview, reset, resetAll, resetAtOf, addMoney,
+  CLANS, TEAMS, CODE_SLOTS, load, clanOf, teamOf, recordSubmit, suitesOf, hintRevealed, useHint, hintsLeft, getCode, putCode, stateFor, overview, reset, resetAll, resetAtOf, addMoney,
   roleOf, rolesFor, touchRole, takeRole, leaveRole, freeRole,
 };

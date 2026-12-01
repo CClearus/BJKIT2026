@@ -115,7 +115,7 @@
         clan.className = 'acc-clan';
         const logo = document.createElement('img');
         logo.src = this.logo(c.id); logo.alt = '';
-        clan.append(logo, c.thai);
+        clan.append(logo, c.thai + (u.team ? ` · ทีม ${String(u.team).toUpperCase()}` : ''));
         who.appendChild(clan);
       }
       const out = document.createElement('button');

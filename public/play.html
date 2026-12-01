@@ -767,6 +767,8 @@ async function loadProblemList() {
   // Missions are chosen on the map; this page only shows the one in the link.
   const wanted = new URLSearchParams(location.hash.slice(1)).get('problem') || store.get('problem');
   const first = problems.find((p) => p.id === wanted) || problems[0];
+  // the 4D matrix mission has its own page (two mazes, one clock)
+  if (first && first.engine === 'maze') { location.replace('maze.html' + location.hash); return; }
   $('empty').hidden = !!first;
   $('paper').hidden = !first;
   if (first) await openProblem(first.id);

@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.png">
+<title>4D matrix</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=Sarabun:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="css/theme.css">
+<script src="js/loader.js"></script>
+<link rel="stylesheet" href="css/paper.css">
+<link rel="stylesheet" href="css/editor.css">
+<style>
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  .back-map { padding: 5px 11px; font-weight: 600; font-size: .88rem; }
+  .mission-name { margin: 0; min-width: 0; font: 700 1.05rem/1.3 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* "shared with your clan" badge in the code toolbar */
+  .sync { display: none; align-items: center; gap: 6px; font: 600 .76rem var(--font-ui); color: var(--muted); }
+  .sync.on { display: inline-flex; }
+  .sync .logo { width: 18px; height: 18px; border-radius: 5px; padding: 2px; background: var(--clan, var(--muted)); }
+  .sync .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); transition: background .2s; }
+  .sync.saving .dot { background: var(--lv3); }
+  .sync.offline .dot { background: var(--err); }
+  .hint-count {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; cursor: default;
+    font: 600 .85rem var(--font-ui); border: 1px solid color-mix(in srgb, var(--lv3) 45%, var(--border));
+    background: color-mix(in srgb, var(--lv3) 10%, transparent);
+  }
+  .hint-count.empty { opacity: .55; }
+  .hint-count .vb { width: 18px; height: 18px; display: block; }
+  .hint-count.empty .vb { filter: grayscale(1); }
+  .hint-count.bump { animation: hintBump .45s ease-out; }
+  @keyframes hintBump { 30% { transform: scale(1.18); } }
+
+  /* problem | splitter | code  (the outer frame from the sketch) */
+  .workspace {
+    flex: 1; min-height: 0; display: grid;
+    grid-template-columns: minmax(280px, var(--left, 50%)) 10px minmax(320px, 1fr);
+    padding: 14px 16px 16px;
+  }
+  .problem-pane { min-height: 0; overflow: auto; padding: 4px 6px 24px 0; scroll-behavior: smooth; }
+  .empty { max-width: 520px; margin: 12vh auto; text-align: center; color: var(--muted); }
+  .empty h2 { color: var(--text); margin: 0 0 6px; }
+
+  .splitter { position: relative; touch-action: none; cursor: col-resize; }
+  .splitter::after { content: ""; position: absolute; top: 30%; bottom: 30%; left: 3px; width: 4px; border-radius: 3px; background: var(--border); transition: background .15s; }
+  .splitter:hover::after, .splitter.dragging::after { background: var(--accent); }
+
+  /* code card: toolbar on top, then a scrolling column of boxes (output, player 1, player 2) */
+  .code-pane {
+    min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+  }
+  .code-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .code-toolbar .file { font: 600 .82rem var(--font-mono); color: var(--muted); }
+  .code-toolbar button { padding: 5px 10px; font-size: .88rem; }
+  .code-toolbar button.submit { background: var(--ok); border-color: var(--ok); color: var(--bg); font-weight: 600; }
+  .code-toolbar button.submit:disabled { background: var(--surface); color: var(--muted); border-color: var(--border); }
+  .code-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; scroll-behavior: smooth; }
+
+  /* a box with a header you can click to minimize it */
+  .box { --pc: var(--accent); border: 1px solid var(--border); border-radius: 10px; background: var(--code-bg); overflow: hidden; flex: none; }
+  .box-head {
+    display: flex; align-items: center; gap: 8px; padding: 0 10px 0 0;
+    background: color-mix(in srgb, var(--pc) 7%, var(--surface)); border-top: 3px solid var(--pc);
+    font: 600 .82rem var(--font-ui); color: var(--text);
+  }
+  .box-head:hover { background: color-mix(in srgb, var(--pc) 13%, var(--surface)); }
+  .box-toggle {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 7px 0 7px 12px;
+    border: 0; border-radius: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  }
+  .box-toggle:active { transform: none; }
+  .box-head .chev { display: inline-block; width: 1em; color: var(--muted); transition: transform .18s; }
+
+  /* each player's own test results, e.g. PPFX, at the right of their header */
+  .pmarks { display: flex; gap: 2px; font: 700 .78rem/1 var(--font-mono); }
+  .pmarks span {
+    --c: var(--muted); position: relative; cursor: help;
+    display: inline-flex; align-items: center; justify-content: center; width: 1.35em; height: 1.5em; border-radius: 4px;
+    color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+    animation: markIn .2s ease-out backwards;
+  }
+  .pmarks span::after {
+    content: attr(data-tip); position: absolute; right: 0; top: calc(100% + 6px); z-index: 10;
+    opacity: 0; pointer-events: none; white-space: nowrap; transition: opacity .12s;
+    font: 500 .72rem/1.35 var(--font-ui); color: var(--bg); background: var(--text); padding: 3px 7px; border-radius: 6px;
+  }
+  .pmarks span:hover::after { opacity: 1; }
+  .pmarks .pending { font: 500 .74rem var(--font-ui); color: var(--muted); }
+  .pmarks .m-P { --c: var(--ok); } .pmarks .m-F { --c: var(--err); } .pmarks .m-B { --c: var(--muted); }
+  .pmarks .m-T { --c: var(--lv3); } .pmarks .m-X { --c: var(--lv5); } .pmarks .m-E { --c: var(--lv4); }
+  .pmarks .m-O { --c: var(--lv6); } .pmarks .m-C { --c: var(--syn-type); } .pmarks .m-S { --c: var(--muted); }
+  .box.solo .pmarks { display: none; }
+
+  .box.min .box-head .chev { transform: rotate(-90deg); }
+  .box-head .name { color: var(--pc); }
+  .box-head .file { font: 500 .75rem var(--font-mono); color: var(--muted); }
+  .box-head .right { margin-left: auto; font-weight: 600; }
+  .box-body { border-top: 1px solid var(--border); }
+  .box.min .box-body { display: none; }
+  .box.pl1 { --pc: var(--p1); }
+  .box.pl2 { --pc: var(--p2); }
+  .box.solo { --pc: var(--accent); }
+  .box.out-box { --pc: var(--muted); }
+
+  /* editors grow with the code; the column scrolls */
+  .editor-wrap { position: relative; }
+  .editor-wrap .CodeMirror { height: auto; }
+  .editor-wrap .CodeMirror-scroll { min-height: 260px; }
+  .box.pl1 .CodeMirror-activeline-gutter .CodeMirror-linenumber, .box.pl2 .CodeMirror-activeline-gutter .CodeMirror-linenumber { color: var(--pc); }
+  .box.pl1 .smooth-caret .bar, .box.pl2 .smooth-caret .bar { background: var(--pc); box-shadow: 0 0 6px color-mix(in srgb, var(--pc) 60%, transparent); }
+  textarea.plain {
+    display: block; width: 100%; min-height: 260px; font: 14px/1.6 var(--font-mono); background: var(--code-bg); color: var(--syn-text);
+    border: 0; resize: vertical; padding: 10px; outline: none;
+  }
+  textarea.plain::selection { background: var(--sel); }
+
+  /* output (the long box above player 1) */
+  #output { margin: 0; padding: 10px 12px; max-height: 42vh; overflow: auto; font: 13px/1.55 var(--font-mono); white-space: pre-wrap; word-break: break-word; color: var(--syn-text); }
+  #output .placeholder { color: var(--muted); font-family: var(--font-ui); }
+  #output .section { color: var(--muted); font-weight: 600; display: block; margin-top: 8px; font-family: var(--font-ui); font-size: .78rem; }
+  #output .section:first-child { margin-top: 0; }
+  .case-res { border-left: 3px solid var(--c, var(--border)); padding: 2px 0 2px 10px; margin: 0 0 10px; }
+  .case-res:last-child { margin-bottom: 0; }
+  .case-res.pass { --c: var(--ok); } .case-res.fail { --c: var(--err); } .case-res.info { --c: var(--accent); }
+  .case-res .ctitle { font: 600 .84rem var(--font-ui); color: var(--c); }
+  .case-res .ctime { font: .75rem var(--font-ui); color: var(--muted); margin-left: 6px; }
+
+  /* judge result: one symbol per hidden test, e.g. PPF-T */
+  .judge-score { font: 700 1.05rem var(--font-ui); margin: 0 0 8px; }
+  .judge-marks { display: flex; flex-wrap: wrap; gap: 3px; font: 700 1.25rem/1 var(--font-mono); margin-bottom: 12px; padding-bottom: 26px; }
+  .judge-marks span {
+    --c: var(--muted);
+    position: relative; cursor: help;
+    display: inline-flex; align-items: center; justify-content: center; width: 1.45em; height: 1.6em; border-radius: 5px;
+    color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent);
+    opacity: 0; transform: translateY(5px) scale(.9); animation: markIn .22s ease-out forwards;
+    transition: box-shadow .12s;
+  }
+  .judge-marks span:hover { box-shadow: 0 0 0 2px var(--c); }
+  /* (#output prefix so these win over the grey default above) */
+  #output .m-P { --c: var(--ok); }          /* passed: green */
+  #output .m-F { --c: var(--err); }         /* failed: red */
+  #output .m-B { --c: var(--muted); }       /* - blank: grey */
+  #output .m-T { --c: var(--lv3); }         /* time limit: yellow */
+  #output .m-X { --c: var(--lv5); }         /* crashed: deep red */
+  #output .m-E { --c: var(--lv4); }         /* error exit: orange */
+  #output .m-O { --c: var(--lv6); }         /* output too long: purple */
+  #output .m-C { --c: var(--syn-type); }    /* compile error: blue */
+  #output .m-S { --c: var(--muted); }       /* skipped: grey */
+  @keyframes markIn { to { opacity: 1; transform: none; } }
+  .judge-marks span::after {
+    content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 10;
+    transform: translateY(-3px); opacity: 0; pointer-events: none; white-space: nowrap;
+    font: 500 .74rem/1.35 var(--font-ui); color: var(--bg); background: var(--text);
+    padding: 4px 8px; border-radius: 6px; box-shadow: var(--shadow); transition: opacity .12s, transform .12s;
+  }
+  .judge-marks span:hover::after { opacity: 1; transform: none; }
+  .judge-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font: .76rem/1.5 var(--font-ui); color: var(--muted); }
+  .judge-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .judge-legend b { font: 700 .8rem var(--font-mono); color: var(--c); }
+
+  /* test cases pop-up */
+  .modal-back {
+    position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .55);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+    animation: fadeIn .15s ease-out;
+  }
+  .modal {
+    width: min(760px, 100%); max-height: min(86vh, 900px); display: flex; flex-direction: column;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.4);
+    animation: popUp .18s ease-out;
+  }
+  @keyframes fadeIn { from { opacity: 0; } }
+  @keyframes popUp { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+  .modal-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 4px; }
+  .modal-head h2 { font-size: 1.05rem; margin: 0; }
+  .modal-head .icon-btn { margin-left: auto; }
+  .modal-sub { margin: 0; padding: 0 16px 10px; color: var(--muted); font-size: .84rem; }
+  .cases { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .case { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--surface-2); animation: popUp .15s ease-out; }
+  .case-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: .82rem; font-weight: 600; color: var(--muted); }
+  .case-head .tag { font-size: .7rem; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .case-head button { margin-left: auto; padding: 2px 8px; font-size: .8rem; }
+  .case-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .case label { display: block; font-size: .72rem; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
+  .case textarea { width: 100%; min-height: 76px; resize: vertical; font: 13px/1.5 var(--font-mono); background: var(--code-bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; }
+  .modal-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .modal-foot .spacer { flex: 1; }
+  .modal-foot .tip { font-size: .76rem; color: var(--muted); }
+
+  /* shortcuts popover */
+  #shortcuts {
+    position: absolute; right: 10px; top: 48px; z-index: 20;
+    width: min(380px, calc(100% - 20px)); max-height: 70%; overflow: auto;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.25); padding: 12px 14px;
+    opacity: 0; transform: translateY(-6px) scale(.98); pointer-events: none;
+    transition: opacity .16s ease, transform .16s ease;
+  }
+  #shortcuts.open { opacity: 1; transform: none; pointer-events: auto; }
+  #shortcuts h2 { font-size: .9rem; margin: 0 0 8px; }
+  #shortcuts dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: .84rem; }
+  #shortcuts dt { white-space: nowrap; }
+  #shortcuts dd { margin: 0; color: var(--muted); }
+
+  @media (max-width: 900px) {
+    html, body { height: auto; }
+    body { display: block; overflow: auto; }
+    .workspace { grid-template-columns: 1fr; grid-template-rows: auto auto; gap: 14px; }
+    .splitter { display: none; }
+    .problem-pane { overflow: visible; padding: 0; }
+    .code-pane { height: 88vh; }
+  }
+  @media (max-width: 560px) { .case-grid { grid-template-columns: 1fr; } }
+  .topbar .acc-out, .topbar .acc-clan { display: none; }
+  .clan-logo {
+    flex: none; width: 44px; height: 44px; padding: 7px; border-radius: 11px;
+    background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .09) 0 2px, transparent 2px 7px), var(--clan);
+  }
+  .clan-logo[hidden] { display: none; }
+
+  /* co-op in a clan: each player box shows who has it next to the file name ("· Somchai"),
+     and a free part's box is blurred with a Choose button on it */
+  .code-area { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .code-area > .code-scroll { flex: 1; }
+  .box-head .pname { font: 400 .76rem var(--font-ui); color: var(--muted); white-space: nowrap; }
+  .box-head .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 16em; }
+  .part-act { display: inline-flex; gap: 4px; }
+  .part-act button { padding: 2px 9px; font-size: .76rem; border-radius: 6px; background: transparent; }
+  .part-act button.danger:hover { border-color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
+  .box-body { position: relative; }
+  .box.covered .editor-wrap { filter: blur(6px); pointer-events: none; user-select: none; }
+  .box-cover {
+    position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    background: color-mix(in srgb, var(--code-bg) 45%, transparent);
+  }
+  .bc-text { margin: 0; font: 500 .88rem var(--font-ui); color: var(--muted); }
+  .bc-btn {
+    padding: 7px 22px; font: 600 .92rem var(--font-ui); border-radius: 8px;
+    background: var(--pc); border-color: var(--pc); color: var(--bg);
+  }
+  .bc-btn:hover { border-color: var(--text); }
+  .bc-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  /* boxes you can't type in */
+  .ro-tag { font: 400 .76rem var(--font-ui); color: var(--muted); }
+  .box.readonly .CodeMirror, .box.readonly textarea.plain { opacity: .82; }
+  .box.readonly .CodeMirror-cursors { display: none; }
+
+  /* ---- 4D matrix extras ---- */
+  /* the sub-problems: circles joined by lines (1 - 2 - 3) */
+  .stagenav { display: inline-flex; align-items: center; margin-left: 12px; }
+  .stagenav .lbl { font: 600 .8rem var(--font-ui); color: var(--muted); margin-right: 8px; }
+  .stagenav button { position: relative; width: 32px; height: 32px; margin-left: 22px; padding: 0; border-radius: 50%; border: 2px solid var(--text); background: transparent; font: 700 .9rem var(--font-mono); }
+  .stagenav .lbl + button { margin-left: 0; }
+  .stagenav button ~ button::before { content: ""; position: absolute; right: 100%; top: 50%; width: 22px; height: 2px; background: var(--border); }
+  .stagenav button.done { border-color: var(--ok); color: var(--ok); }
+  .stagenav button.done + button::before { background: var(--ok); }
+  .stagenav button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .stagenav button.locked { opacity: .45; border-style: dashed; cursor: not-allowed; }
+  .floorwrap { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 16px; padding: 12px 12px 4px; }
+  .ob-code { margin: 0; padding: 10px 12px; max-height: 40vh; overflow: auto; font: 13px/1.55 var(--font-mono); white-space: pre; color: var(--text); background: var(--code-bg); }
+  canvas#floor { max-width: 100%; }
+  .floor-cap { font: .76rem var(--font-ui); color: var(--muted); }
+  .scrubrow { display: flex; align-items: center; gap: 10px; padding: 0 14px 6px; }
+  .scrubrow input { flex: 1; accent-color: var(--accent); }
+  .scrubrow .tick { font: 600 .8rem var(--font-mono); color: var(--muted); white-space: nowrap; }
+  .legend { padding: 0 14px 10px; font: .74rem var(--font-ui); color: var(--muted); }
+  .legend b { font-family: var(--font-mono); color: var(--text); }
+  .legend .sw { display: inline-block; width: 12px; height: 12px; margin: 0 3px -2px 0; border: 1px solid color-mix(in srgb, var(--text) 45%, transparent); }
+  #result { padding: 8px 14px 12px; border-top: 1px solid var(--border); font: .88rem/1.5 var(--font-ui); }
+  #result[hidden] { display: none; }
+  #result .banner { margin: 0 0 4px; font: 700 .98rem var(--font-ui); }
+  #result .banner.ok { color: var(--ok); } #result .banner.err { color: var(--err); }
+  #result pre { margin: 6px 0 0; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; font: .8rem/1.45 var(--font-mono); white-space: pre-wrap; max-height: 160px; overflow: auto; }
+  #result .notes { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: .82rem; }
+  #result .next { margin-top: 8px; }
+  .lines { font: 600 .8rem var(--font-mono); color: var(--muted); }
+  .lines.over { color: var(--err); }
+  .fake { margin: 0; padding: 12px; min-height: 96px; font: 13px/1.6 var(--font-mono); color: var(--muted); }
+  .box[hidden] { display: none; }
+  .code-toolbar button[disabled] { opacity: .5; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="btn back-map" id="back-map" href="./" title="Back to the problem map (your code is saved)">← Map</a>
+  <h1 class="mission-name" id="mission-name"></h1>
+  <nav class="stagenav" id="stagenav" aria-label="Stages"></nav>
+  <span class="spacer"></span>
+  <span class="hint-count" id="hint-count" title="Hints left: use one to reveal a hint"></span>
+  <span id="account"></span>
+  <img class="clan-logo" id="clan-logo" alt="" hidden>
+</header>
+
+<main class="workspace" id="workspace">
+  <section class="problem-pane" id="problem-pane">
+    <article class="paper" id="paper"></article>
+  </section>
+
+  <div class="splitter" id="split-v" role="separator" aria-orientation="vertical" aria-label="Resize panels"></div>
+
+  <section class="code-pane">
+    <div class="code-toolbar">
+      <span class="file" id="filename">step.c</span>
+      <span class="lines" id="lines"></span>
+      <span class="spacer"></span>
+      <button id="reset" title="Replace the code with the starter code">Reset</button>
+      <button id="replay" title="Play the last run again">Replay ⟲</button>
+      <button id="run" class="primary" title="Run your code together with your partner's saved code (Ctrl+Enter)">Run ▶</button>
+      <button id="submit" class="submit" title="Run it for real: a win counts for your clan">Submit ✓</button>
+    </div>
+    <div class="code-area">
+      <div class="code-scroll" id="code-scroll">
+        <div class="box out-box" id="box-out" data-box="out">
+          <div class="box-head">
+            <button type="button" class="box-toggle"><span class="chev">▾</span><span class="name">Output</span><span class="file" id="floor-cap"></span></button>
+            <span class="right" id="verdict"></span>
+          </div>
+          <div class="box-body">
+            <div class="floorwrap"><canvas id="floor" width="300" height="200" aria-label="Your floor as a matrix"></canvas><canvas id="floor2" width="10" height="10" hidden aria-label="Player 2 floor"></canvas></div>
+            <div class="scrubrow"><input id="scrub" type="range" min="0" max="0" value="0" disabled aria-label="Tick"><span class="tick" id="tick-label"></span></div>
+            <div class="legend" id="legend"></div>
+            <div id="result" hidden></div>
+          </div>
+        </div>
+
+        <div class="box ed pl1 covered" id="ph-p1" data-box="ph1" hidden>
+          <div class="box-head"><button type="button" class="box-toggle"><span class="chev">▾</span><span class="name">Player 1</span><span class="file">step.c</span><span class="pname"></span></button></div>
+          <div class="box-body"><div class="editor-wrap"><pre class="fake">void step(int maze[H][W]) {&#10;    // ...&#10;}</pre></div><div class="box-cover"><p class="bc-text"></p><button type="button" class="bc-btn" hidden>Choose Player 1</button></div></div>
+        </div>
+        <div class="box ed pl2 covered" id="ph-p2" data-box="ph2" hidden>
+          <div class="box-head"><button type="button" class="box-toggle"><span class="chev">▾</span><span class="name">Player 2</span><span class="file">step.c</span><span class="pname"></span></button></div>
+          <div class="box-body"><div class="editor-wrap"><pre class="fake">void step(int maze[H][W]) {&#10;    // ...&#10;}</pre></div><div class="box-cover"><p class="bc-text"></p><button type="button" class="bc-btn" hidden>Choose Player 2</button></div></div>
+        </div>
+
+        <div class="box ed pl1" id="ob-p1" data-box="ob1" hidden>
+          <div class="box-head"><button type="button" class="box-toggle"><span class="chev">▾</span><span class="name">Player 1</span><span class="file">step.c</span><span class="pname" id="ob-n1"></span><span class="ro-tag">read-only</span></button></div>
+          <div class="box-body"><pre class="ob-code" id="ob-c1"></pre></div>
+        </div>
+        <div class="box ed pl2" id="ob-p2" data-box="ob2" hidden>
+          <div class="box-head"><button type="button" class="box-toggle"><span class="chev">▾</span><span class="name">Player 2</span><span class="file">step.c</span><span class="pname" id="ob-n2"></span><span class="ro-tag">read-only</span></button></div>
+          <div class="box-body"><pre class="ob-code" id="ob-c2"></pre></div>
+        </div>
+        <div class="box ed" id="box-me" data-box="me" hidden>
+          <div class="box-head">
+            <button type="button" class="box-toggle"><span class="chev">▾</span><span class="name" id="me-name">Player 1</span><span class="file">step.c</span><span class="pname" id="me-pname"></span></button>
+            <span class="part-act"><button type="button" class="danger" id="leave" title="Give up this part (your code goes back to the starter)">Leave</button></span>
+          </div>
+          <div class="box-body"><div class="editor-wrap"><textarea id="code" class="plain" spellcheck="false" aria-label="Your code"></textarea></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/searchcursor.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/match-highlighter.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/comment/comment.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/keymap/sublime.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script src="js/output-match.js"></script>
+<script src="js/problem-view.js"></script>
+<script src="js/code-editor.js"></script>
+<script src="js/floor.js"></script>
+<script src="js/clan.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+const PID = new URLSearchParams(location.hash.slice(1)).get('problem');
+const PART_NAME = { p1: 'Player 1', p2: 'Player 2' };
+// the two parallel worlds: Player 1 is a pirate, Player 2 lives in the Steampunk world
+const WORLD = { p1: 'Pirate world', p2: 'Steampunk world' };
+const WORLD_YEAR = { p1: 'ComCamp 2025', p2: 'ComCamp 2027' };
+const HOST = (() => { try { return window.parent !== window && window.parent.SubPage ? window.parent.SubPage : null; } catch { return null; } })();
+$('back-map').addEventListener('click', (e) => {
+  if (!HOST || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); HOST.close();
+});
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const api = async (url, opts) => { const r = await fetch(url, opts); let j = {}; try { j = await r.json(); } catch {} return { r, j }; };
+
+Clan.requireLogin();
+Clan.mountAccount($('account'));
+let myClan = null;
+Clan.info().then((c) => {
+  myClan = c;
+  if (!c) return;
+  document.documentElement.style.setProperty('--clan', c.color);
+  const img = $('clan-logo'); img.src = Clan.logo(c.id); img.hidden = false;
+}).catch(() => {});
+Clan.onReset = () => location.reload();
+
+/* ================= state ================= */
+let view = null;            // what /api/maze/<id> says (my floor only)
+let cur = 1;                // current stage number
+const codes = {};           // stage -> my code text
+let editor = null, loaded = false, busy = false;
+let last = null;            // last run (my floor's frames)
+let play = null;
+const me = () => view && view.role;
+const stageInfo = (n) => view && view.stages.find((s) => s.n === n);
+
+async function loadView(keepStage) {
+  const { r, j } = await api('api/maze/' + encodeURIComponent(PID), { cache: 'no-store' });
+  if (!r.ok) { $('paper').innerHTML = '<p style="padding:20px">This mission could not be opened (' + esc(j.error || r.status) + ').</p>'; return false; }
+  const hadRole = view && view.role;
+  view = j;
+  $('mission-name').textContent = view.name;
+  document.title = view.name + ' · C Practice';
+  updateHintCount();
+  if (!keepStage) { const open = view.stages.find((s) => !s.locked && !s.passed); cur = open ? open.n : 1; }
+  if (view.role && view.role !== hadRole) await loadCode();
+  return true;
+}
+async function loadCode() {
+  const { r, j } = await api('api/clan/code/' + encodeURIComponent(PID), { cache: 'no-store' });
+  if (!r.ok) return;
+  for (const s of view.stages) if (!s.locked) codes[s.n] = (j[view.role + 's' + s.n] || {}).code ?? null;
+}
+function updateHintCount(bump) {
+  const n = view ? view.hintsLeft : 0, el = $('hint-count');
+  el.innerHTML = `<img class="vb" src="icons/verity.png" alt=""> <span>${n}</span>`;
+  el.classList.toggle('empty', n === 0);
+  el.title = `Verity has ${n} hint${n === 1 ? '' : 's'} left for your clan`;
+  if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+}
+
+/* ================= top bar: the stages ================= */
+function renderNav() {
+  const el = $('stagenav'); el.textContent = '';
+  const lbl = document.createElement('span'); lbl.className = 'lbl'; lbl.textContent = 'ด่าน'; el.appendChild(lbl);
+  for (const s of view.stages) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = (s.n === cur ? 'on ' : '') + (s.passed ? 'done ' : '') + (s.locked ? 'locked' : '');
+    b.textContent = s.n;
+    b.title = s.locked ? `ด่านที่ ${s.n}: ล็อกอยู่ (ผ่านด่านที่ ${s.n - 1} ก่อน)` : `ด่านที่ ${s.n}: ${s.title}`;
+    b.addEventListener('click', () => { if (s.locked) return toast(`Clear stage ${s.n - 1} first.`); if (s.n !== cur) gotoStage(s.n); });
+    el.appendChild(b);
+  }
+}
+
+/* ================= the problem sheet (same as every other problem) ================= */
+function limitsHtml(s) {
+  return `<ul><li>ไม่เกิน <b>${s.maxTicks}</b> tick (tick ละ ${view.tickMs} ms)</li>`
+    + (s.maxLines ? `<li>โค้ดไม่เกิน <b>${s.maxLines}</b> บรรทัด (ไม่นับ #include บรรทัดว่าง และคอมเมนต์)</li>` : '')
+    + (s.maxMoves ? `<li>เดินได้ไม่เกิน <b>${s.maxMoves}</b> ก้าว</li>` : '') + (s.free ? '<li>ด่านฝึก: <b>ไม่มีคะแนน</b></li>' : '') + '</ul>';
+}
+function sheetProblem() {
+  const s = stageInfo(cur), role = view.role;
+  const p = {
+    id: PID, number: `${view.number || '1'}-${s.n}`, name: view.name, difficulty: '5', mode: 'coop', customScript: true,
+    timeLimit: Math.round(s.maxTicks * view.tickMs) / 1000, memoryLimit: 64,
+    // the opening story is on Problem 1-1; the rules on the first stage; every other sub-level has just its own story + explanation
+    statement: (s.n === 1 ? (view.statement || '') : '') + (() => {
+      const rl = s === view.stages[0] && view.rules ? `<p><b>กติกา</b></p>${view.rules}` : '';
+      return s.free ? (s.intro || '') + rl : rl + (s.intro || '');
+    })(),
+    input: '', output: '', constraints: limitsHtml(s), samples: [],
+    p1Task: '', p2Task: '', p1Output: '', p2Output: '', p1Samples: [], p2Samples: [],
+    hints: { global: false, p1: false, p2: false }, madeBy: [], reviewedBy: [],
+  };
+  if (role) { p[role + 'Task'] = s.task || ''; p.hints[role] = !!s.hasHint; }
+  else if (view.observer && s.tasks) { p.p1Task = s.tasks.p1; p.p2Task = s.tasks.p2; }
+  return p;
+}
+function renderPaper() {
+  const s = stageInfo(cur);
+  const role = view.role;
+  const hide = view.observer ? [] : !role ? ['p1', 'p2'] : [role === 'p1' ? 'p2' : 'p1'];
+  const tab = (p) => `${PART_NAME[p]} · ${WORLD[p]}`;
+  const names = view.observer ? { p1: tab('p1'), p2: tab('p2') } : role ? { [role]: tab(role) } : {};
+  ProblemView.renderProblem($('paper'), sheetProblem(), {
+    clan: myClan, hideViews: hide, viewNames: names,
+    hint: view.observer ? undefined : (scope) => (s.hintOpen ? { mode: 'open', html: s.hint } : { mode: 'locked', left: view.hintsLeft, onReveal: () => useHint(scope) }),
+  });
+}
+async function useHint(scope) {
+  const n = cur;
+  const { r, j } = await api(`api/maze/${encodeURIComponent(PID)}/hint?stage=${n}`);
+  if (!r.ok) { toast(j.error || 'No hint available.'); if (n === cur) renderPaper(); return; }
+  const s = stageInfo(n); s.hintOpen = true; s.hint = j.hint; view.hintsLeft = j.hintsLeft;
+  updateHintCount(true);
+  if (n === cur) ProblemView.revealHint($('paper'), j.hint, scope);
+  toast(`Hint revealed · ${j.hintsLeft} left`);
+}
+
+/* ================= boxes on the right ================= */
+function renderBoxes() {
+  const role = view.role;
+  const me$ = $('box-me');
+  me$.hidden = !role;
+  me$.classList.toggle('pl1', role === 'p1'); me$.classList.toggle('pl2', role === 'p2');
+  if (role) {
+    $('me-name').textContent = PART_NAME[role];
+    $('me-pname').textContent = `· ${WORLD[role]} (${WORLD_YEAR[role]}) · ${(view.roles[role] || {}).name || ''}`;
+  }
+  for (const part of ['p1', 'p2']) {
+    const ph = $('ph-' + part);
+    ph.hidden = !!role || !!view.observer;
+    if (role || view.observer) continue;
+    const taken = view.roles[part];
+    ph.querySelector('.pname').textContent = `· ${WORLD[part]}` + (taken ? ' · ' + taken.name : '');
+    ph.querySelector('.bc-text').textContent = taken ? `${taken.name} has ${PART_NAME[part]} · ${WORLD[part]}` : `${WORLD[part]} (${WORLD_YEAR[part]}): nobody here yet`;
+    const b = ph.querySelector('.bc-btn');
+    b.hidden = !!taken; b.textContent = `Choose ${PART_NAME[part]} · ${WORLD[part]}`;
+    b.onclick = () => takePart(part);
+  }
+  $('floor-cap').textContent = role ? `Your floor · ${PART_NAME[role]} · ${WORLD[role]}` : view.observer ? `You are watching: ${WORLD.p1} (Player 1, left) and ${WORLD.p2} (Player 2, right)` : '';
+  const s = stageInfo(cur);
+  for (const n of [1, 2]) {   // the third member: both players' current code, read-only (updates while they type)
+    $('ob-p' + n).hidden = !(view.observer && s && s.codes);
+    if (view.observer && s && s.codes) { $('ob-n' + n).textContent = `· ${WORLD['p' + n]} (${WORLD_YEAR['p' + n]}) · ${(view.roles['p' + n] || {}).name || ''}`; $('ob-c' + n).textContent = s.codes['p' + n]; }
+  }
+}
+function renderAll() {
+  renderNav(); renderPaper(); renderBoxes(); updateButtons(); setupFloor();
+  const sw = (st) => `<i class="sw" style="${st}"></i>`;
+  $('legend').innerHTML = `${sw('')}<b>0</b> ว่าง · ${sw('background:var(--text)')}<b>1</b> ตัวเรา · ${sw('background:color-mix(in srgb, var(--text) 30%, transparent)')}<b>2</b> กำแพง · ${sw('background:var(--ok)')}<b>3</b> ทางออก · ${sw('background:#3b82f6;transform:scale(.55)')}${sw('background:#f59e0b;transform:scale(.55)')}<b>4 6</b> แผ่นกด · ${sw('background:#3b82f6')}${sw('background:#f59e0b')}<b>5 7</b> ประตู (เปิดอยู่ = เส้นประ = <b>0</b>)`;
+}
+function updateButtons() {
+  const ok = view.role && !busy;
+  $('run').disabled = !ok; $('submit').disabled = !ok || view.timeUp; $('reset').disabled = !view.role;
+  $('replay').disabled = !last || busy;
+  $('filename').textContent = view.role ? `step.c · stage ${cur}` : 'step.c';
+  updateLines();
+}
+
+/* ================= actions ================= */
+async function takePart(part) {
+  const { r, j } = await api('api/clan/role/' + encodeURIComponent(PID), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'take', part }),
+  });
+  if (!r.ok) { toast(j.error || 'Could not take that part.'); await loadView(true); renderAll(); return; }
+  toast(`You are ${PART_NAME[part]} · ${WORLD[part]}`);
+  await loadView(true); await loadCode();
+  fillEditor(); renderAll(); drawIdle();
+}
+$('leave').addEventListener('click', async () => {
+  if (!confirm('Give up your part? Your code for this mission goes back to the starter code.')) return;
+  const { r, j } = await api('api/clan/role/' + encodeURIComponent(PID), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'leave' }),
+  });
+  if (!r.ok) return toast(j.error || 'Could not leave.');
+  for (const k of Object.keys(codes)) delete codes[k];
+  last = null; stopPlay(); hideResult();
+  await loadView(true); fillEditor(); renderAll(); drawIdle();
+});
+function gotoStage(n) {
+  saveNow();
+  cur = n; last = null; stopPlay(); hideResult(); $('verdict').textContent = '';
+  fillEditor(); renderAll(); drawIdle();
+}
+
+/* ================= editor + saving ================= */
+function ensureEditor() {
+  if (editor) return;
+  editor = createCodeEditor($('code'), { lang: 'c', onRun: () => run(false), onChange: () => { updateLines(); saveSoon(); } });
+}
+const starterOf = (n) => (stageInfo(n) && stageInfo(n).starter) || '';
+function fillEditor() {
+  ensureEditor();
+  if (!view.role) { loaded = false; editor.setValue(''); return; }
+  const saved = codes[cur];
+  loaded = false;
+  editor.setValue(saved != null && saved !== '' ? saved : starterOf(cur));
+  loaded = true;
+  requestAnimationFrame(() => editor.refresh());
+  updateLines();
+}
+let saveTimer = null;
+const dirty = new Set();
+function saveSoon() {
+  if (!loaded || !view || !view.role) return;
+  codes[cur] = editor.getValue(); dirty.add(cur);
+  clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 800);
+}
+async function saveNow() {
+  clearTimeout(saveTimer);
+  if (!view || !view.role) return;
+  if (loaded && editor) { codes[cur] = editor.getValue(); dirty.add(cur); }
+  for (const n of [...dirty]) {
+    dirty.delete(n);
+    try {
+      const { r, j } = await api('api/clan/code/' + encodeURIComponent(PID), {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot: view.role + 's' + n, code: codes[n] ?? '' }),
+      });
+      if (!r.ok && j.notYours) { toast('You no longer have this part.'); await loadView(true); renderAll(); }
+    } catch {}
+  }
+}
+window.addEventListener('pagehide', () => {
+  if (!view || !view.role || !editor || !loaded) return;
+  try { fetch('api/clan/code/' + encodeURIComponent(PID), { method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot: view.role + 's' + cur, code: editor.getValue() }) }); } catch {}
+});
+$('reset').addEventListener('click', () => {
+  if (!view.role || !confirm('Replace your code with the starter code for this stage?')) return;
+  editor.setValue(starterOf(cur)); saveSoon();
+});
+// code length the way the judge counts it: code lines only (no #include, blank lines or comments)
+function countLines(code) {
+  return code.replace(/\/\*[\s\S]*?\*\//g, '').split(/\r?\n/)
+    .map((l) => l.replace(/\/\/.*$/, '').trim()).filter((l) => l && !/^#\s*include\b/.test(l)).length;
+}
+function updateLines() {
+  const el = $('lines'), s = view && stageInfo(cur);
+  if (!s || !view.role || !editor) { el.textContent = ''; return; }
+  const n = countLines(editor.getValue());
+  el.textContent = s.maxLines ? `${n} / ${s.maxLines} lines` : '';
+  el.classList.toggle('over', !!s.maxLines && n > s.maxLines);
+}
+// minimize / open a box by clicking its header
+for (const box of document.querySelectorAll('.box')) {
+  box.querySelector('.box-toggle').addEventListener('click', () => {
+    const min = !box.classList.contains('min');
+    box.classList.toggle('min', min);
+    if (!min && editor) requestAnimationFrame(() => editor.refresh());
+  });
+}
+
+/* ================= running ================= */
+function showResult(html) { const el = $('result'); el.hidden = false; el.innerHTML = html; }
+function hideResult() { $('result').hidden = true; }
+function setVerdict(text, ok) { const v = $('verdict'); v.textContent = text; v.style.color = ok == null ? '' : ok ? 'var(--ok)' : 'var(--err)'; }
+async function run(submit) {
+  if (busy || !view || !view.role) return;
+  busy = true; updateButtons(); stopPlay(); setVerdict('');
+  $('box-out').classList.remove('min');
+  showResult('<p class="banner">Running…</p>');
+  try {
+    const code = editor.getValue();
+    codes[cur] = code;
+    const { r, j } = await api(`api/maze/${encodeURIComponent(PID)}/run`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stage: cur, code, submit }),
+    });
+    if (!r.ok || j.ok === false) { showResult(`<p class="banner err">${esc(j.message || 'Something went wrong.')}</p>`); setVerdict('Error', false); return; }
+    last = j;
+    renderResult(j);
+    startPlay(j.frames);
+    setVerdict(j.outcome === 'win' ? (j.submitted ? 'Accepted' : 'Both escaped') : 'Not yet', j.outcome === 'win');
+    if (submit) {
+      await loadView(true);
+      if (j.stageCleared) { toast(j.cleared ? 'Mission cleared! 🎉' : `Stage ${cur} cleared! +20% for your clan 🎉`); }
+      renderNav();
+    }
+  } catch { showResult('<p class="banner err">Could not reach the server.</p>'); }
+  finally { busy = false; updateButtons(); }
+}
+$('run').addEventListener('click', () => run(false));
+$('submit').addEventListener('click', () => run(true));
+$('replay').addEventListener('click', () => { if (last) startPlay(last.frames); });
+document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(false); } });
+function renderResult(j) {
+  let h = `<p class="banner ${j.outcome === 'win' ? 'ok' : 'err'}">${j.outcome === 'win' ? '✓ ' : ''}${esc(j.message)}</p>`;
+  if (j.submitted && j.outcome === 'win') h += `<div>Stage ${j.stage} cleared for your clan (${j.passedStages} / ${view.stageCount} stages).</div>`;
+  else if (!j.submitted && j.outcome === 'win') h += '<div>This was only a test run. Press Submit to count it for your clan.</div>';
+  if (j.error && j.error.kind === 'compile') h += `<pre>${esc(j.error.text)}</pre>`;
+  if (j.notes && j.notes.length) h += `<ul class="notes">${j.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
+  if (j.submitted && j.stageCleared && cur < view.stageCount) h += '<div class="next"><button type="button" class="primary" id="next-stage">Next stage →</button></div>';
+  showResult(h);
+  const nx = $('next-stage'); if (nx) nx.addEventListener('click', () => gotoStage(cur + 1));
+}
+
+/* ================= the floor: a plain table of the matrix, exactly what step() gets ================= */
+const cv = $('floor'), g = cv.getContext('2d');
+let GR = null, cell = 36, labelled = false;
+const isDoor = (v) => v >= 5 && v % 2 === 1;
+function setupObserverFloors(s) {
+  GR = null;   // (no single floor to animate: stops drawIdle painting over these)
+  $('floor2').hidden = !s.grids; cv.style.visibility = s.grids ? '' : 'hidden';
+  $('scrub').parentElement.hidden = true; $('legend').hidden = !s.grids; $('tick-label').textContent = '';
+  if (!s.grids) return;
+  const lab = !!s.free, dpr = window.devicePixelRatio || 1, e = lab ? 1 : 0;
+  for (const [canvas, grid] of [[cv, s.grids.p1], [$('floor2'), s.grids.p2]]) {
+    const c = Math.max(14, Math.min(lab ? 44 : 34, Math.floor(250 / (grid[0].length + e)), Math.floor(260 / (grid.length + e)))), sz = Floor.size(grid, c, lab);
+    canvas.width = sz.w * dpr; canvas.height = sz.h * dpr; canvas.style.width = sz.w + 'px'; canvas.style.height = sz.h + 'px';
+    const gg = canvas.getContext('2d'); gg.setTransform(dpr, 0, 0, dpr, 1, 1);
+    Floor.draw(gg, grid.map((r) => r.map((v) => (v === 1 ? 1 : v))), grid, c, lab);
+  }
+}
+function setupFloor() {
+  const s = view && stageInfo(cur);
+  $('floor2').hidden = true;
+  if (view && view.observer && s) return setupObserverFloors(s);
+  const has = !!(s && s.grid);
+  $('scrub').parentElement.hidden = !has; $('legend').hidden = !has; cv.parentElement.hidden = !has;
+  if (!has) { GR = null; $('tick-label').textContent = ''; $('scrub').disabled = true; return; }
+  cv.style.visibility = '';
+  GR = s.grid;
+  const H = GR.length, W = GR[0].length;
+  labelled = !!s.free;   // the practice stage: numbers in the cells + row/column numbers
+  const extra = labelled ? 1 : 0, maxW = Math.max(200, ($('box-out').clientWidth || 520) - 40);
+  cell = Math.max(18, Math.min(labelled ? 54 : 46, Math.floor(maxW / (W + extra)), Math.floor((labelled ? 330 : 300) / (H + extra))));
+  const dpr = window.devicePixelRatio || 1, sz = Floor.size(GR, cell, labelled);
+  cv.width = sz.w * dpr; cv.height = sz.h * dpr; cv.style.width = sz.w + 'px'; cv.style.height = sz.h + 'px';
+  g.setTransform(dpr, 0, 0, dpr, 1, 1);
+  if (view.role) $('floor-cap').textContent = `Your floor · ${PART_NAME[view.role]} · ${WORLD[view.role]} · H = ${H} rows, W = ${W} columns`;
+  drawIdle();
+}
+function startCell() { for (let r = 0; r < GR.length; r++) for (let c = 0; c < GR[0].length; c++) if (GR[r][c] === 1) return [r, c]; return [0, 0]; }
+function matrixAt(f) {
+  const m = GR.map((row) => row.map((v) => (v === 1 ? 0 : v)));
+  if (!f) { const [r, c] = startCell(); m[r][c] = 1; return m; }
+  const [r, c, bits] = f;
+  for (let i = 0; i < m.length; i++) for (let j = 0; j < m[0].length; j++) if (isDoor(m[i][j]) && (bits & (1 << m[i][j]))) m[i][j] = 0;
+  m[r][c] = 1;
+  return m;
+}
+function drawMatrix(m) { Floor.draw(g, m, GR, cell, labelled); }
+function drawIdle() {
+  if (!GR) return;
+  drawMatrix(matrixAt(null));
+  $('tick-label').textContent = 'tick 0'; const sc = $('scrub'); sc.disabled = true; sc.max = 0; sc.value = 0;
+}
+/* playback: one table per tick, 50 ms each (real time) */
+function stopPlay() { if (play) { cancelAnimationFrame(play.raf); play = null; } }
+function showTick(frames, k) {
+  k = Math.max(0, Math.min(frames.length - 1, k));
+  drawMatrix(matrixAt(frames[k]));
+  $('tick-label').textContent = `tick ${k} / ${frames.length - 1}`;
+  $('scrub').value = k;
+}
+function startPlay(frames) {
+  stopPlay();
+  if (!GR || !frames || !frames.length) return;
+  const sc = $('scrub'); sc.disabled = false; sc.max = frames.length - 1;
+  const tickMs = view.tickMs || 50;
+  play = { raf: 0, start: performance.now() };
+  const loop = (now) => {
+    if (!play) return;
+    const k = Math.floor((now - play.start) / tickMs);
+    if (k >= frames.length - 1) { showTick(frames, frames.length - 1); play = null; return; }
+    showTick(frames, k);
+    play.raf = requestAnimationFrame(loop);
+  };
+  play.raf = requestAnimationFrame(loop);
+}
+$('scrub').addEventListener('input', (e) => { if (!last) return; stopPlay(); showTick(last.frames, Number(e.target.value)); });
+window.addEventListener('resize', () => { if (view) { setupFloor(); if (last) showTick(last.frames, last.frames.length - 1); } });
+
+// ` (outside text boxes) opens the Admin page on this mission (it asks for the admin password)
+document.addEventListener('keydown', (e) => {
+  if (e.key === '`' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input, textarea, select, [contenteditable], .CodeMirror')) {
+    e.preventDefault();
+    (HOST ? window.top : window).location.href = 'admin.html' + (PID ? '#problem=' + encodeURIComponent(PID) : '');
+  }
+});
+
+/* ---------- resizable problem | code split ---------- */
+(function splitter() {
+  const handle = $('split-v'), target = $('workspace');
+  const saved = store.get('split-left');
+  if (saved) target.style.setProperty('--left', saved);
+  handle.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); handle.setPointerCapture(e.pointerId); handle.classList.add('dragging');
+    const box = target.getBoundingClientRect();
+    const move = (ev) => {
+      const pct = Math.min(70, Math.max(25, ((ev.clientX - box.left) / box.width) * 100));
+      target.style.setProperty('--left', pct.toFixed(1) + '%');
+      if (editor) editor.refresh();
+    };
+    const up = () => {
+      handle.classList.remove('dragging'); handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up);
+      store.set('split-left', target.style.getPropertyValue('--left')); if (view) setupFloor();
+    };
+    handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up);
+  });
+})();
+
+/* ================= start ================= */
+async function init() {
+  if (!PID) { $('paper').innerHTML = '<p style="padding:20px">No mission chosen. Go back to the map.</p>'; return; }
+  if (!(await loadView(false))) return;
+  if (view.role) await loadCode();
+  ensureEditor(); fillEditor(); renderAll();
+  // keep partner names, hints and unlocked stages fresh (this also tells the server you are still here)
+  setInterval(async () => {
+    if (busy || document.hidden) return;
+    const sig = () => JSON.stringify([view.role, view.observer, view.roles, view.stages.map((s) => [s.locked, s.passed, s.hintOpen, s.codes]), view.timeUp]);
+    const before = sig();
+    await api('api/clan/code/' + encodeURIComponent(PID), { cache: 'no-store' });
+    const prevRole = view.role, prevObs = view.observer;
+    if (!(await loadView(true))) return;
+    if (sig() !== before) {
+      if (view.role !== prevRole || view.observer !== prevObs) { fillEditor(); renderAll(); drawIdle(); }
+      else { renderNav(); renderBoxes(); updateButtons(); updateHintCount(); }
+    }
+  }, 4000);
+}
+init();
+</script>
+<script src="js/anti-copy.js"></script>
+<script src="js/proctor.js"></script>
+</body>
+</html>

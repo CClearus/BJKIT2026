@@ -18,9 +18,27 @@ namespace BJKIT.BoardGame
         [Tooltip("Shift the aim point (world metres), e.g. push the board down a bit to show more cliffs above it.")]
         public Vector3 aimOffset = Vector3.zero;
 
+        [Header("Follow a team (set from BoardTeams)")]
+        [Tooltip("Distance from the camera to the followed pawn along its view direction (m). The overview is ~90 m.")]
+        public float followDistance = 42f;
+        [Tooltip("Seconds the camera takes to catch up with the pawn (smaller = stiffer).")]
+        public float followSmooth = 0.45f;
+
         Camera cam;
         int lastW, lastH;
         Vector3 lastBoardCentre, lastBoardSize;
+        Transform focus;                 // null = show the whole board
+        Vector3 fitPos;                  // where the camera sits to show the whole board
+        Vector3 vel;
+        bool placed;
+
+        public bool Following => focus != null;
+
+        /// Camera follows this transform (smoothly, keeping tilt and heading).
+        public void Follow(Transform target) { focus = target; }
+
+        /// Back to showing the whole board.
+        public void ShowAll() { focus = null; }
 
         void OnEnable() { cam = GetComponent<Camera>(); lastW = 0; }
         void OnValidate() { lastW = 0; }
@@ -46,9 +64,23 @@ namespace BJKIT.BoardGame
             if (!board) board = FindAnyObjectByType<Board>();
             if (!board || !cam) return;
             var b = BoardBounds();
-            if (cam.pixelWidth == lastW && cam.pixelHeight == lastH && b.center == lastBoardCentre && b.size == lastBoardSize) return;
-            lastW = cam.pixelWidth; lastH = cam.pixelHeight; lastBoardCentre = b.center; lastBoardSize = b.size;
-            Fit(b);
+            bool changed = !(cam.pixelWidth == lastW && cam.pixelHeight == lastH && b.center == lastBoardCentre && b.size == lastBoardSize);
+            if (changed)
+            {
+                lastW = cam.pixelWidth; lastH = cam.pixelHeight; lastBoardCentre = b.center; lastBoardSize = b.size;
+                Vector3 keep = transform.position;
+                Fit(b);                       // leaves the result in fitPos (and moves the camera there)
+                if (placed) transform.position = keep;
+            }
+            if (!Application.isPlaying || !placed) { placed = true; transform.position = Target(); vel = Vector3.zero; return; }
+            transform.position = Vector3.SmoothDamp(transform.position, Target(), ref vel, followSmooth);
+        }
+
+        Vector3 Target()
+        {
+            if (!focus) return fitPos;
+            Vector3 fwd = Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward;
+            return focus.position - fwd * followDistance;
         }
 
         Bounds BoardBounds()
@@ -107,6 +139,7 @@ namespace BJKIT.BoardGame
             }
             dist = FitDistance(aim + aimOffset, fwd, pts);
             transform.position = aim + aimOffset - fwd * dist;
+            fitPos = transform.position;
             if (cam.farClipPlane < dist * 4f) cam.farClipPlane = dist * 4f;
         }
 

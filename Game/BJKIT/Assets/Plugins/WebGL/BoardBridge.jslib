@@ -4,4 +4,13 @@ mergeInto(LibraryManager.library, {
   BoardPageReady: function () {
     if (typeof window !== 'undefined' && window.BoardPage && window.BoardPage.ready) window.BoardPage.ready();
   },
+  // BoardTeams (Scripts/Board/BoardTeams.cs): the team cards are ready for SetTeams.
+  BoardTeamsReady: function () {
+    if (typeof window !== 'undefined' && window.BoardPage && window.BoardPage.teamsReady) window.BoardPage.teamsReady();
+  },
+  // A team card finished its walk: tell the page so it saves the new place on the server.
+  BoardTeamMoved: function (id, node, from, roll) {
+    if (typeof window !== 'undefined' && window.BoardPage && window.BoardPage.teamMoved)
+      window.BoardPage.teamMoved(UTF8ToString(id), UTF8ToString(node), UTF8ToString(from), roll);
+  },
 });

@@ -870,5 +870,105 @@ window.SubPage = (function () {
 // board at 100%. Lag is handled by a lighter web-only renderer instead (Game/BJKIT/Assets/Editor/WebBuild.cs).
 try { localStorage.removeItem('board:scale'); } catch {}
 </script>
+<style>
+  /* Team A / Team B test panel (bottom-left of the map); only the test clan sees it */
+  .team-test { position: absolute; left: 14px; bottom: 14px; z-index: 5; width: 230px; padding: 10px 12px 12px;
+    border-radius: 14px; background: color-mix(in srgb, var(--bg, #fff) 90%, transparent); backdrop-filter: blur(6px);
+    box-shadow: 0 6px 22px rgba(0,0,0,.28); font-size: .82rem; display: grid; gap: 8px; }
+  .team-test[hidden] { display: none; }
+  .team-test h3 { margin: 0; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; opacity: .7; }
+  .team-test .tt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .team-test button { font: inherit; padding: 6px 8px; border-radius: 9px; border: 0; cursor: pointer; font-weight: 700;
+    background: var(--tt, #888); color: #fff; }
+  .team-test button.plain { background: rgba(128,128,128,.22); color: inherit; font-weight: 600; }
+  .team-test button:disabled { opacity: .45; cursor: default; }
+  .team-test .tt-msg { min-height: 2.4em; opacity: .85; line-height: 1.25; }
+</style>
+<script>
+/* ---------- Team A / Team B cards on the board (test: one clan only) ----------
+   Every clan has two teams, both starting on the board's start node (server: board-teams.js, data/board-teams.json).
+   The Unity board draws the test clan's two team cards (Scripts/Board/BoardTeams.cs): Roll walks one team along
+   the board and the camera follows it; Unity reports the finished walk back (BoardPage.teamMoved) and this page
+   saves it on the server. No money is charged yet (test). */
+(function () {
+  const TEST_CLAN = 'khrutha';
+  let ready = false, clanId = null, teams = [], busyTimer = 0;
+  const page = window.BoardPage = window.BoardPage || {};
+  const send = (fn, arg) => window.boardGame && window.boardGame.SendMessage('BoardTeams', fn, arg == null ? '' : String(arg));
+  const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+  let focus = null; try { focus = localStorage.getItem('board:focus'); } catch {}
+
+  const panel = document.createElement('div');
+  panel.className = 'team-test'; panel.hidden = true;
+  panel.innerHTML = '<h3>Team cards · test</h3>'
+    + '<div class="tt-row"><button data-roll="a">Roll team A</button><button data-roll="b">Roll team B</button></div>'
+    + '<div class="tt-row"><button class="plain" data-follow="a">Follow A</button><button class="plain" data-follow="b">Follow B</button></div>'
+    + '<div class="tt-row"><button class="plain" data-all>Whole board</button><button class="plain" data-reset>Back to start</button></div>'
+    + '<div class="tt-msg" id="tt-msg">Both teams start on the same node.</div>';
+  document.querySelector('.map').appendChild(panel);
+  const msg = (t) => { panel.querySelector('#tt-msg').textContent = t; };
+  const lock = (on) => panel.querySelectorAll('[data-roll]').forEach((b) => (b.disabled = on));
+  const mine = (t) => teams.find((x) => x.id === clanId + '-' + t);
+
+  function push() {
+    if (!ready || !window.boardGame || !teams.length) return false;
+    const list = teams.map((t) => ({ id: t.id, label: t.team, color: t.color, node: t.node, from: t.from }));
+    if (!focus || !teams.some((t) => t.id === focus)) focus = list[0].id;
+    send('SetTeams', JSON.stringify({ focus: focus === 'all' ? '' : focus, teams: list }));
+    if (focus === 'all') send('ShowAll');
+    return true;
+  }
+
+  page.teamsReady = () => { ready = true; };
+  page.teamMoved = async (id, node, from, roll) => {
+    clearTimeout(busyTimer); lock(false);
+    const t = teams.find((x) => x.id === id);
+    if (t) { t.node = node; t.from = from; msg('Team ' + t.team + ' rolled a ' + roll + ' and stopped on ' + node + '.'); }
+    try {
+      await fetch('/api/board/teams/move', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, node, from }) });
+    } catch { msg('Moved, but saving failed. Check the connection.'); }
+  };
+
+  panel.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.roll) {
+      const t = mine(b.dataset.roll); if (!t) return;
+      focus = t.id; try { localStorage.setItem('board:focus', focus); } catch {}
+      lock(true); msg('Team ' + t.team + ' is rolling…');
+      busyTimer = setTimeout(() => lock(false), 20000);   // safety: never stay locked
+      send('RollTeam', t.id);
+    } else if (b.dataset.follow) {
+      const t = mine(b.dataset.follow); if (!t) return;
+      focus = t.id; try { localStorage.setItem('board:focus', focus); } catch {}
+      send('FocusTeam', t.id); msg('Camera follows team ' + t.team + '.');
+    } else if ('all' in b.dataset) {
+      focus = 'all'; try { localStorage.setItem('board:focus', focus); } catch {}
+      send('ShowAll'); msg('Showing the whole board.');
+    } else if ('reset' in b.dataset) {
+      try {
+        const r = await fetch('/api/board/teams/move', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reset: true }) });
+        const j = await r.json();
+        teams.forEach((t) => { const n = j.teams.find((x) => x.id === t.id); if (n) { t.node = n.node; t.from = n.from; } });
+        push(); msg('Both teams are back at the start.');
+      } catch { msg('Could not reset.'); }
+    }
+  });
+
+  (async function init() {
+    try {
+      const st = await Clan.state();
+      if (!st.clan || st.clan !== TEST_CLAN) return;
+      clanId = st.clan;
+      const info = await Clan.info(clanId);
+      const r = await fetch('/api/board/teams'); if (!r.ok) return;
+      const j = await r.json();
+      teams = j.teams.filter((t) => t.clan === clanId).map((t) => ({ ...t, color: t.team === 'A' ? info.color : shade(info.color, 0.62) }));
+      panel.style.setProperty('--tt', info.color);
+      panel.hidden = false;
+      const wait = setInterval(() => { if (push()) clearInterval(wait); }, 300);   // when Unity and its teams are ready
+    } catch (e) { console.warn('team cards', e); }
+  })();
+})();
+</script>
 </body>
 </html>

@@ -62,7 +62,8 @@ function load(dataDir, clanIds) {
       delete s.password;
       changed = true;
     }
-    const st = { username, name: String(s.name || username), grade: String(s.grade || ''), clan: s.clan || null, passwordHash: s.passwordHash || '' };
+    // team: 'a' or 'b' inside the clan (anyone without one counts as A)
+    const st = { username, name: String(s.name || username), grade: String(s.grade || ''), clan: s.clan || null, team: String(s.team || '').toLowerCase() === 'b' ? 'b' : 'a', passwordHash: s.passwordHash || '' };
     roster.push(st);
     byUsername.set(username, st);
   }
@@ -101,7 +102,7 @@ function userOf(req) {
   if (s.exp < Date.now()) { delete sessions[t]; saveSessions(); return null; }
   return byUsername.get(s.u) || null;
 }
-const publicUser = (u) => (u ? { username: u.username, name: u.name, grade: u.grade, clan: u.clan } : null);
+const publicUser = (u) => (u ? { username: u.username, name: u.name, grade: u.grade, clan: u.clan, team: u.team } : null);
 
 // Returns { user, cookie } or null.
 function login(username, password) {
@@ -140,12 +141,12 @@ function noteFail(ip) {
 }
 const noteOk = (ip) => fails.delete(ip);
 
-// For the admin: who is in each clan.
+// For the admin: who is in each team ("erawan-a", "erawan-b" ...).
 const membersByClan = () => {
   const out = {};
-  for (const s of roster) if (s.clan) (out[s.clan] ||= []).push({ username: s.username, name: s.name, grade: s.grade });
+  for (const s of roster) if (s.clan) (out[`${s.clan}-${s.team}`] ||= []).push({ username: s.username, name: s.name, grade: s.grade });
   return out;
 };
 
-const all = () => roster.map((s) => ({ username: s.username, name: s.name, grade: s.grade, clan: s.clan }));
+const all = () => roster.map((s) => ({ username: s.username, name: s.name, grade: s.grade, clan: s.clan, team: s.team }));
 module.exports = { all, load, userOf, publicUser, login, logout, blockedFor, noteFail, noteOk, membersByClan, count: () => roster.length };

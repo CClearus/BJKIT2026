@@ -16,7 +16,9 @@ const { spawn } = require('child_process');
 const clans = require('./clans');
 const OutputMatch = require('./public/js/output-match.js');   // same checker the pages use
 const students = require('./students');
+const maze = require('./maze');   // the "4D matrix" mission type: two mazes on one 50 ms clock
 const proctor = require('./proctor');
+const boardTeams = require('./board-teams');   // Team A / Team B pawn positions on the board
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -188,7 +190,7 @@ const levelName = (l) => (l === 'special' ? 'The ◆ Special level' : l === '0' 
 const HINT_FIELDS = { global: 'hint', p1: 'p1Hint', p2: 'p2Hint' };
 const hasText = (html) => !!html && (html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== '' || /<img|data-video=/i.test(html));
 const hasHint = (p, scope = 'global') => hasText(p[HINT_FIELDS[scope]]);
-const summary = (p) => ({ id: p.id, number: p.number, name: p.name, difficulty: p.difficulty, mode: p.mode === 'coop' ? 'coop' : 'solo', visible: p.visible !== false });
+const summary = (p) => ({ id: p.id, number: p.number, name: p.name, difficulty: p.difficulty, mode: p.mode === 'coop' ? 'coop' : 'solo', engine: p.engine === 'maze' ? 'maze' : undefined, visible: p.visible !== false });
 // Hidden problems (p.visible === false): players get nothing about them, the admin sees everything.
 const isVisible = (p) => !!p && p.visible !== false;
 const canSee = (req, p) => !!p && (p.visible !== false || isAdmin(req));
@@ -250,6 +252,12 @@ function cleanProblem(body) {
     samples: (Array.isArray(body.samples) ? body.samples : []).slice(0, LIMITS.maxInputsPerRun)
       .map((s) => ({ input: str(s && s.input, 1e5), output: str(s && s.output, 1e5) })),
   };
+  // 4D matrix missions (maze.js): the admin page edits the whole maze field as JSON
+  if (body.maze !== undefined) {
+    const bad = maze.validateMaze(body.maze);
+    if (bad) throw new Error(bad);
+    p.maze = body.maze; p.engine = 'maze';
+  }
   if (!p.name) throw new Error('The problem needs a name.');
   if (!p.number) throw new Error('The problem needs a number.');
   return p;
@@ -504,7 +512,7 @@ function sendJson(res, status, obj) {
 }
 // Pages and calls that need a logged-in student. The header tells the page to go to the login page
 // (e.g. after the same student logged in on another computer).
-const LOGIN_PAGES = new Set(['/', '/index.html', '/play.html']);
+const LOGIN_PAGES = new Set(['/', '/index.html', '/play.html', '/maze.html']);
 function needLogin(res) {
   res.writeHead(401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Login-Required': '1' });
   res.end(JSON.stringify({ error: 'Please log in again.', login: true }));
@@ -626,6 +634,13 @@ async function detectGcc() {
   return gccVersion;
 }
 
+// 4D matrix judge (maze.js) uses the same compiler plumbing as everything else
+const mazeJudge = maze.createJudge({
+  runProcess, compilerPath, flags: LANGS.c.flags, libs: LANGS.c.libs,
+  compileTimeoutMs: LIMITS.compileTimeoutMs, tidy: tidyCompileOutput,
+});
+const mazeLastRun = new Map();   // username -> ms of their last run (one run every 1.2 s at most)
+
 // =============== routes ===============
 
 async function handle(req, res) {
@@ -692,7 +707,8 @@ async function handle(req, res) {
     // The hint stays hidden: players only learn whether there is one (the admin gets the text to edit it).
     // The test helpers stay secret too: p2TestHelper is usually a working copy of Player 1's part.
     // (all hints stay hidden: players only learn which views have one)
-    const { hint, p1Hint, p2Hint, p1TestHelper, p2TestHelper, p1Solution, p2Solution, ...pub } = p;
+    // (maze missions keep their floors, reference solutions and per-player hints behind /api/maze/<id>)
+    const { hint, p1Hint, p2Hint, p1TestHelper, p2TestHelper, p1Solution, p2Solution, maze: mazeData, ...pub } = p;
     const out = { ...pub, hasHint: hasHint(p), testCount: await testCount(p.id) };
     out.hints = { global: hasHint(p), p1: p.mode === 'coop' && hasHint(p, 'p1'), p2: p.mode === 'coop' && hasHint(p, 'p2') };
     if (p.mode === 'coop') out.partTestCount = { p1: await testCount(p.id, 'p1'), p2: await testCount(p.id, 'p2') };
@@ -701,6 +717,7 @@ async function handle(req, res) {
         hint: hint || '', p1Hint: p1Hint || '', p2Hint: p2Hint || '',
         p1TestHelper: p1TestHelper || '', p2TestHelper: p2TestHelper || '',
         p1Solution: p1Solution || '', p2Solution: p2Solution || '',
+        ...(mazeData ? { maze: mazeData } : {}),
       });
     }
     return sendJson(res, 200, out);
@@ -713,21 +730,38 @@ async function handle(req, res) {
     const scope = HINT_FIELDS[url.searchParams.get('for')] ? url.searchParams.get('for') : 'global';
     if (!canSee(req, p) || !hasHint(p, scope)) return sendJson(res, 404, { error: 'This problem has no hint here.' });
     // In a clan: hints come from the clan's shared pool, and a revealed hint stays open for the whole clan.
-    const clan = clans.clanOf(req);
+    const clan = clans.teamOf(req);
     if (clan && !clans.useHint(clan, p.id, scope)) return sendJson(res, 403, { error: 'Your clan has no hints left.', hintsLeft: 0 });
     return sendJson(res, 200, { hint: p[HINT_FIELDS[scope]], for: scope, ...(clan ? { hintsLeft: clans.hintsLeft(clan) } : {}) });
+  }
+
+  // ---- board teams: every clan has Team A and Team B, both start on the board's start node ----
+  // (shown in the Unity board on the main page; for now only the test clan's pawns are drawn there)
+  if (pathname === '/api/board/teams' && method === 'GET') {
+    if (!students.userOf(req)) return needLogin(res);
+    return sendJson(res, 200, { start: boardTeams.startNode(), teams: boardTeams.all() });
+  }
+  if (pathname === '/api/board/teams/move' && method === 'POST') {
+    if (!students.userOf(req)) return needLogin(res);
+    const clan = clans.clanOf(req);
+    if (!clan) return sendJson(res, 400, { error: 'Not playing for a clan.' });
+    let body;
+    try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    const r = body.reset === true ? boardTeams.reset(clan) : boardTeams.move(clan, String(body.id), String(body.node), body.from ? String(body.from) : '');
+    if (r.error) return sendJson(res, 400, r);
+    return sendJson(res, 200, { ok: true, teams: boardTeams.all() });
   }
 
   // ---- clans: shared progress, score, hints and code ----
   if (pathname === '/api/clans' && method === 'GET') return sendJson(res, 200, clans.CLANS);
   if (pathname === '/api/clan/state' && method === 'GET') {
     if (!students.userOf(req)) return needLogin(res);
-    return sendJson(res, 200, clans.stateFor(clans.clanOf(req), problems));
+    return sendJson(res, 200, clans.stateFor(clans.teamOf(req), problems));
   }
   if (clanCodeMatch) {
     const user = students.userOf(req);
     if (!user) return needLogin(res);
-    const clan = clans.clanOf(req);
+    const clan = clans.teamOf(req);
     if (!clan) return sendJson(res, 400, { error: 'Not playing for a clan.' });
     const pid = clanCodeMatch[1];
     const problem = problems.find((x) => x.id === pid);
@@ -736,8 +770,13 @@ async function handle(req, res) {
     if (method === 'GET') {
       // the page checks in every 2 s while open: that keeps the student's part from being freed
       if (coop) clans.touchRole(clan, pid, user.username);
+      let boxes = clans.getCode(clan, pid);
+      if (problem.engine === 'maze') {   // the partner's code is private: only this player's own boxes (p1s1, p1s2 ...)
+        const mine = clans.roleOf(clan, pid, user.username);
+        boxes = Object.fromEntries(Object.entries(boxes).filter(([k]) => mine && k.startsWith(mine + 's')));
+      }
       return sendJson(res, 200, {
-        ...clans.getCode(clan, pid), resetAt: clans.resetAtOf(clan),
+        ...boxes, resetAt: clans.resetAtOf(clan),
         ...(coop ? { roles: clans.rolesFor(clan, pid), me: user.username } : {}),
       });
     }
@@ -750,7 +789,8 @@ async function handle(req, res) {
       if (!clans.CODE_SLOTS.includes(slot)) return sendJson(res, 400, { error: 'Bad code box.' });
       if (Buffer.byteLength(text) > LIMITS.maxCodeBytes) return sendJson(res, 413, { error: 'Code is too large.' });
       // co-op: only the student who took a part can change its code
-      if (coop && clans.roleOf(clan, pid, user.username) !== slot) return sendJson(res, 403, { error: 'This is not your part.', notYours: true });
+      const owner = problem.engine === 'maze' ? slot.slice(0, 2) : slot;   // maze boxes are p1s1, p2s3 ...
+      if (coop && clans.roleOf(clan, pid, user.username) !== owner) return sendJson(res, 403, { error: 'This is not your part.', notYours: true });
       return sendJson(res, 200, { v: clans.putCode(clan, pid, slot, text) });
     }
     res.writeHead(405); return res.end();
@@ -761,19 +801,102 @@ async function handle(req, res) {
   if (roleMatch && method === 'POST') {
     const user = students.userOf(req);
     if (!user) return needLogin(res);
-    const clan = clans.clanOf(req);
+    const clan = clans.teamOf(req);
     if (!clan) return sendJson(res, 400, { error: 'Not playing for a clan.' });
     const problem = problems.find((x) => x.id === roleMatch[1]);
     if (!canSee(req, problem) || problem.mode !== 'coop') return sendJson(res, 404, { error: 'Not a co-op problem.' });
     let body;
     try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
     const starters = { p1: problem.p1Starter || COOP_STARTERS.p1, p2: problem.p2Starter || COOP_STARTERS.p2 };
+    const hadBefore = clans.roleOf(clan, problem.id, user.username);
     const err = body.action === 'take' ? clans.takeRole(clan, problem.id, user, String(body.part), starters)
       : body.action === 'leave' ? clans.leaveRole(clan, problem.id, user, starters)
       : body.action === 'free' ? clans.freeRole(clan, problem.id, String(body.part))
       : 'Unknown action.';
     if (err) return sendJson(res, 409, { error: err, roles: clans.rolesFor(clan, problem.id) });
-    return sendJson(res, 200, { ok: true, roles: clans.rolesFor(clan, problem.id), me: user.username, ...clans.getCode(clan, problem.id) });
+    if (problem.engine === 'maze' && hadBefore && hadBefore !== clans.roleOf(clan, problem.id, user.username)) {
+      // the part you gave up goes back to the starters, for whoever takes it next
+      maze.stagesOf(problem).forEach((st, i, all) => clans.putCode(clan, problem.id, maze.slotName(hadBefore, maze.numOf(all, i)), (st[hadBefore] && st[hadBefore].starter) || ''));
+    }
+    const mineNow = clans.roleOf(clan, problem.id, user.username);
+    const boxes = problem.engine === 'maze'
+      ? Object.fromEntries(Object.entries(clans.getCode(clan, problem.id)).filter(([k]) => mineNow && k.startsWith(mineNow + 's')))
+      : clans.getCode(clan, problem.id);
+    return sendJson(res, 200, { ok: true, roles: clans.rolesFor(clan, problem.id), me: user.username, ...boxes });
+  }
+
+  // ---- 4D matrix: view / hint / run for one mission (see maze.js) ----
+  const mazeMatch = pathname.match(/^\/api\/maze\/([\w-]+)(?:\/(run|hint))?$/);
+  if (mazeMatch) {
+    const user = students.userOf(req);
+    if (!user) return needLogin(res);
+    const clan = clans.teamOf(req);
+    if (!clan) return sendJson(res, 400, { error: 'Not playing for a clan.' });
+    const problem = problems.find((x) => x.id === mazeMatch[1]);
+    if (!canSee(req, problem) || !maze.stagesOf(problem).length) return sendJson(res, 404, { error: 'Mission not found.' });
+    const stages = maze.stagesOf(problem);
+    const role = clans.roleOf(clan, problem.id, user.username);
+    const suites = clans.suitesOf(clan, problem.id);
+    const sub = mazeMatch[2];
+
+    if (!sub && method === 'GET') {
+      const roles = clans.rolesFor(clan, problem.id);
+      if (!role && roles.p1 && roles.p2) {   // the third member of the team: watches both floors and both codes (this mission only)
+        return sendJson(res, 200, {
+          ...maze.observerView(problem, { suites, codes: clans.getCode(clan, problem.id) }),
+          hintsLeft: clans.hintsLeft(clan), roles, me: user.username, timeUp: timeIsUp(),
+        });
+      }
+      return sendJson(res, 200, {
+        ...maze.publicView(problem, { role, suites, revealed: (scope) => clans.hintRevealed(clan, problem.id, scope) }),
+        hintsLeft: clans.hintsLeft(clan), roles: clans.rolesFor(clan, problem.id), me: user.username, timeUp: timeIsUp(),
+      });
+    }
+    // ?stage=N: this player's hint for that stage (costs one of the clan's shared hints the first time)
+    if (sub === 'hint' && method === 'GET') {
+      const n = Number(url.searchParams.get('stage'));
+      const st = maze.stageByNum(stages, n);
+      if (!role || !st || maze.stageLocked(stages, suites, n) || !st[role] || !st[role].hint) return sendJson(res, 404, { error: 'No hint here.' });
+      if (!clans.useHint(clan, problem.id, maze.hintScope(n, role))) return sendJson(res, 403, { error: 'Your clan has no hints left.', hintsLeft: 0 });
+      return sendJson(res, 200, { hint: st[role].hint, hintsLeft: clans.hintsLeft(clan) });
+    }
+    // { stage, code, submit }: runs both players' code on that stage. A Run only shows; a Submit that wins counts for the clan.
+    if (sub === 'run' && method === 'POST') {
+      let body;
+      try { body = await readJson(req, LIMITS.maxCodeBytes + 4096); }
+      catch { return sendJson(res, 413, { ok: false, message: 'Code is too large.' }); }
+      const n = Math.round(Number(body.stage));
+      const st = maze.stageByNum(stages, n);
+      if (!st) return sendJson(res, 400, { ok: false, message: 'Unknown stage.' });
+      if (!role) return sendJson(res, 403, { ok: false, message: 'Take Player 1 or Player 2 first.' });
+      if (maze.stageLocked(stages, suites, n)) return sendJson(res, 403, { ok: false, message: 'This stage is still locked. Clear the one before it first.' });
+      const submit = body.submit === true;
+      if (submit && timeIsUp() && !isAdmin(req)) return sendJson(res, 403, { ok: false, message: "Time's up! Submitting is closed. You can still run your code." });
+      const mine = String(body.code ?? '');
+      if (Buffer.byteLength(mine) > LIMITS.maxCodeBytes) return sendJson(res, 413, { ok: false, message: 'Code is too large.' });
+      const gap = Date.now() - (mazeLastRun.get(user.username) || 0);
+      if (gap < 1200) return sendJson(res, 429, { ok: false, message: 'Slow down: wait a moment between runs.' });
+      mazeLastRun.set(user.username, Date.now());
+
+      const partner = role === 'p1' ? 'p2' : 'p1';
+      clans.putCode(clan, problem.id, maze.slotName(role, n), mine);
+      const theirs = (clans.getCode(clan, problem.id)[maze.slotName(partner, n)] || {}).code;
+      const codes = { [role]: mine, [partner]: String(theirs ?? (st[partner] && st[partner].starter) ?? '') };
+      const result = await withSlot(() => mazeJudge.run(st, codes));
+      const reply = { ok: true, ...maze.viewFor(result, role), stage: n, submitted: submit };
+      if (submit) {
+        const win = result.outcome === 'win';
+        const before = clans.suitesOf(clan, problem.id);
+        const total = maze.scoredCount(stages);   // the practice stage (0) counts for nothing
+        const passedNow = stages.filter((s, i) => !s.free && (maze.stagePassed(before, maze.numOf(stages, i)) || (maze.numOf(stages, i) === n && win))).length;
+        clans.recordSubmit(clan, problem.id, passedNow, total, passedNow === total, { ['s' + n]: { passed: win ? 1 : 0, total: 1 } });
+        reply.passedStages = passedNow;
+        reply.cleared = passedNow === total;
+        reply.stageCleared = win;
+      }
+      return sendJson(res, 200, reply);
+    }
+    res.writeHead(405); return res.end();
   }
 
   // ---- activity watch: the play page reports what the student's browser does (see proctor.js) ----
@@ -851,7 +974,7 @@ async function handle(req, res) {
   // add or take away a clan's money by hand: { amount } (negative takes away)
   const moneyMatch = pathname.match(/^\/api\/admin\/clans\/([\w-]+)\/money$/);
   if (moneyMatch && method === 'POST') {
-    if (!clans.CLANS.some((c) => c.id === moneyMatch[1])) return sendJson(res, 404, { error: 'No such clan.' });
+    if (!clans.TEAMS.some((c) => c.id === moneyMatch[1])) return sendJson(res, 404, { error: 'No such team.' });
     let body;
     try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
     const amount = Number(body.amount);
@@ -865,7 +988,7 @@ async function handle(req, res) {
     return sendJson(res, 200, { ok: true });
   }
   if (clanResetMatch && method === 'POST') {
-    if (!clans.CLANS.some((c) => c.id === clanResetMatch[1])) return sendJson(res, 404, { error: 'No such clan.' });
+    if (!clans.TEAMS.some((c) => c.id === clanResetMatch[1])) return sendJson(res, 404, { error: 'No such team.' });
     clans.reset(clanResetMatch[1]);
     return sendJson(res, 200, { ok: true });
   }
@@ -958,9 +1081,10 @@ async function handle(req, res) {
     catch (e) { return sendJson(res, e.message === 'too-large' ? 413 : 400, { ok: false, stage: 'request', message: e.message === 'too-large' ? 'Code is too large.' : 'Bad request.' }); }
     const problem = problems.find((x) => x.id === body.problemId);
     if (!canSee(req, problem)) return sendJson(res, 404, { ok: false, stage: 'request', message: 'Problem not found.' });
+    if (problem.engine === 'maze') return sendJson(res, 400, { ok: false, stage: 'request', message: 'This mission is played on its own page (maze.html).' });
     const coop = problem.mode === 'coop';
     // co-op in a clan: only the clan's Player 1 and Player 2 of this problem can submit
-    if (coop && clans.clanOf(req) && !clans.roleOf(clans.clanOf(req), problem.id, students.userOf(req).username)) {
+    if (coop && clans.teamOf(req) && !clans.roleOf(clans.teamOf(req), problem.id, students.userOf(req).username)) {
       return sendJson(res, 403, { ok: false, stage: 'request', message: 'Take Player 1 or Player 2 to submit. Only the two players can submit.' });
     }
     const part = coop && ['p1', 'p2'].includes(body.part) ? body.part : null;
@@ -1021,7 +1145,7 @@ async function handle(req, res) {
       else (reply.parts ||= {})[suite] = summary;
     }
     // A full Submit by a clan member counts for the whole clan (a "Check my part" doesn't).
-    const clan = clans.clanOf(req);
+    const clan = clans.teamOf(req);
     if (clan && !part) {
       const sets = [reply.total != null ? reply : null, ...Object.values(reply.parts || {})].filter(Boolean);
       const passed = sets.reduce((n, x) => n + x.passed, 0), total = sets.reduce((n, x) => n + x.total, 0);
@@ -1091,6 +1215,7 @@ async function handle(req, res) {
 
 loadProblems();
 clans.load(DATA_DIR);
+boardTeams.load(DATA_DIR, clans.CLANS.map((c) => c.id));
 proctor.load(DATA_DIR);
 const studentCount = students.load(DATA_DIR, new Set(clans.CLANS.map((c) => c.id)));
 if (!studentCount) console.warn('No students in data/students.json: nobody can log in to the main page.');

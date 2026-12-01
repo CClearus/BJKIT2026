@@ -527,6 +527,57 @@
         </div>
       </div>
     </div>
+    <div class="f" id="maze-field" hidden>
+      <style>
+        .mz-nav { display: flex; align-items: center; margin: 10px 0 14px; flex-wrap: wrap; }
+        .mz-nav .node { position: relative; width: 38px; height: 38px; margin-left: 28px; padding: 0; border-radius: 50%; border: 2px solid var(--text); background: transparent; font: 700 1rem var(--font-mono); }
+        .mz-nav .node:first-child { margin-left: 0; }
+        .mz-nav .node:not(:first-child)::before { content: ""; position: absolute; right: 100%; top: 50%; width: 28px; height: 2px; background: var(--text); }
+        .mz-nav .node.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+        .mz-nav .tools { margin-left: 18px; display: flex; gap: 6px; }
+        .mz-stage h4 { margin: 18px 0 6px; }
+        .mz-stage .row { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+        .mz-stage .row label { display: flex; flex-direction: column; gap: 3px; font-size: .8rem; color: var(--muted); }
+        .mz-stage textarea.grid { width: 100%; min-height: 110px; font: 13px/1.5 var(--font-mono); white-space: pre; }
+        .mz-stage .code-label { display: block; margin: 10px 0 4px; }
+      </style>
+      <span>4D matrix: the sheet of each sub-problem</span>
+      <label class="code-label">Rules (shown on the first stage)</label>
+      <div class="rich" data-field="mzRules"></div>
+      <div class="mz-nav" id="mz-nav" role="tablist" aria-label="Sub-problems"></div>
+      <div class="mz-stage">
+        <div class="row">
+          <label>Title <input id="f-mz-title" type="text" size="34"></label>
+          <label>Max ticks (50 ms each) <input id="f-mz-ticks" type="number" min="1" max="2000" style="width:110px"></label>
+          <label>Max code lines (0 = no limit) <input id="f-mz-lines" type="number" min="0" style="width:110px"></label>
+          <label>Practice stage <input id="f-mz-free" type="checkbox"> <span>no points, shown as 0 (first stage only)</span></label>
+        </div>
+        <label class="code-label">This sub-level's own story and explanation (everyone sees it)</label>
+        <div class="rich" data-field="mzIntro"></div>
+        <h4 style="color:var(--p1)">Player 1</h4>
+        <label class="code-label">Objective</label>
+        <div class="rich" data-field="mzP1Task"></div>
+        <label class="code-label">Hint <span class="secret">hidden until a clan spends a hint</span></label>
+        <div class="rich" data-field="mzP1Hint"></div>
+        <label class="code-label">Floor: one row per line, numbers separated by spaces (0 empty, 1 the player, 2 wall, 3 exit, even 4+ plate, odd 5+ door)</label>
+        <textarea class="grid" id="f-mz-p1grid" spellcheck="false"></textarea>
+        <label class="code-label">Starter code (what Player 1 starts with)</label>
+        <div class="code-box"><textarea class="code-input" id="f-mzp1starter" spellcheck="false"></textarea></div>
+        <label class="code-label">Your solution <span class="secret">&#128274; players never see this</span></label>
+        <div class="code-box"><textarea class="code-input" id="f-mzp1sol" spellcheck="false"></textarea></div>
+        <h4 style="color:var(--p2)">Player 2</h4>
+        <label class="code-label">Objective</label>
+        <div class="rich" data-field="mzP2Task"></div>
+        <label class="code-label">Hint <span class="secret">hidden until a clan spends a hint</span></label>
+        <div class="rich" data-field="mzP2Hint"></div>
+        <label class="code-label">Floor</label>
+        <textarea class="grid" id="f-mz-p2grid" spellcheck="false"></textarea>
+        <label class="code-label">Starter code (what Player 2 starts with)</label>
+        <div class="code-box"><textarea class="code-input" id="f-mzp2starter" spellcheck="false"></textarea></div>
+        <label class="code-label">Your solution <span class="secret">&#128274; players never see this</span></label>
+        <div class="code-box"><textarea class="code-input" id="f-mzp2sol" spellcheck="false"></textarea></div>
+      </div>
+    </div>
     <div class="f level-field">
       <span>Difficulty</span>
       <div class="level-picker" id="f-level" role="radiogroup" aria-label="Difficulty"></div>
@@ -754,6 +805,10 @@
   <section class="preview-pane">
     <h2 class="pane-title">Live preview</h2>
     <article class="paper" id="preview"></article>
+    <div id="mz-floors" hidden style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin:16px 0">
+      <figure style="margin:0;text-align:center"><canvas id="mz-f1"></canvas><figcaption style="color:var(--p1);font:600 .8rem var(--font-ui)">Player 1 floor</figcaption></figure>
+      <figure style="margin:0;text-align:center"><canvas id="mz-f2"></canvas><figcaption style="color:var(--p2);font:600 .8rem var(--font-ui)">Player 2 floor</figcaption></figure>
+    </div>
   </section>
 </main>
 
@@ -934,6 +989,7 @@
 <script src="js/code-editor.js"></script>
 <script src="js/output-match.js"></script>
 <script src="js/problem-view.js"></script>
+<script src="js/floor.js"></script>
 <script src="js/clan.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -2812,11 +2868,11 @@ async function renderClans() {
         <span class="spacer"></span>
         <button type="button" class="danger reset" title="Clear this clan's progress, points, money, hints, shared code and Player 1 / Player 2 picks">Reset</button>
       </div>`;
-    card.querySelector('img').src = Clan.logo(c.id);
+    card.querySelector('img').src = Clan.logo(c.clan || c.id);
     card.querySelector('img').alt = c.name;
     card.querySelector('.nm b').textContent = c.name;
     card.querySelector('.nm small').textContent = c.thai;
-    card.querySelector('.no').textContent = `CLAN ${String(c.no).padStart(2, '0')}`;
+    card.querySelector('.no').textContent = `CLAN ${String(c.no).padStart(2, '0')}` + (c.team ? ` · TEAM ${c.team.toUpperCase()}` : '');
     const list = members[c.id] || [];
     const det = card.querySelector('.cc-members');
     det.dataset.clan = c.id;
@@ -2908,10 +2964,74 @@ function collect() {
     p1Solution: getCode('f-p1solution'), p2Solution: getCode('f-p2solution'),
     samples: [...$('samples').children].map((d) => ({ input: d.querySelector('.s-in').value, output: d.querySelector('.s-out').value }))
       .filter((s) => s.input.trim() || s.output.trim()),
+    ...mazePart(),
   };
+}
+// 4D matrix missions: the whole maze field is edited here, one stage (one sheet) at a time
+let mz = null, mzCur = 0;
+const mzHtml = (f) => (ProblemView.isBlank(rich[f].innerHTML) ? '' : ProblemView.sanitize(rich[f].innerHTML.replace(/\u200b/g, '')));
+const mzSetRich = (f, h) => { rich[f].innerHTML = ProblemView.sanitize(h || ''); prepareRich(rich[f]); };
+const gridParse = (t) => t.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.split(/\s+/).map(Number));
+function mzStore() {   // form -> the stage being shown
+  const st = mz && mz.stages[mzCur];
+  if (!st) return;
+  st.free = $('f-mz-free').checked ? true : undefined; st.title = $('f-mz-title').value; st.maxTicks = Number($('f-mz-ticks').value) || 1; st.maxLines = Number($('f-mz-lines').value) || 0;
+  st.intro = mzHtml('mzIntro');
+  for (const n of [1, 2]) {
+    const p = (st['p' + n] ||= {});
+    p.task = mzHtml(`mzP${n}Task`); p.hint = mzHtml(`mzP${n}Hint`);
+    p.grid = gridParse($(`f-mz-p${n}grid`).value); p.starter = getCode(`f-mzp${n}starter`);
+  }
+  st.solution = { p1: getCode('f-mzp1sol'), p2: getCode('f-mzp2sol') };
+}
+function mzShow(i) {   // the stage's sheet into the form
+  mzCur = i;
+  const st = mz.stages[i];
+  $('f-mz-free').checked = !!st.free; $('f-mz-title').value = st.title || ''; $('f-mz-ticks').value = st.maxTicks || 1; $('f-mz-lines').value = st.maxLines || 0;
+  mzSetRich('mzIntro', st.intro);
+  for (const n of [1, 2]) {
+    const p = st['p' + n] || {};
+    mzSetRich(`mzP${n}Task`, p.task); mzSetRich(`mzP${n}Hint`, p.hint);
+    $(`f-mz-p${n}grid`).value = (p.grid || []).map((r) => r.join(' ')).join('\n');
+    setCodeBox(`f-mzp${n}starter`, p.starter); setCodeBox(`f-mzp${n}sol`, (st.solution || {})['p' + n]);
+  }
+  mzNav(); refreshCodeBoxes(); renderPreview();
+}
+function mzNav() {   // circles joined by lines: 1 - 2 - 3
+  const nav = $('mz-nav'); nav.textContent = '';
+  mz.stages.forEach((st, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'node' + (i === mzCur ? ' on' : ''); b.textContent = st.free ? 0 : mz.stages.slice(0, i + 1).filter((x) => !x.free).length; b.title = st.title || '';
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(i === mzCur));
+    b.addEventListener('click', () => { if (i !== mzCur) { mzStore(); mzShow(i); } });
+    nav.appendChild(b);
+  });
+  const tools = document.createElement('span'); tools.className = 'tools';
+  const add = document.createElement('button'); add.type = 'button'; add.textContent = '+ Stage'; add.title = 'Add a stage (a copy of the one shown)';
+  add.addEventListener('click', () => {
+    if (mz.stages.length >= 9) return toast('At most 9 stages.');
+    mzStore(); mz.stages.push(JSON.parse(JSON.stringify(mz.stages[mzCur]))); mz.stages[mz.stages.length - 1].title += ' (copy)';
+    mzShow(mz.stages.length - 1); changed();
+  });
+  const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Delete stage'; del.className = 'danger';
+  del.addEventListener('click', () => {
+    if (mz.stages.length < 2) return toast('A mission needs at least one stage.');
+    if (!confirm(`Delete stage ${mzCur + 1}?`)) return;
+    mz.stages.splice(mzCur, 1); mzShow(Math.min(mzCur, mz.stages.length - 1)); changed();
+  });
+  tools.append(add, del); nav.appendChild(tools);
+}
+for (const id of ['f-mz-free', 'f-mz-title', 'f-mz-ticks', 'f-mz-lines', 'f-mz-p1grid', 'f-mz-p2grid']) $(id).addEventListener('input', () => changed());
+function mazePart() {
+  if ($('maze-field').hidden || !mz) return {};
+  mzStore(); mz.rules = mzHtml('mzRules');
+  return { maze: mz };
 }
 function fill(p) {
   deselectImage();
+  $('maze-field').hidden = !p.maze;
+  mz = p.maze ? JSON.parse(JSON.stringify(p.maze)) : null;
+  if (mz) { mzSetRich('mzRules', mz.rules); mzShow(0); }
   $('f-number').value = p.number || '';
   $('f-name').value = p.name || '';
   setLevel(p.difficulty || level);
@@ -2953,7 +3073,33 @@ function fill(p) {
 }
 
 let previewTimer;
-function renderPreview() { ProblemView.renderProblem($('preview'), collect(), { hint: { mode: 'preview' } }); }
+function renderPreview() {
+  $('mz-floors').hidden = $('maze-field').hidden || !mz;
+  if (!$('mz-floors').hidden) return mazePreview();
+  ProblemView.renderProblem($('preview'), collect(), { hint: { mode: 'preview' } });
+}
+// 4D matrix: the selected stage's sheet (Global / Player 1 / Player 2 tabs) and both floors, live
+function mazePreview() {
+  const p = collect(), st = mz.stages[mzCur];
+  const num = st.free ? 0 : mz.stages.slice(0, mzCur + 1).filter((x) => !x.free).length;
+  p.number = `${p.number || 1}-${num}`;
+  p.timeLimit = Math.round((st.maxTicks || 1) * 50) / 1000;
+  const rl = mzCur === 0 && mz.rules ? `<p><b>กติกา</b></p>${mz.rules}` : '';
+  p.statement = (num === 1 ? (p.statement || '') : '') + (st.free ? (st.intro || '') + rl : rl + (st.intro || ''));   // the opening story is on Problem 1-1, the rules on the first stage
+  p.constraints = `<ul><li>ไม่เกิน <b>${st.maxTicks}</b> tick (tick ละ 50 ms)</li>${st.free ? '<li>ด่านฝึก: <b>ไม่มีคะแนน</b></li>' : ''}</ul>`;
+  for (const n of [1, 2]) { p[`p${n}Task`] = (st['p' + n] || {}).task || ''; p[`p${n}Hint`] = (st['p' + n] || {}).hint || ''; }
+  ProblemView.renderProblem($('preview'), p, { hint: { mode: 'preview' } });
+  for (const n of [1, 2]) {
+    const cv = $('mz-f' + n), grid = (st['p' + n] || {}).grid || [];
+    try {
+      const lab = !!st.free, e = lab ? 1 : 0, H = grid.length, W = grid[0].length, cell = Math.max(14, Math.min(lab ? 44 : 34, Math.floor(300 / (W + e)), Math.floor(260 / (H + e)))), dpr = window.devicePixelRatio || 1;
+      const sz = Floor.size(grid, cell, lab);
+      cv.width = sz.w * dpr; cv.height = sz.h * dpr; cv.style.width = sz.w + 'px'; cv.style.height = sz.h + 'px';
+      const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 1, 1);
+      Floor.draw(g, grid.map((r) => r.map((v) => (Number.isInteger(v) ? v : 2))), grid, cell, lab);
+    } catch { cv.width = cv.height = 0; }   // a half-typed grid: draw nothing until it is a rectangle again
+  }
+}
 function setDirty(d) { dirty = d; $('actions').classList.toggle('dirty', d); $('save-hint').textContent = d ? 'Unsaved changes · Ctrl+S to save' : 'Ctrl+S to save'; }
 function changed() {
   setDirty(true);
@@ -3017,7 +3163,8 @@ $('problem-select').addEventListener('change', (e) => {
 $('new-btn').addEventListener('click', () => { if (confirmLeave()) openProblem(null); });
 
 async function save() {
-  const p = collect();
+  let p;
+  try { p = collect(); } catch (e) { toast(e.message); return; }
   if (!p.number) { toast('Please give the problem a number.'); $('f-number').focus(); return; }
   if (!p.name) { toast('Please give the problem a name.'); $('f-name').focus(); return; }
   $('save').disabled = true;
