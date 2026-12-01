@@ -61,3 +61,6 @@ Game/*/Assets/StreamingAssets/aa/*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# the test fork, if start-test-fork.bat had to download it
+test-fork/

@@ -75,6 +75,7 @@ public static class SandGround
 
         // The ocean paints wet and beach sand along its coast as extra layers: put them back.
         OceanBuilder.PaintShore();
+        TrailPainter.Paint();
     }
 
     // ------------------------------------------------------------------ textures

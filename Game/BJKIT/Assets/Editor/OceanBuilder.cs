@@ -586,6 +586,7 @@ public static class OceanBuilder
         }
         data.SetAlphamaps(0, 0, a);
         EditorUtility.SetDirty(data);
+        TrailPainter.Paint();
     }
 
     static void SandOnly(TerrainData data)
@@ -598,6 +599,7 @@ public static class OceanBuilder
         for (int y = 0; y < res; y++) for (int x = 0; x < res; x++) a[y, x, 0] = 1f;
         data.SetAlphamaps(0, 0, a);
         EditorUtility.SetDirty(data);
+        TrailPainter.Paint();
     }
 
     // ------------------------------------------------------------------ rocks
@@ -605,9 +607,8 @@ public static class OceanBuilder
     // Copies of the fbx's desert rocks along the visible coast: some on the beach, some standing in the shallows.
     static void Rocks(Transform root, Terrain terrain, SegHash coast, List<Vector2> outline, Guard guard)
     {
-        var fbx = GameObject.Find("ICTP camp game map assests");
         var models = new List<Transform>();
-        foreach (var name in RockModels) { var t = fbx ? fbx.transform.Find(name) : null; if (t) models.Add(t); }
+        foreach (var name in RockModels) { var t = SceneProps.Find(name); if (t) models.Add(t); }
         if (models.Count == 0) { Debug.LogWarning("[Ocean] No rock models found for the coast."); return; }
 
         // the visible coast, in order
@@ -673,9 +674,7 @@ public static class OceanBuilder
     {
         foreach (var path in Buried)
         {
-            int cut = path.IndexOf('/');
-            var top = GameObject.Find(path.Substring(0, cut));
-            var t = top ? top.transform.Find(path.Substring(cut + 1)) : null;
+            var t = SceneProps.Find(path.Substring(path.IndexOf('/') + 1));
             if (!t || t.gameObject.activeSelf == visible) continue;
             Undo.RecordObject(t.gameObject, "Ocean");
             t.gameObject.SetActive(visible);

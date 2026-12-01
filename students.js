@@ -147,4 +147,5 @@ const membersByClan = () => {
   return out;
 };
 
-module.exports = { load, userOf, publicUser, login, logout, blockedFor, noteFail, noteOk, membersByClan, count: () => roster.length };
+const all = () => roster.map((s) => ({ username: s.username, name: s.name, grade: s.grade, clan: s.clan }));
+module.exports = { all, load, userOf, publicUser, login, logout, blockedFor, noteFail, noteOk, membersByClan, count: () => roster.length };

@@ -16,6 +16,7 @@ const { spawn } = require('child_process');
 const clans = require('./clans');
 const OutputMatch = require('./public/js/output-match.js');   // same checker the pages use
 const students = require('./students');
+const proctor = require('./proctor');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -187,7 +188,10 @@ const levelName = (l) => (l === 'special' ? 'The ◆ Special level' : l === '0' 
 const HINT_FIELDS = { global: 'hint', p1: 'p1Hint', p2: 'p2Hint' };
 const hasText = (html) => !!html && (html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== '' || /<img|data-video=/i.test(html));
 const hasHint = (p, scope = 'global') => hasText(p[HINT_FIELDS[scope]]);
-const summary = (p) => ({ id: p.id, number: p.number, name: p.name, difficulty: p.difficulty, mode: p.mode === 'coop' ? 'coop' : 'solo' });
+const summary = (p) => ({ id: p.id, number: p.number, name: p.name, difficulty: p.difficulty, mode: p.mode === 'coop' ? 'coop' : 'solo', visible: p.visible !== false });
+// Hidden problems (p.visible === false): players get nothing about them, the admin sees everything.
+const isVisible = (p) => !!p && p.visible !== false;
+const canSee = (req, p) => !!p && (p.visible !== false || isAdmin(req));
 
 const playerSamples = (list) => (Array.isArray(list) ? list : []).slice(0, 20)
   .map((s) => ({ input: String((s && s.input) ?? '').slice(0, 1e5), output: String((s && s.output) ?? '').slice(0, 1e5) }));
@@ -675,6 +679,7 @@ async function handle(req, res) {
     // suites: which test sets the mission has (only sets with at least one test), for the map's [T][1][2] boxes
     const list = [];
     for (const p of [...problems].sort(byNumber)) {
+      if (!canSee(req, p)) continue;
       const suites = [];
       for (const s of p.mode === 'coop' ? SUITES : ['team']) if (await testCount(p.id, s)) suites.push(s);
       list.push({ ...summary(p), suites });
@@ -683,7 +688,7 @@ async function handle(req, res) {
   }
   if (problemMatch && method === 'GET') {
     const p = problems.find((x) => x.id === problemMatch[1]);
-    if (!p) return sendJson(res, 404, { error: 'Problem not found.' });
+    if (!canSee(req, p)) return sendJson(res, 404, { error: 'Problem not found.' });
     // The hint stays hidden: players only learn whether there is one (the admin gets the text to edit it).
     // The test helpers stay secret too: p2TestHelper is usually a working copy of Player 1's part.
     // (all hints stay hidden: players only learn which views have one)
@@ -706,7 +711,7 @@ async function handle(req, res) {
     const p = problems.find((x) => x.id === hintMatch[1]);
     // ?for=p1 / p2 asks for one player's hint; nothing else is sent
     const scope = HINT_FIELDS[url.searchParams.get('for')] ? url.searchParams.get('for') : 'global';
-    if (!p || !hasHint(p, scope)) return sendJson(res, 404, { error: 'This problem has no hint here.' });
+    if (!canSee(req, p) || !hasHint(p, scope)) return sendJson(res, 404, { error: 'This problem has no hint here.' });
     // In a clan: hints come from the clan's shared pool, and a revealed hint stays open for the whole clan.
     const clan = clans.clanOf(req);
     if (clan && !clans.useHint(clan, p.id, scope)) return sendJson(res, 403, { error: 'Your clan has no hints left.', hintsLeft: 0 });
@@ -726,7 +731,7 @@ async function handle(req, res) {
     if (!clan) return sendJson(res, 400, { error: 'Not playing for a clan.' });
     const pid = clanCodeMatch[1];
     const problem = problems.find((x) => x.id === pid);
-    if (!problem) return sendJson(res, 404, { error: 'Problem not found.' });
+    if (!canSee(req, problem)) return sendJson(res, 404, { error: 'Problem not found.' });
     const coop = problem.mode === 'coop';
     if (method === 'GET') {
       // the page checks in every 2 s while open: that keeps the student's part from being freed
@@ -759,7 +764,7 @@ async function handle(req, res) {
     const clan = clans.clanOf(req);
     if (!clan) return sendJson(res, 400, { error: 'Not playing for a clan.' });
     const problem = problems.find((x) => x.id === roleMatch[1]);
-    if (!problem || problem.mode !== 'coop') return sendJson(res, 404, { error: 'Not a co-op problem.' });
+    if (!canSee(req, problem) || problem.mode !== 'coop') return sendJson(res, 404, { error: 'Not a co-op problem.' });
     let body;
     try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
     const starters = { p1: problem.p1Starter || COOP_STARTERS.p1, p2: problem.p2Starter || COOP_STARTERS.p2 };
@@ -771,11 +776,49 @@ async function handle(req, res) {
     return sendJson(res, 200, { ok: true, roles: clans.rolesFor(clan, problem.id), me: user.username, ...clans.getCode(clan, problem.id) });
   }
 
+  // ---- activity watch: the play page reports what the student's browser does (see proctor.js) ----
+  if (pathname === '/api/proctor' && method === 'POST') {
+    const user = students.userOf(req);
+    if (!user) return needLogin(res);
+    let body;
+    try { body = await readJson(req, 16 * 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    proctor.record(user.username, body);
+    return sendJson(res, 200, { ok: true });
+  }
+
   // ---- admin ----
   const adminRoute = pathname.startsWith('/api/admin/') || pathname === '/api/upload' || pathname === '/api/upload-video'
     || (pathname === '/api/problems' && method === 'POST') || (problemMatch && method !== 'GET') || testsMatch;
   if (adminRoute && !isAdmin(req)) return sendJson(res, 401, { error: 'Wrong admin password.' });
 
+  // Show / hide problems for players. Body: { visible: true|false, ids?: [problem ids], difficulty?: '1'|'2'|...|'special' }
+  // With neither ids nor difficulty it applies to every problem; with both, only the ids at that difficulty.
+  if (pathname === '/api/admin/problems/visibility' && method === 'POST') {
+    let body;
+    try { body = await readJson(req, 256 * 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    if (typeof body.visible !== 'boolean') return sendJson(res, 400, { error: 'visible must be true or false.' });
+    const ids = Array.isArray(body.ids) ? new Set(body.ids.map(String)) : null;
+    const lv = body.difficulty == null || body.difficulty === '' || body.difficulty === 'all' ? null : normalizeLevel(body.difficulty);
+    let changed = 0, matched = 0;
+    for (const p of problems) {
+      if (ids && !ids.has(p.id)) continue;
+      if (lv !== null && normalizeLevel(p.difficulty) !== lv) continue;
+      matched++;
+      if ((p.visible !== false) === body.visible) continue;
+      p.visible = body.visible;
+      await saveProblem(p);
+      changed++;
+    }
+    return sendJson(res, 200, { ok: true, matched, changed, visible: problems.filter((x) => x.visible !== false).length, total: problems.length });
+  }
+  if (pathname === '/api/admin/proctor' && method === 'GET') return sendJson(res, 200, { students: proctor.overview(students.all()), clans: clans.CLANS });
+  if (pathname === '/api/admin/proctor/clear' && method === 'POST') { proctor.clear(null); return sendJson(res, 200, { ok: true }); }
+  const proctorMatch = pathname.match(/^\/api\/admin\/proctor\/([^/]+)(\/clear)?$/);
+  if (proctorMatch) {
+    const u = decodeURIComponent(proctorMatch[1]);
+    if (proctorMatch[2] && method === 'POST') { proctor.clear(u); return sendJson(res, 200, { ok: true }); }
+    if (!proctorMatch[2] && method === 'GET') return sendJson(res, 200, proctor.detail(u));
+  }
   if (pathname === '/api/admin/check') return sendJson(res, 200, { ok: true });
 
   // camp timer: { action: 'set', seconds } | 'start' (also resumes) | 'pause' | 'off'
@@ -914,7 +957,7 @@ async function handle(req, res) {
     try { body = await readJson(req, LIMITS.maxCodeBytes * 2 + 4096); }
     catch (e) { return sendJson(res, e.message === 'too-large' ? 413 : 400, { ok: false, stage: 'request', message: e.message === 'too-large' ? 'Code is too large.' : 'Bad request.' }); }
     const problem = problems.find((x) => x.id === body.problemId);
-    if (!problem) return sendJson(res, 404, { ok: false, stage: 'request', message: 'Problem not found.' });
+    if (!canSee(req, problem)) return sendJson(res, 404, { ok: false, stage: 'request', message: 'Problem not found.' });
     const coop = problem.mode === 'coop';
     // co-op in a clan: only the clan's Player 1 and Player 2 of this problem can submit
     if (coop && clans.clanOf(req) && !clans.roleOf(clans.clanOf(req), problem.id, students.userOf(req).username)) {
@@ -950,6 +993,7 @@ async function handle(req, res) {
     const crashed = (r) => r.signal != null || r.exitCode == null || r.exitCode < 0 || r.exitCode >= 0xC0000000;
     const matchOptions = { flexible: problem.customScript === true, clanNames: clanNamesFor(clans.clanOf(req)) };
     const reply = { ok: true };
+    let teamCompiled = null;   // did the whole team program (Player 1 + Player 2) compile? null = not run
     for (const { suite, stage, tests } of suites) {
       const result = await withSlot(() => compileAndRun({
         stages: [stage], lang: body.lang, timeLimitMs, deadline,
@@ -957,7 +1001,10 @@ async function handle(req, res) {
         maxOutputs: tests.map((t) => Math.min(LIMITS.maxJudgeOutputBytes, Math.max(LIMITS.maxOutputBytes, t.output.length * 2 + 4096))),
       }));
       let marks;
-      if (!result.ok && result.stage === 'compile') marks = 'C'.repeat(tests.length);
+      if (suite === 'team') teamCompiled = result.ok || result.stage !== 'compile';
+      // A player's own test builds their code with the admin's helper. If the team program compiles but this one does not,
+      // the player's part does not give the other part what it needs (e.g. a missing variable): that is wrong output, not a compile error.
+      if (!result.ok && result.stage === 'compile') marks = (suite !== 'team' && teamCompiled ? 'F' : 'C').repeat(tests.length);
       else if (!result.ok) return sendJson(res, 200, { ok: false, stage: result.stage, message: result.message });
       else {
         marks = result.runs.map((r, i) => {
@@ -994,6 +1041,7 @@ async function handle(req, res) {
     const inputs = (Array.isArray(body.inputs) ? body.inputs : [body.stdin || ''])
       .slice(0, LIMITS.maxInputsPerRun).map((s) => String(s ?? ''));
     const problem = problems.find((x) => x.id === body.problemId);
+    if (problem && !canSee(req, problem)) return sendJson(res, 404, { ok: false, stage: 'request', message: 'Problem not found.' });
     const program = programFor(body, problem);
     if (program.error) return sendJson(res, 400, { ok: false, stage: 'request', message: program.error });
     const timeLimitMs = problem
@@ -1043,6 +1091,7 @@ async function handle(req, res) {
 
 loadProblems();
 clans.load(DATA_DIR);
+proctor.load(DATA_DIR);
 const studentCount = students.load(DATA_DIR, new Set(clans.CLANS.map((c) => c.id)));
 if (!studentCount) console.warn('No students in data/students.json: nobody can log in to the main page.');
 

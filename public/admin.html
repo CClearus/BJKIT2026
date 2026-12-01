@@ -185,6 +185,40 @@
   .sol-err-line { background: color-mix(in srgb, var(--err) 16%, transparent); }
   .sol-warn-line { background: color-mix(in srgb, var(--warn) 12%, transparent); }
 
+
+
+  /* ---------- visibility panel ---------- */
+  .v-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+  .v-group { display: inline-flex; align-items: center; gap: 6px; }
+  .v-group select { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; }
+  .v-level { margin: 10px 0 4px; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .v-level small { font-weight: 400; color: var(--muted); }
+  .v-row { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 8px; cursor: pointer; }
+  .v-row:hover { background: var(--surface-2); }
+  .v-row .v-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v-row.hidden-p .v-name { color: var(--muted); text-decoration: line-through; }
+  .v-pill { font-size: .74rem; padding: 1px 10px; border-radius: 999px; background: color-mix(in srgb, #3ac569 25%, transparent); }
+  .v-row.hidden-p .v-pill { background: color-mix(in srgb, #e5484d 25%, transparent); }
+  .v-eye { border: 0; background: transparent; cursor: pointer; font-size: 1.05rem; padding: 2px 6px; }
+
+  /* ---------- watch panel ---------- */
+  .w-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+  .w-tools select, .w-tools input[type=search] { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: inherit; font: inherit; }
+  .w-table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+  .w-table th { text-align: left; padding: 6px 8px; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); cursor: pointer; white-space: nowrap; }
+  .w-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .w-table tr.w-row { cursor: pointer; }
+  .w-table tr.w-row:hover { background: var(--surface-2); }
+  .w-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #9a9a9a; margin-right: 6px; }
+  .w-dot.on { background: #3ac569; }
+  .w-clan { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .74rem; color: #fff; }
+  .w-score { display: inline-block; min-width: 2.4em; padding: 1px 9px; border-radius: 999px; font-weight: 700; text-align: center; background: color-mix(in srgb, #3ac569 22%, transparent); }
+  .w-score.watch { background: color-mix(in srgb, #f0b429 35%, transparent); }
+  .w-score.high { background: color-mix(in srgb, #e5484d 40%, transparent); }
+  .w-det td { background: var(--surface-2); }
+  .w-ev { display: grid; grid-template-columns: 74px 1fr auto; gap: 4px 12px; font-size: .82rem; max-height: 260px; overflow: auto; padding: 4px 2px; }
+  .w-ev span:nth-child(3n) { color: var(--muted); }
+
   /* ---------- clans panel ---------- */
   .clans-back { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .55); animation: popIn .15s ease-out; }
   .clans-modal { width: min(1000px, 100%); max-height: min(92vh, 960px); overflow: auto; padding: 18px 20px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
@@ -449,6 +483,8 @@
   <a class="btn" href="how-it-works.html" target="_blank" rel="noopener" title="How co-op problems are built and judged, and how to teach it (opens in a new tab)">? How it works ↗</a>
   <button id="timer-btn" title="The countdown on the map. When it reaches 0, students can no longer Submit">&#9201; Timer <span id="timer-btn-left"></span></button>
   <button id="clans-btn" title="Every clan's points, money and progress; play as a clan to test">&#127984; Clans</button>
+  <button id="vis-btn" title="Choose which problems players can see: all, a whole level, or ticked ones">&#128584; Visibility</button>
+  <button id="watch-btn" title="Who left the tab, pressed PrintScreen, pasted big code... with a suspicion score per student">&#128065; Watch</button>
   <button id="reset-all" class="danger" title="Clear EVERY clan's progress, points, money, hints, saved code and Player 1 / Player 2 picks (logins, problems and the timer are kept)">⟲ Reset all players</button>
   <a class="btn" href="./" id="view-site">View site ↗</a>
   <button id="reset-progress" title="Clear solved marks, hints and saved code in this browser (for testing)">↺ Reset my progress</button>
@@ -762,6 +798,51 @@
       <button type="button" class="danger" id="tm-off" title="Remove the timer: nothing is locked">Turn off</button>
     </form>
     <p class="tm-note">Set puts the timer back to the new time, paused. Press Start when the camp begins.</p>
+  </div>
+</div>
+
+<!-- visibility: which problems players can see -->
+<div class="clans-back" id="vis-back" hidden>
+  <div class="clans-modal" role="dialog" aria-modal="true" aria-labelledby="vis-title">
+    <div class="cm-head">
+      <h2 id="vis-title">Problem visibility</h2>
+      <span class="spacer"></span>
+      <button type="button" class="icon-btn" id="vis-close" aria-label="Close">✕</button>
+    </div>
+    <p class="cm-sub">Hidden problems disappear for players everywhere: the map's Missions list, the play page, hints, saved code and Submit. Scores and progress already earned are kept. You can still open every problem here in Admin.</p>
+    <div class="v-bar">
+      <b id="vis-count"></b>
+      <span class="v-group">All: <button type="button" data-act="all-show">Show all</button> <button type="button" data-act="all-hide">Hide all</button></span>
+      <span class="v-group">Level: <select id="vis-level"></select>
+        <button type="button" data-act="lv-show">Show</button> <button type="button" data-act="lv-hide">Hide</button></span>
+      <span class="v-group">Selected (<span id="vis-sel">0</span>): <button type="button" data-act="sel-show">Show</button> <button type="button" data-act="sel-hide">Hide</button>
+        <button type="button" data-act="sel-clear">Clear</button></span>
+    </div>
+    <div id="vis-list"></div>
+  </div>
+</div>
+
+<!-- watch: activity reported by the students' play pages, with a suspicion score -->
+<div class="clans-back" id="watch-back" hidden>
+  <div class="clans-modal" role="dialog" aria-modal="true" aria-labelledby="watch-title">
+    <div class="cm-head">
+      <h2 id="watch-title">Watch</h2>
+      <span class="spacer"></span>
+      <button type="button" id="watch-clear-all" class="danger">Clear all records</button>
+      <button type="button" class="icon-btn" id="watch-close" aria-label="Close">✕</button>
+    </div>
+    <p class="cm-sub">Every student's browser reports tab or window switches (with how long), PrintScreen, copy and right-click attempts on the problem, large pastes into the editor and open dev tools. The score is only a hint (switching to the C reference also counts): open a row to see the timeline.
+      Weights: away &lt;5 s 0 · &lt;30 s 1 · &lt;2 min 3 · longer 6 · PrintScreen 5 · print 3 · copy attempt 2 · right-click 1 · paste 30+ chars 1, 100+ 3, 300+ 6 · dev tools 4. Level: watch from 10, high from 25.</p>
+    <div class="w-tools">
+      <select id="watch-clan"><option value="">All clans</option></select>
+      <input id="watch-search" type="search" placeholder="Search name or number">
+      <label><input type="checkbox" id="watch-online"> online only</label>
+      <span id="watch-info" style="color:var(--muted)"></span>
+    </div>
+    <table class="w-table"><thead><tr>
+      <th data-k="name">Student</th><th data-k="clan">Clan</th><th data-k="score">Score ▾</th>
+      <th data-k="awayMs">Away</th><th data-k="count">Events</th><th data-k="last">Last event</th><th data-k="seen">Seen</th>
+    </tr></thead><tbody id="watch-body"></tbody></table>
   </div>
 </div>
 
@@ -2485,6 +2566,147 @@ $('clans-close').addEventListener('click', closeClans);
 $('clans-back').addEventListener('mousedown', (e) => { if (e.target === $('clans-back')) closeClans(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('clans-back').hidden) closeClans(); });
 
+/* ---------- problem visibility ---------- */
+const visSel = new Set();
+async function openVis() {
+  $('vis-back').hidden = false;
+  const lv = $('vis-level');
+  if (!lv.options.length) for (const l of ProblemView.LEVELS) lv.add(new Option(ProblemView.starsText(l), l));
+  await refreshList(currentId);
+  drawVis();
+}
+function closeVis() { $('vis-back').hidden = true; }
+function drawVis() {
+  const box = $('vis-list'); box.textContent = '';
+  const shown = list.filter((p) => p.visible !== false).length;
+  $('vis-count').textContent = `${shown} of ${list.length} visible to players`;
+  $('vis-sel').textContent = visSel.size;
+  for (const lv of ProblemView.LEVELS) {
+    const inLevel = list.filter((p) => ProblemView.normalizeLevel(p.difficulty) === lv);
+    if (!inLevel.length) continue;
+    const head = document.createElement('div'); head.className = 'v-level';
+    const all = document.createElement('input'); all.type = 'checkbox'; all.title = 'Select this whole level';
+    all.checked = inLevel.every((p) => visSel.has(p.id));
+    all.addEventListener('change', () => { for (const p of inLevel) all.checked ? visSel.add(p.id) : visSel.delete(p.id); drawVis(); });
+    const t = document.createElement('span'); t.textContent = ProblemView.starsText(lv);
+    const sm = document.createElement('small'); sm.textContent = `${inLevel.filter((p) => p.visible !== false).length}/${inLevel.length} visible`;
+    head.append(all, t, sm); box.appendChild(head);
+    for (const p of inLevel) {
+      const hid = p.visible === false;
+      const row = document.createElement('div'); row.className = 'v-row' + (hid ? ' hidden-p' : '');
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = visSel.has(p.id);
+      cb.addEventListener('click', (e) => e.stopPropagation());
+      cb.addEventListener('change', () => { cb.checked ? visSel.add(p.id) : visSel.delete(p.id); $('vis-sel').textContent = visSel.size; });
+      const name = document.createElement('span'); name.className = 'v-name'; name.textContent = `${p.number}. ${p.name}` + (p.mode === 'coop' ? '  (co-op)' : '');
+      const pill = document.createElement('span'); pill.className = 'v-pill'; pill.textContent = hid ? 'hidden' : 'visible';
+      const eye = document.createElement('button'); eye.className = 'v-eye'; eye.textContent = hid ? '🙈' : '👁'; eye.title = hid ? 'Show to players' : 'Hide from players';
+      eye.addEventListener('click', (e) => { e.stopPropagation(); setVis(hid, { ids: [p.id] }); });
+      row.addEventListener('click', () => { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); });
+      row.append(cb, name, pill, eye); box.appendChild(row);
+    }
+  }
+}
+async function setVis(visible, scope, confirmText) {
+  if (confirmText && !confirm(confirmText)) return;
+  try {
+    const r = await api('POST', 'api/admin/problems/visibility', { visible, ...scope });
+    toast(`${visible ? 'Shown' : 'Hidden'}: ${r.changed} changed (${r.visible}/${r.total} visible)`);
+  } catch (e) { if (e.message !== 'auth') toast(e.message === 'Request failed.' ? 'The server is out of date: restart it (start.bat).' : e.message); return; }
+  await refreshList(currentId);
+  drawVis();
+}
+$('vis-back').addEventListener('click', (e) => {
+  const act = e.target.dataset && e.target.dataset.act;
+  if (e.target === $('vis-back')) return closeVis();
+  if (!act) return;
+  const lv = $('vis-level').value, ids = [...visSel];
+  if (act === 'all-show') setVis(true, {});
+  else if (act === 'all-hide') setVis(false, {}, 'Hide EVERY problem from players?');
+  else if (act === 'lv-show') setVis(true, { difficulty: lv });
+  else if (act === 'lv-hide') setVis(false, { difficulty: lv }, 'Hide every ' + ProblemView.starsText(lv) + ' problem from players?');
+  else if (act === 'sel-show' && ids.length) setVis(true, { ids });
+  else if (act === 'sel-hide' && ids.length) setVis(false, { ids });
+  else if (act === 'sel-clear') { visSel.clear(); drawVis(); }
+  else if (act.startsWith('sel')) toast('Tick some problems first.');
+});
+$('vis-btn').addEventListener('click', openVis);
+$('vis-close').addEventListener('click', closeVis);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('vis-back').hidden) closeVis(); });
+
+/* ---------- watch ---------- */
+let watchTimer = null, watchData = { students: [], clans: [] }, watchSort = 'score', watchOpen = null;
+const fmtDur = (ms) => { const s = Math.round(ms / 1000); return s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
+const fmtAgo = (t) => !t ? '–' : (Date.now() - t < 60000 ? 'now' : fmtDur(Date.now() - t) + ' ago');
+const fmtClock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const EV_TEXT = {
+  away: (e) => 'Left the page for ' + fmtDur(e.ms || 0), printscreen: () => 'Pressed PrintScreen', copy: () => 'Tried to copy the problem',
+  menu: () => 'Right-clicked the problem', print: () => 'Tried to print', paste: (e) => 'Pasted ' + e.n + ' characters into the editor', devtools: () => 'Dev tools look open',
+};
+async function openWatch() {
+  $('watch-back').hidden = false;
+  await renderWatch();
+  clearInterval(watchTimer);
+  watchTimer = setInterval(() => { if (!$('watch-back').hidden) renderWatch(); }, 5000);
+}
+function closeWatch() { $('watch-back').hidden = true; clearInterval(watchTimer); }
+async function renderWatch() {
+  try { watchData = await api('GET', 'api/admin/proctor'); } catch (e) { if (e.message !== 'auth') toast(e.message === 'Request failed.' ? 'The server is out of date: restart it (start.bat).' : e.message); return; }
+  const sel = $('watch-clan');
+  if (sel.options.length === 1) for (const c of watchData.clans) sel.add(new Option(c.name, c.id));
+  drawWatch();
+}
+function drawWatch() {
+  const q = $('watch-search').value.trim().toLowerCase(), clan = $('watch-clan').value, onl = $('watch-online').checked;
+  const clanOf = Object.fromEntries(watchData.clans.map((c) => [c.id, c]));
+  const total = (s) => Object.values(s.counts).reduce((a, b) => a + b, 0);
+  let rows = watchData.students.filter((s) => (!clan || s.clan === clan) && (!onl || s.online) && (!q || (s.name + ' ' + s.username).toLowerCase().includes(q)));
+  const key = { name: (s) => s.name, clan: (s) => s.clan || '', score: (s) => -s.score, awayMs: (s) => -s.awayMs, count: (s) => -total(s), last: (s) => -s.last, seen: (s) => -s.seen }[watchSort];
+  rows = rows.slice().sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0));
+  $('watch-info').textContent = `${rows.length} students · ${watchData.students.filter((s) => s.online).length} online · ${watchData.students.filter((s) => s.level === 'high').length} high`;
+  const body = $('watch-body'); body.textContent = '';
+  for (const s of rows) {
+    const c = clanOf[s.clan];
+    const tr = document.createElement('tr'); tr.className = 'w-row';
+    tr.innerHTML = `<td><span class="w-dot${s.online ? ' on' : ''}"></span><b></b> <small style="color:var(--muted)"></small></td><td></td><td><span class="w-score ${s.level || 'ok'}">${s.score}</span></td><td>${s.awayMs ? fmtDur(s.awayMs) : '–'}</td><td>${total(s)}</td><td>${fmtAgo(s.last)}</td><td>${s.seen ? fmtAgo(s.seen) : 'never'}</td>`;
+    tr.querySelector('b').textContent = s.name; tr.querySelector('small').textContent = '#' + s.username;
+    if (c) { const tag = document.createElement('span'); tag.className = 'w-clan'; tag.style.background = c.color; tag.textContent = c.name; tr.children[1].appendChild(tag); }
+    tr.addEventListener('click', () => { if (watchOpen === s.username) { watchOpen = null; drawWatch(); } else { watchOpen = s.username; drawWatch(); } });
+    body.appendChild(tr);
+    if (watchOpen === s.username) showWatchDetail(tr, s);
+  }
+}
+async function showWatchDetail(tr, s) {
+  let d; try { d = await api('GET', 'api/admin/proctor/' + encodeURIComponent(s.username)); } catch (e) { return; }
+  if (watchOpen !== s.username || !tr.isConnected) return;
+  const det = document.createElement('tr'); det.className = 'w-det';
+  const td = document.createElement('td'); td.colSpan = 7;
+  const head = document.createElement('div'); head.style.cssText = 'display:flex;gap:10px;align-items:center;margin-bottom:6px';
+  head.innerHTML = '<b>' + d.events.length + ' recorded events</b>';
+  const clr = document.createElement('button'); clr.textContent = 'Clear this student'; clr.style.marginLeft = 'auto';
+  clr.addEventListener('click', async (ev) => { ev.stopPropagation(); await api('POST', 'api/admin/proctor/' + encodeURIComponent(s.username) + '/clear'); watchOpen = null; renderWatch(); });
+  head.appendChild(clr); td.appendChild(head);
+  const grid = document.createElement('div'); grid.className = 'w-ev';
+  for (const e of d.events) {
+    const a = document.createElement('span'); a.textContent = fmtClock(e.t);
+    const b = document.createElement('span'); b.textContent = (EV_TEXT[e.type] ? EV_TEXT[e.type](e) : e.type) + (e.p ? '  (' + e.p + ')' : '');
+    const w = document.createElement('span'); w.textContent = e.w ? '+' + e.w : '';
+    grid.append(a, b, w);
+  }
+  if (!d.events.length) grid.textContent = 'Nothing recorded.';
+  td.appendChild(grid); det.appendChild(td);
+  tr.after(det);
+}
+$('watch-btn').addEventListener('click', openWatch);
+$('watch-close').addEventListener('click', closeWatch);
+$('watch-back').addEventListener('mousedown', (e) => { if (e.target === $('watch-back')) closeWatch(); });
+for (const id of ['watch-clan', 'watch-search', 'watch-online']) $(id).addEventListener('input', drawWatch);
+for (const th of document.querySelectorAll('.w-table th')) th.addEventListener('click', () => { watchSort = th.dataset.k; drawWatch(); });
+$('watch-clear-all').addEventListener('click', async () => {
+  if (prompt('Delete ALL recorded activity for every student?\nType CLEAR to confirm.') !== 'CLEAR') return;
+  await api('POST', 'api/admin/proctor/clear'); watchOpen = null; renderWatch();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('watch-back').hidden) closeWatch(); });
+
 /* ---------- reset all players ---------- */
 $('reset-all').addEventListener('click', async () => {
   const typed = prompt('Reset ALL players?\n\nThis clears, for every clan: cleared missions, points, money, test progress, used hints, ALL saved code and who is Player 1 / Player 2.\nStudent logins, problems, tests and the timer are kept. It cannot be undone.\n\nType RESET to confirm:');
@@ -2756,7 +2978,7 @@ async function refreshList(selectId) {
     g.label = ProblemView.starsText(lv);
     for (const p of inLevel) {
       const o = document.createElement('option');
-      o.value = p.id; o.textContent = `${ProblemView.starsText(lv)}  ${p.number}. ${p.name}`;
+      o.value = p.id; o.textContent = `${p.visible === false ? '\u{1F648} ' : ''}${ProblemView.starsText(lv)}  ${p.number}. ${p.name}`;
       g.appendChild(o);
     }
     sel.appendChild(g);

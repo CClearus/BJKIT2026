@@ -17,7 +17,7 @@ public static class CowboyLook
     const string AppliedKey = "CowboyLook_Applied_v5";
     const string ProfilePath = "Assets/Settings/CowboyProfile.asset";
 
-    static CowboyLook()
+    static CowboyLook() 
     {
         if (!EditorPrefs.GetBool(AppliedKey, false))
             EditorApplication.delayCall += () =>

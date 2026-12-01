@@ -124,11 +124,9 @@ public static class MineMountainBuilder
 
     static void HideOldProps(bool hide)
     {
-        var pr = GameObject.Find(PropRoot);
-        if (!pr) return;
         foreach (var n in OldProps)
         {
-            var t = pr.transform.Find(n);
+            var t = SceneProps.Find(n);
             if (!t) continue;
             Undo.RecordObject(t.gameObject, hide ? "Hide old mesas" : "Show old mesas");
             t.gameObject.SetActive(!hide);
@@ -524,8 +522,7 @@ public static class MineMountainBuilder
 
     static void Cart(Transform parent, Vector3 localPos)
     {
-        var pr = GameObject.Find(PropRoot);
-        var src = pr ? pr.transform.Find("MineCart (2)") : null;
+        var src = SceneProps.Find("MineCart (2)");
         if (!src) return;
         var c = Object.Instantiate(src.gameObject);
         c.name = "Mine Cart";
