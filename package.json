@@ -1,0 +1,9 @@
+{
+  "name": "bjkit2026-test",
+  "private": true,
+  "version": "0.1.0",
+  "description": "BJKIT2026 coding camp site (test fork)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" }
+}

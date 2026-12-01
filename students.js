@@ -90,12 +90,22 @@ function saveSessions() {
 }
 
 /* ---------- sessions ---------- */
+// On Vercel there is no shared memory or disk between requests, so the login cookie is self-contained and signed:
+// <base64url {u, exp}>.<HMAC>. Set SESSION_SECRET in the Vercel project settings (any long random text).
+const STATELESS = !!process.env.VERCEL || process.env.STATELESS_SESSIONS === '1';
+const SECRET = process.env.SESSION_SECRET || process.env.ADMIN_PASSWORD || 'bjkit-test-secret-change-me';
+const sign = (b) => crypto.createHmac('sha256', SECRET).update(b).digest('base64url');
 function tokenOf(req) {
-  const m = /(?:^|;\s*)sid=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '');
+  const m = /(?:^|;\s*)sid=([\w.\-]{20,})(?:;|$)/.exec(req.headers.cookie || '');
   return m ? m[1] : null;
 }
 function userOf(req) {
   const t = tokenOf(req);
+  if (STATELESS) {
+    const [body, mac] = (t || '').split('.');
+    if (!body || !mac || sign(body) !== mac) return null;
+    try { const s = JSON.parse(Buffer.from(body, 'base64url').toString()); return s.exp > Date.now() ? byUsername.get(s.u) || null : null; } catch { return null; }
+  }
   const s = t && sessions[t];
   if (!s) return null;
   if (s.exp < Date.now()) { delete sessions[t]; saveSessions(); return null; }
@@ -108,15 +118,21 @@ function login(username, password) {
   const u = byUsername.get(cleanUsername(username));
   const ok = checkPassword(password, u ? u.passwordHash : DUMMY_HASH);
   if (!u || !ok) return null;
-  for (const [t, s] of Object.entries(sessions)) if (s.u === u.username) delete sessions[t];   // newest login wins
-  const token = crypto.randomBytes(32).toString('hex');
-  sessions[token] = { u: u.username, exp: Date.now() + SESSION_MS };
-  saveSessions();
+  let token;
+  if (STATELESS) {
+    const body = Buffer.from(JSON.stringify({ u: u.username, exp: Date.now() + SESSION_MS })).toString('base64url');
+    token = body + '.' + sign(body);
+  } else {
+    for (const [t, s] of Object.entries(sessions)) if (s.u === u.username) delete sessions[t];   // newest login wins
+    token = crypto.randomBytes(32).toString('hex');
+    sessions[token] = { u: u.username, exp: Date.now() + SESSION_MS };
+    saveSessions();
+  }
   return { user: u, cookie: `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MS / 1000}` };
 }
 function logout(req) {
   const t = tokenOf(req);
-  if (t && sessions[t]) { delete sessions[t]; saveSessions(); }
+  if (!STATELESS && t && sessions[t]) { delete sessions[t]; saveSessions(); }
   return `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 }
 

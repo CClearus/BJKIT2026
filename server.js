@@ -21,7 +21,17 @@ const proctor = require('./proctor');
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const DATA_DIR = path.join(__dirname, 'data');
+// On Vercel the deployed files are read-only and nothing is kept between runs: the bundled data/ is copied to /tmp
+// when a function instance starts, so logins, problems and tests work, but anything written later (clan progress,
+// uploads, admin edits) lives only as long as that instance (see README "Vercel").
+const ON_VERCEL = !!process.env.VERCEL;
+const REMOTE_JUDGE = process.env.COMPILE_API || (ON_VERCEL ? 'https://emkc.org/api/v2/piston' : '');   // Piston-compatible execute API
+let DATA_DIR = path.join(__dirname, 'data');
+if (ON_VERCEL) {
+  const tmpData = path.join(os.tmpdir(), 'bjkit-data');
+  if (!fs.existsSync(tmpData)) fs.cpSync(DATA_DIR, tmpData, { recursive: true });
+  DATA_DIR = tmpData;
+}
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const PROBLEMS_DIR = path.join(DATA_DIR, 'problems');            // one <id>.json per problem
 const OLD_PROBLEMS_FILE = path.join(DATA_DIR, 'problems.json');  // old single-file store, migrated on start
@@ -424,7 +434,71 @@ async function withSlot(fn) {
 // Compiles each stage once, then runs every input through the stages in order
 // (stage 1's output is stage 2's input). A stage that crashes, times out or prints
 // too much stops the pipeline for that input.
-async function compileAndRun({ stages, inputs, lang, timeLimitMs, maxOutputs = [], deadline = Infinity }) {
+// Same result shape as compileAndRun, but the code is compiled and run by a Piston-compatible service
+// (COMPILE_API, default the public Piston on Vercel) because a Vercel function has no gcc. One request per test case.
+async function remoteExecute(code, stdin, timeLimitMs) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (process.env.COMPILE_API_KEY) headers.Authorization = process.env.COMPILE_API_KEY;
+  const r = await fetch(REMOTE_JUDGE.replace(/\/$/, '') + '/execute', {
+    method: 'POST', headers,
+    body: JSON.stringify({
+      language: 'c', version: '*', files: [{ name: 'main.c', content: code }], stdin,
+      compile_timeout: LIMITS.compileTimeoutMs, run_timeout: Math.max(1000, timeLimitMs), run_memory_limit: -1,
+    }),
+  });
+  const text = await r.text();
+  let j; try { j = JSON.parse(text); } catch { j = null; }
+  if (!r.ok || !j) throw new Error(`The code runner answered ${r.status}: ${text.slice(0, 160)}`);
+  return j;
+}
+
+async function remoteCompileAndRun({ stages, inputs, timeLimitMs, maxOutputs = [], deadline = Infinity }) {
+  try {
+    const runs = [];
+    let compileOutput = '';
+    const one = async (input, i) => {
+      if (Date.now() > deadline) return { skipped: true };
+      let data = input, last = null, failedStage = null;
+      const out = [];
+      for (const [k, st] of stages.entries()) {
+        const j = await remoteExecute(st.sources[0].code, data, timeLimitMs);
+        if (j.compile && j.compile.code !== 0 && (j.compile.stderr || j.compile.output)) {
+          compileOutput = tidyCompileOutput(String(j.compile.stderr || j.compile.output)).trim();
+          return { compileError: true };
+        }
+        const run = j.run || {};
+        const timedOut = run.status === 'TO';
+        const truncated = run.status === 'OL' || run.status === 'EL' || String(run.stdout || '').length > (maxOutputs[i] || LIMITS.maxOutputBytes);
+        last = { stdout: String(run.stdout || ''), stderr: String(run.stderr || ''), code: run.code == null ? 1 : run.code, signal: run.signal || null, timedOut, truncated };
+        out.push({ stdout: last.stdout, stderr: last.stderr, exitCode: last.code, timedOut, truncated, timeMs: 0 });
+        if (timedOut || last.code !== 0 || truncated) { failedStage = k; break; }
+        data = last.stdout;
+      }
+      return {
+        stdout: failedStage === null ? last.stdout : '', stderr: out.map((o) => o.stderr).filter(Boolean).join('\n'),
+        exitCode: last.code, signal: last.signal, timedOut: last.timedOut, truncated: last.truncated, timeMs: 0, failedStage, stages: out,
+      };
+    };
+    // the first test also tells us whether it compiles; the rest run a few at a time
+    const first = inputs.length ? await one(inputs[0], 0) : { skipped: true };
+    if (first.compileError) return { ok: false, stage: 'compile', compileOutput };
+    runs.push(first);
+    for (let i = 1; i < inputs.length; i += 4) {
+      const batch = await Promise.all(inputs.slice(i, i + 4).map((inp, k) => one(inp, i + k)));
+      if (batch.some((b) => b.compileError)) return { ok: false, stage: 'compile', compileOutput };
+      runs.push(...batch);
+    }
+    return { ok: true, compileOutput, runs, timeLimitMs, stageLabels: stages.map((st) => st.label) };
+  } catch (e) {
+    return { ok: false, stage: 'setup', message: 'The online code runner is not reachable: ' + e.message };
+  }
+}
+
+async function compileAndRun(args) {
+  return REMOTE_JUDGE ? remoteCompileAndRun(args) : localCompileAndRun(args);
+}
+
+async function localCompileAndRun({ stages, inputs, lang, timeLimitMs, maxOutputs = [], deadline = Infinity }) {
   const cfg = LANGS[lang] || LANGS.c;
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'webgcc-'));
   try {
@@ -621,6 +695,7 @@ function videoType(buf) {
 
 let gccVersion = null;
 async function detectGcc() {
+  if (REMOTE_JUDGE) return gccVersion = 'online runner (Piston, gcc)';
   const r = await runProcess(compilerPath('gcc'), ['--version'], { timeoutMs: 10000 });
   gccVersion = r.code === 0 ? r.stdout.split('\n')[0].trim() : null;
   return gccVersion;
@@ -1095,14 +1170,16 @@ proctor.load(DATA_DIR);
 const studentCount = students.load(DATA_DIR, new Set(clans.CLANS.map((c) => c.id)));
 if (!studentCount) console.warn('No students in data/students.json: nobody can log in to the main page.');
 
-const server = http.createServer((req, res) => {
+const onRequest = (req, res) => {
   handle(req, res).catch((err) => {
     console.error(err);
     if (!res.headersSent) sendJson(res, 500, { ok: false, stage: 'server', message: 'Server error.' });
   });
-});
+};
 
-server.listen(PORT, HOST, async () => {
+if (ON_VERCEL) {
+  module.exports = onRequest;   // api/index.js re-exports this: Vercel calls it for every request
+} else http.createServer(onRequest).listen(PORT, HOST, async () => {
   console.log(`Practice site:  http://localhost:${PORT}`);
   console.log(`Admin page:     http://localhost:${PORT}/admin.html`);
   console.log(`Admin password: ${ADMIN_PASSWORD}   (change it in data/admin-password.txt)`);
