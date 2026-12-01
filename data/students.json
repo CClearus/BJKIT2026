@@ -1,0 +1,86 @@
+[
+  {
+    "username": "t1",
+    "name": "Test Student 1",
+    "grade": "M.4",
+    "clan": "erawan",
+    "passwordHash": "scrypt$0117f2f2a8e4fe081c7098fd9d39adbf$793da6acb85b3fd82e7e0e0422cd09c9f6ceba3a01d97bb305dfbf83752395c4"
+  },
+  {
+    "username": "t2",
+    "name": "Test Student 2",
+    "grade": "M.4",
+    "clan": "mayurawentai",
+    "passwordHash": "scrypt$4a02aac81f7c895de40c060958ff2d80$8ea896afc2c55b65a189c08a4fe0dbeae5f8836e89b09777e5b3e30946e4d652"
+  },
+  {
+    "username": "t3",
+    "name": "Test Student 3",
+    "grade": "M.4",
+    "clan": "nakkharat",
+    "passwordHash": "scrypt$aeaf9009a8e1abb998f98b904e488b8b$5edbb1fb08bc78bc34945059e9dc2262941479b9b5984d56ba3a1ca84b999a08"
+  },
+  {
+    "username": "t4",
+    "name": "Test Student 4",
+    "grade": "M.4",
+    "clan": "bandhu-ratchasi",
+    "passwordHash": "scrypt$0421c29763d4ced6a2ad1b24043e5e0f$13f755fe8dc36dcc4154774d0b558880b61a1d56b4a6e56601c561f7f9b7fada"
+  },
+  {
+    "username": "t5",
+    "name": "Test Student 5",
+    "grade": "M.4",
+    "clan": "kilen",
+    "passwordHash": "scrypt$2be634ef1817d46d740307ee015d05b1$e2988b93a069da15d458a6dcc9aff8696356481c23e5c5c796900fbc2be8967b"
+  },
+  {
+    "username": "t6",
+    "name": "Test Student 6",
+    "grade": "M.4",
+    "clan": "khrutha",
+    "passwordHash": "scrypt$e5839667cf8c0c95687328557c151ba1$f90c1e42dcea0955f9aa74a5b79d94ad1b867ac4eac97d75ae22da4c2cd2ea92"
+  },
+  {
+    "username": "t7",
+    "name": "Test Student 7",
+    "grade": "M.4",
+    "clan": "erawan",
+    "passwordHash": "scrypt$24b4c45821b85972380e837341b7d3e4$7da4988232fbcbfff2cd868e2833cd92ddbf0b92e145d1140011524301887241"
+  },
+  {
+    "username": "t8",
+    "name": "Test Student 8",
+    "grade": "M.4",
+    "clan": "mayurawentai",
+    "passwordHash": "scrypt$9e8d2d94d249db633976d67516f4302c$361a588198e17fd4339e5a3fe1bbae4882fc2e98145bc1b8d666e89603df4413"
+  },
+  {
+    "username": "t9",
+    "name": "Test Student 9",
+    "grade": "M.4",
+    "clan": "nakkharat",
+    "passwordHash": "scrypt$0beb92832c20bad579306504e9d90b78$7fd39b9ce994afbe3041f988eb97d20112e3bb7ee8586998beaf694cd3f03820"
+  },
+  {
+    "username": "t10",
+    "name": "Test Student 10",
+    "grade": "M.4",
+    "clan": "bandhu-ratchasi",
+    "passwordHash": "scrypt$eda7a8211b709f76be28325d6f734bf6$70ff9a8c58e852af0466d1e9070d5c905e0c4eb9dcb93932b4751d63be9d2376"
+  },
+  {
+    "username": "t11",
+    "name": "Test Student 11",
+    "grade": "M.4",
+    "clan": "kilen",
+    "passwordHash": "scrypt$98521fb66ab67b8402efdbfba9b27297$417586ce84820fdb9cee1f030cc6b9a82e8bcdaaf63ee1740a28a1bdb184d11d"
+  },
+  {
+    "username": "t12",
+    "name": "Test Student 12",
+    "grade": "M.4",
+    "clan": "khrutha",
+    "passwordHash": "scrypt$330bff95c3b4c706fed44013ded40df1$aec98b490c103ee86c0662af00ee68fbf36f578b8881061092cc251dd91291db"
+  }
+]

@@ -1,0 +1,3071 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.png">
+<title>Problem Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=Sarabun:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="css/paper.css">
+<link rel="stylesheet" href="css/editor.css">
+<style>
+  body { display: flex; flex-direction: column; }
+  .topbar .tag { font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); padding: 3px 8px; border-radius: 999px; }
+  .topbar select { max-width: min(40vw, 360px); font-weight: 600; }
+
+  /* login */
+  .login { max-width: 360px; margin: 14vh auto; padding: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+  .login h1 { font-size: 1.2rem; margin: 0 0 4px; }
+  .login p { color: var(--muted); font-size: .9rem; margin: 0 0 16px; }
+  .login input { width: 100%; margin-bottom: 10px; }
+  .login button { width: 100%; }
+  .login .err { font-size: .88rem; min-height: 1.3em; margin: 0 0 6px; }
+
+  /* editor | preview */
+  .admin-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .form-pane, .preview-pane { min-height: 0; overflow: auto; padding: 18px 20px 40px; }
+  .form-pane { border-right: 1px solid var(--border); background: var(--surface-2); }
+  .pane-title { font-size: .76rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+
+  .fields { display: grid; grid-template-columns: 130px 1fr; gap: 12px; }
+  .level-field { display: flex; flex-direction: column; gap: 6px; font-size: .8rem; font-weight: 600; color: var(--muted); margin-bottom: 14px; }
+  .num-hint { font-weight: 400; opacity: .8; }
+
+  /* difficulty picker */
+  .level-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+  .field-row { display: flex; flex-wrap: wrap; column-gap: 24px; }
+  .mode-picker { display: inline-flex; gap: 0; border: 1px solid var(--border); border-radius: 999px; padding: 3px; background: var(--surface); width: fit-content; }
+  .mode-picker button { border: 0; border-radius: 999px; padding: 6px 14px; font-size: .84rem; font-weight: 600; color: var(--muted); background: transparent; }
+  .mode-picker button[aria-checked="true"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+  .coop-only { display: none; }
+  .is-coop .coop-only { display: block; }
+  .code-label { display: block; font-size: .78rem; font-weight: 600; color: var(--muted); margin: 10px 0 4px; }
+  .code-label small { display: block; font-weight: 400; font-size: .74rem; margin-top: 1px; }
+  .code-label .sb-file { font: 600 .8rem var(--font-mono); color: var(--accent); }
+  .code-input {
+    width: 100%; resize: vertical; font: 13px/1.55 var(--font-mono); tab-size: 4;
+    background: var(--code-bg); color: var(--syn-text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+  }
+  .player-samples .sample { margin-bottom: 8px; }
+  .add-psample { margin-bottom: 4px; }
+  .code-box .CodeMirror { height: auto; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+  .code-box .CodeMirror-scroll { min-height: 110px; max-height: 420px; }
+  .code-box .CodeMirror-focused { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .helper-note { display: block; font-size: .74rem; color: var(--muted); margin: -2px 0 4px; }
+  .coop-only-inline { display: none; }
+  .is-coop .coop-only-inline { display: inline; }
+  .suite-picker { display: none; gap: 4px; margin-bottom: 10px; }
+  .is-coop .suite-picker { display: flex; }
+  .suite-picker button { border-radius: 999px; padding: 5px 12px; font-size: .82rem; font-weight: 600; color: var(--muted); }
+  .suite-picker button[aria-selected="true"] { color: var(--text); background: var(--accent-soft); border-color: var(--accent); }
+  .suite-picker button[data-suite="p1"][aria-selected="true"] { background: color-mix(in srgb, var(--p1) 15%, transparent); border-color: var(--p1); }
+  .suite-picker button[data-suite="p2"][aria-selected="true"] { background: color-mix(in srgb, var(--p2) 15%, transparent); border-color: var(--p2); }
+  .suite-picker .count { font-size: .7rem; background: var(--surface-2); border-radius: 999px; padding: 0 6px; margin-left: 3px; }
+  .suite-desc { font-size: .8rem; color: var(--muted); margin: -2px 0 10px; }
+  .suite-desc b { color: var(--text); }
+  .suite-desc .p1 { color: var(--p1); font-weight: 600; } .suite-desc .p2 { color: var(--p2); font-weight: 600; }
+
+  /* ---------- co-op setup ---------- */
+  .coop-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  .cc-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: .88rem; }
+  .cc-head small { color: var(--muted); font-size: .76rem; }
+  .cc-score { margin-left: auto; font: 600 .76rem var(--font-mono); color: var(--muted); }
+  .cc-score.done { color: var(--ok); }
+  .cc-note { margin: 10px 0 0; font-size: .76rem; color: var(--muted); }
+
+  /* how the program is put together */
+  .flow { display: grid; gap: 7px; }
+  .flow-row { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; gap: 10px; }
+  .flow-name { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+  .flow-name small { font: 600 .68rem var(--font-mono); padding: 1px 7px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
+  .flow-name small.zero { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }
+  .flow-parts { display: flex; min-width: 0; }
+  .piece {
+    --pc: var(--accent); flex: 1; min-width: 0; text-align: left; padding: 7px 12px; font-size: .8rem; font-weight: 600;
+    color: var(--pc); background: color-mix(in srgb, var(--pc) 11%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--pc) 40%, var(--border)); border-radius: 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .piece:first-child { border-radius: 8px 0 0 8px; }
+  .piece:last-child { border-radius: 0 8px 8px 0; border-left: 2px dashed color-mix(in srgb, var(--pc) 40%, var(--border)); }
+  .piece:hover { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 18%, var(--surface)); }
+  .piece:active { transform: none; }
+  .piece.p1 { --pc: var(--p1); } .piece.p2 { --pc: var(--p2); }
+  .piece.harness { --pc: var(--muted); background: repeating-linear-gradient(135deg, var(--surface-2) 0 6px, var(--surface) 6px 12px); }
+  .piece.empty { --pc: var(--err); }
+  .piece.empty::after { content: " · empty"; font-weight: 500; }
+
+  /* checklist */
+  .checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .checklist li { display: flex; align-items: center; gap: 10px; font-size: .84rem; padding: 5px 8px; border-radius: 8px; animation: popIn .2s ease-out; }
+  .checklist .ic { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 700 .68rem/1 var(--font-ui); }
+  .checklist .ok .ic { color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, transparent); }
+  .checklist .ok { color: var(--muted); }
+  .checklist .todo .ic { color: var(--muted); border: 1.5px dashed color-mix(in srgb, var(--muted) 60%, transparent); }
+  .checklist .warn .ic { color: var(--warn); background: color-mix(in srgb, var(--warn) 20%, transparent); }
+  .checklist .bad .ic { color: var(--err); background: color-mix(in srgb, var(--err) 18%, transparent); }
+  .checklist .bad { background: color-mix(in srgb, var(--err) 7%, transparent); }
+  .checklist .warn { background: color-mix(in srgb, var(--warn) 6%, transparent); }
+  .checklist .fix { margin-left: auto; flex: none; padding: 2px 10px; font-size: .76rem; }
+  .check-run { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; padding-top: 12px; border-top: 1px dashed var(--border); }
+  .check-run small { color: var(--muted); font-size: .76rem; }
+
+  /* check results */
+  .check-results { margin-top: 12px; display: grid; gap: 8px; transition: opacity .2s; }
+  .check-results.stale { opacity: .55; }
+  .check-results .stale-note { font-size: .76rem; color: var(--warn); }
+  .cr-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: .82rem; }
+  .cr-row .cr-name { font-weight: 600; }
+  .cr-row .cr-name.p1 { color: var(--p1); } .cr-row .cr-name.p2 { color: var(--p2); }
+  .cr-row .cr-sum { font: 600 .76rem var(--font-mono); color: var(--muted); }
+  .cr-row .cr-sum.ok { color: var(--ok); } .cr-row .cr-sum.err { color: var(--err); }
+  .cr-marks { display: flex; flex-wrap: wrap; gap: 2px; font: 700 .74rem/1 var(--font-mono); min-width: 0; }
+  .cr-marks button {
+    --c: var(--muted); width: 1.5em; height: 1.6em; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 4px; font: inherit; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+  }
+  .cr-marks button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--c); }
+  .cr-marks .m-P { --c: var(--ok); } .cr-marks .m-F { --c: var(--err); } .cr-marks .m-T { --c: var(--lv3); }
+  .cr-marks .m-X { --c: var(--lv5); } .cr-marks .m-Q { --c: var(--accent); } .cr-marks .m-S, .cr-marks .m-O { --c: var(--muted); }
+  .cr-msg { font-size: .8rem; color: var(--muted); }
+  .cr-msg.err { color: var(--err); }
+  .cr-detail { border: 1px solid var(--border); border-radius: 8px; background: var(--code-bg); padding: 8px 10px; font-size: .78rem; animation: popIn .15s ease-out; }
+  .cr-detail .cd-title { font-weight: 600; margin-bottom: 6px; }
+  .cr-detail .cd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .cr-detail label { display: block; font-size: .7rem; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+  .cr-detail pre { margin: 0; max-height: 160px; overflow: auto; font: 12px/1.45 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
+  .cr-detail pre.compile { max-height: 220px; color: var(--err); }
+  .cr-fill { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); padding-top: 4px; }
+
+  /* one player at a time */
+  .player-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 16px; }
+  .ps {
+    --pc: var(--p1); position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+    padding: 9px 14px; border-radius: 12px 12px 0 0; border: 1px solid var(--border); border-bottom: 0;
+    background: var(--surface-2); color: var(--muted); font-weight: 700; text-align: left;
+  }
+  .ps.pl2 { --pc: var(--p2); }
+  .ps small { font-weight: 500; font-size: .74rem; color: var(--muted); }
+  .ps:hover { color: var(--pc); border-color: var(--border); }
+  .ps:active { transform: none; }
+  .ps[aria-selected="true"] { background: var(--surface); color: var(--pc); box-shadow: inset 0 3px 0 var(--pc); }
+  .ps .warn-dot { position: absolute; top: 12px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); display: none; }
+  .ps.has-warn .warn-dot { display: block; }
+  .player-panel { --pc: var(--p1); background: var(--surface); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 12px 12px; padding: 2px 14px 16px; }
+  .player-panel.pl2 { --pc: var(--p2); }
+  .pp-sec h4 { margin: 14px 0 2px; font: 700 .74rem var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--pc); }
+  .pp-sec h4 small { font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); margin-left: 6px; }
+  .pp-sec + .pp-sec { border-top: 1px dashed var(--border); margin-top: 16px; }
+  .code-field { border-radius: 10px; transition: box-shadow .4s, background-color .4s; }
+  .code-field.flash { box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 35%, transparent); background: color-mix(in srgb, var(--pc) 6%, transparent); }
+  .secret { display: inline-block; font: 600 .66rem var(--font-ui); color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 99px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; }
+  .seam { display: flex; align-items: center; gap: 8px; margin: 4px 0; font: 600 .72rem var(--font-mono); color: var(--pc); white-space: nowrap; }
+  .seam::before, .seam::after { content: ""; flex: 1; border-top: 1px dashed color-mix(in srgb, var(--pc) 55%, var(--border)); }
+  .code-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .code-tools button { padding: 3px 10px; font-size: .78rem; }
+
+  /* "Test" under each solution: compile result with lines from that box, then that player's tests */
+  .sol-result { margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--code-bg); padding: 8px 10px; font-size: .8rem; animation: popIn .15s ease-out; }
+  .sol-result .sr-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-weight: 600; }
+  .sol-result.ok .sr-head { color: var(--ok); }
+  .sol-result.err .sr-head { color: var(--err); }
+  .sol-result.busy .sr-head { color: var(--muted); }
+  .sol-result .sr-note { font-weight: 400; color: var(--muted); }
+  .sol-result ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font: 12px/1.5 var(--font-mono); max-height: 220px; overflow: auto; }
+  .sol-result li { white-space: pre-wrap; word-break: break-word; color: var(--syn-text); }
+  .sol-result li .ln { font-weight: 700; margin-right: 6px; }
+  .sol-result li.error .ln { color: var(--err); } .sol-result li.warning .ln { color: var(--warn); } .sol-result li.note .ln { color: var(--muted); }
+  .sol-result .cr-marks { margin-top: 6px; }
+  .sol-err-line { background: color-mix(in srgb, var(--err) 16%, transparent); }
+  .sol-warn-line { background: color-mix(in srgb, var(--warn) 12%, transparent); }
+
+
+
+  /* ---------- visibility panel ---------- */
+  .v-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+  .v-group { display: inline-flex; align-items: center; gap: 6px; }
+  .v-group select { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; }
+  .v-level { margin: 10px 0 4px; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .v-level small { font-weight: 400; color: var(--muted); }
+  .v-row { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 8px; cursor: pointer; }
+  .v-row:hover { background: var(--surface-2); }
+  .v-row .v-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v-row.hidden-p .v-name { color: var(--muted); text-decoration: line-through; }
+  .v-pill { font-size: .74rem; padding: 1px 10px; border-radius: 999px; background: color-mix(in srgb, #3ac569 25%, transparent); }
+  .v-row.hidden-p .v-pill { background: color-mix(in srgb, #e5484d 25%, transparent); }
+  .v-eye { border: 0; background: transparent; cursor: pointer; font-size: 1.05rem; padding: 2px 6px; }
+
+  /* ---------- watch panel ---------- */
+  .w-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+  .w-tools select, .w-tools input[type=search] { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: inherit; font: inherit; }
+  .w-table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+  .w-table th { text-align: left; padding: 6px 8px; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); cursor: pointer; white-space: nowrap; }
+  .w-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .w-table tr.w-row { cursor: pointer; }
+  .w-table tr.w-row:hover { background: var(--surface-2); }
+  .w-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #9a9a9a; margin-right: 6px; }
+  .w-dot.on { background: #3ac569; }
+  .w-clan { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .74rem; color: #fff; }
+  .w-score { display: inline-block; min-width: 2.4em; padding: 1px 9px; border-radius: 999px; font-weight: 700; text-align: center; background: color-mix(in srgb, #3ac569 22%, transparent); }
+  .w-score.watch { background: color-mix(in srgb, #f0b429 35%, transparent); }
+  .w-score.high { background: color-mix(in srgb, #e5484d 40%, transparent); }
+  .w-det td { background: var(--surface-2); }
+  .w-ev { display: grid; grid-template-columns: 74px 1fr auto; gap: 4px 12px; font-size: .82rem; max-height: 260px; overflow: auto; padding: 4px 2px; }
+  .w-ev span:nth-child(3n) { color: var(--muted); }
+
+  /* ---------- clans panel ---------- */
+  .clans-back { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .55); animation: popIn .15s ease-out; }
+  .clans-modal { width: min(1000px, 100%); max-height: min(92vh, 960px); overflow: auto; padding: 18px 20px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
+  .cm-head { display: flex; align-items: center; gap: 10px; }
+  .cm-head h2 { margin: 0; font-size: 1.15rem; }
+  .cm-head .spacer { flex: 1; }
+  .cm-sub { margin: 4px 0 14px; color: var(--muted); font-size: .84rem; }
+  .clan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .clan-card { --clan: var(--accent); overflow: hidden; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); transition: box-shadow .2s, transform .2s; }
+  .clan-card.active { box-shadow: 0 0 0 2px var(--clan), 0 10px 30px color-mix(in srgb, var(--clan) 25%, transparent); }
+  .cc-top {
+    position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 16px; color: #fff;
+    background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .09) 0 2px, transparent 2px 7px), var(--clan);
+  }
+  .cc-top img { width: 56px; height: 56px; flex: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .18)); }
+  .cc-top .nm b { display: block; font-size: 1.1rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+  .cc-top .nm small { font-size: .82rem; opacity: .95; text-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+  .cc-top .no { position: absolute; top: 9px; right: 12px; font: 600 .6rem var(--font-mono); letter-spacing: .3em; opacity: .9; }
+  .cc-top .here { position: absolute; bottom: 9px; right: 12px; font: 700 .64rem var(--font-ui); letter-spacing: .1em; text-transform: uppercase; background: rgba(0, 0, 0, .22); padding: 2px 8px; border-radius: 99px; }
+  .cc-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 12px 16px 2px; }
+  .cc-stats b.money { color: var(--ok); }
+  .cc-stats b { display: block; font: 700 1.15rem var(--font-mono); }
+  .cc-stats b.score { color: color-mix(in srgb, var(--clan) 70%, var(--text)); }
+  .cc-stats span { font-size: .7rem; color: var(--muted); }
+  .cc-actions { display: flex; align-items: center; gap: 6px; padding: 10px 16px 14px; }
+  .cc-actions .spacer { flex: 1; }
+  .cc-members { padding: 4px 16px 0; font-size: .84rem; }
+  .cc-members summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+  .cc-members ol { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .cc-members li { display: flex; gap: 8px; }
+  .cc-members .un { font: 600 .78rem var(--font-mono); color: var(--muted); min-width: 2.2em; text-align: right; }
+  /* camp timer */
+  .timer-modal { width: min(460px, 100%); }
+  .tm-readout { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0 20px; margin-bottom: 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+  .tm-readout small { font: 700 .66rem var(--font-ui); letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
+  .tm-readout b { font: 700 2.6rem/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+  .tm-readout.ended b, .tm-readout.ended small { color: var(--err); }
+  .tm-readout.paused b, .tm-readout.ready b, .tm-readout.off b { opacity: .55; }
+  .tm-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 12px; }
+  .tm-row > button:not(.danger) { flex: 1; }
+  .tm-set { padding-top: 12px; border-top: 1px dashed var(--border); }
+  .tm-set label { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; font-weight: 600; color: var(--muted); }
+  .tm-inputs { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: 400; }
+  .tm-inputs input { width: 4.2em; }
+  .tm-note { margin: 0; font-size: .78rem; color: var(--muted); }
+  #timer-btn-left { font-family: var(--font-mono); font-size: .82em; color: var(--muted); }
+  #timer-btn-left.ended { color: var(--err); }
+  .scoring { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border); font-size: .8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .scoring b { color: var(--text); font-family: var(--font-mono); }
+  @media (max-width: 560px) {
+    .flow-row, .cr-row { grid-template-columns: 1fr; gap: 4px; }
+    .cr-detail .cd-grid { grid-template-columns: 1fr; }
+  }
+  .lv-chip {
+    --chip: var(--accent);
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px;
+    background: var(--surface); font-size: .82rem; font-weight: 600; color: var(--muted);
+    transition: background-color .15s, border-color .15s, box-shadow .15s, transform .1s;
+  }
+  .lv-chip .stars { font-size: .95rem; }
+  .lv-chip:hover { border-color: var(--chip); }
+  .lv-chip[aria-checked="true"] {
+    border-color: var(--chip); color: var(--text);
+    background: color-mix(in srgb, var(--chip) 14%, var(--surface));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--chip) 18%, transparent);
+  }
+
+  /* math palette */
+  .rich-toolbar button.active { background: var(--accent-soft); color: var(--accent); }
+  .math-palette {
+    border-bottom: 1px solid var(--border); background: var(--surface); padding: 8px 10px 10px;
+    max-height: 260px; overflow: auto; animation: paletteIn .18s ease-out;
+  }
+  @keyframes paletteIn { from { opacity: 0; transform: translateY(-4px); } }
+  .mp-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; font-size: .78rem; color: var(--muted); }
+  .mp-top .spacer { flex: 1; }
+  .math-group { display: flex; align-items: flex-start; gap: 8px; margin: 5px 0; }
+  .mg-label { width: 92px; flex: none; font-size: .68rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding-top: 8px; }
+  .mg-items { display: flex; flex-wrap: wrap; gap: 4px; }
+  .math-btn {
+    min-width: 36px; height: 32px; padding: 0 8px; border: 1px solid var(--border); background: var(--surface-2);
+    border-radius: 7px; font-size: 14px; color: var(--paper-text);
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: border-color .12s, background-color .12s, transform .12s;
+  }
+  .math-btn:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+  .math-btn .katex { font-size: 1em; }
+  .math-btn.wide { font-size: 13px; }
+  @media (max-width: 560px) { .math-group { flex-direction: column; gap: 2px; } .mg-label { padding-top: 0; } }
+  .fields.second { grid-template-columns: 1fr 1fr; margin-top: 12px; }
+  .authors { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .author-row { display: flex; align-items: center; gap: 6px; animation: popIn .2s ease-out; }
+  .author-row input { flex: 1; min-width: 0; }
+  .author-row input.a-rank { flex: .8; }
+  .credit-group + .credit-group { margin-top: 14px; }
+  .credit-group h4 { margin: 0 0 6px; font-size: .85rem; }
+  .author-row button { padding: 6px 10px; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; font-weight: 600; color: var(--muted); }
+  label.f input, label.f select { font-weight: 400; color: var(--text); width: 100%; }
+  .unit { position: relative; }
+  .unit input { padding-right: 46px; }
+  .unit::after { content: attr(data-unit); position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .8rem; font-weight: 400; pointer-events: none; }
+
+  .block { margin-top: 22px; }
+  .block > .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .block > .head h3 { margin: 0; font-size: .95rem; }
+  .block > .head small { color: var(--muted); font-size: .78rem; }
+
+  /* rich text editor */
+  .rich { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+  .rich:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .rich-toolbar { display: flex; flex-wrap: wrap; gap: 2px; padding: 5px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+  .rich-toolbar button { border: 1px solid transparent; background: transparent; padding: 3px 8px; min-width: 30px; font-size: .86rem; border-radius: 6px; }
+  .rich-toolbar button:hover { background: var(--accent-soft); border-color: transparent; }
+  .rich-toolbar .sep { width: 1px; background: var(--border); margin: 3px 4px; }
+  .rich-body {
+    min-height: 90px; max-height: 520px; overflow: auto; padding: 12px 14px; outline: none;
+    font-family: var(--font-paper); font-size: 16.5px; line-height: 1.65; color: var(--paper-text);
+  }
+  .rich-body.tall { min-height: 170px; }
+  .rich-body:empty::before { content: attr(data-placeholder); color: var(--muted); font-style: italic; pointer-events: none; }
+  .rich-body p { margin: 0 0 .6em; }
+  .rich-body ul, .rich-body ol { margin: 0 0 .6em; padding-left: 1.5em; }
+  .rich-body h3 { font-size: 1.05em; margin: .6em 0 .3em; }
+  .rich-body code { font-family: var(--font-mono); font-size: .85em; background: var(--sample-bg); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+  .rich-body pre { font-family: var(--font-mono); font-size: .85em; background: var(--sample-bg); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; white-space: pre-wrap; }
+  .rich-body img { max-width: 100%; height: auto; cursor: pointer; border-radius: 3px; transition: outline-color .15s; outline: 2px solid transparent; outline-offset: 2px; }
+  .rich-body img:hover { outline-color: var(--accent-soft); }
+  .rich-body img.selected { outline-color: var(--accent); }
+
+  /* tables in the editor */
+  .rich-body table { border-collapse: collapse; margin: .6em 0; }
+  .rich-body td, .rich-body th { border: 1px solid var(--border); padding: 4px 10px; min-width: 48px; vertical-align: top; }
+  .rich-body th { background: var(--surface-2); font-weight: 600; text-align: left; }
+  .rich-body td:focus-within, .rich-body th:focus-within { outline: none; }
+  .rich-body .cell-active { box-shadow: inset 0 0 0 2px var(--accent-soft); }
+
+  /* video card in the editor (the real player appears in the preview and on the site) */
+  .rich-body figure[data-video] {
+    position: relative; margin: .6em 0; padding: 8px 40px 8px 8px; min-height: 64px;
+    display: flex; align-items: center; gap: 12px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2);
+    color: var(--muted); font: .82rem/1.45 var(--font-ui); user-select: none; cursor: default;
+  }
+  .rich-body figure[data-video] .vid-thumb { flex: none; width: 112px; height: 63px; border-radius: 6px; background: #000; object-fit: cover; }
+  .rich-body figure[data-video]::after { content: "Video · plays on its own with sound, and loops"; order: 1; }
+  .rich-body figure[data-video][data-sound="only"]::after { content: "Sound only · the picture is hidden, plays on its own at full volume, and loops"; }
+  .rich-body figure[data-video].is-audio::after { content: "Sound · plays on its own at full volume, and loops"; }
+  .rich-body figure[data-video][data-sound="only"] .vid-thumb { opacity: .3; }
+  .rich-body figure[data-video] .vid-thumb.sound { display: grid; place-items: center; font-size: 1.6rem; color: #fff; }
+  .rich-body figure[data-video] .vid-sound { order: 2; margin-left: auto; flex: none; padding: 4px 10px; font-size: .78rem; }
+  .rich-body figure[data-video] .vid-sound[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .rich-body figure[data-video] .vid-x {
+    position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; padding: 0; border-radius: 6px;
+    display: grid; place-items: center; font-size: .75rem; color: var(--err); background: transparent; border-color: transparent;
+  }
+  .rich-body figure[data-video] .vid-x:hover { background: var(--surface); border-color: var(--border); }
+
+  /* table size picker, video link box and table tools: panels under the toolbar, like the math palette */
+  .table-picker, .video-pop, .table-tools { border-bottom: 1px solid var(--border); background: var(--surface); animation: paletteIn .18s ease-out; }
+  .table-picker { padding: 10px; display: flex; align-items: center; gap: 14px; }
+  .tp-grid { display: grid; grid-template-columns: repeat(8, 18px); gap: 3px; }
+  .tp-grid button { width: 18px; height: 18px; padding: 0; border-radius: 3px; border: 1px solid var(--border); background: var(--surface-2); }
+  .tp-grid button.on { background: var(--accent-soft); border-color: var(--accent); }
+  .tp-size { font: 500 .85rem var(--font-mono); color: var(--muted); min-width: 90px; }
+  .video-pop { padding: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .video-pop .vp-link { flex: 1 1 260px; min-width: 0; }
+  .video-pop .vp-msg { flex-basis: 100%; margin: 0; font-size: .78rem; color: var(--muted); }
+  .video-pop .vp-msg.err { color: var(--err); }
+  .video-pop .vp-or { font-size: .8rem; color: var(--muted); }
+  .video-pop .vp-bar { flex-basis: 100%; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+  .video-pop .vp-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s linear; }
+  .video-pop.busy button, .video-pop.busy input { pointer-events: none; opacity: .55; }
+  .rich-toolbar .align-btn { display: inline-grid; place-items: center; }
+  .rich-toolbar .align-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+  .table-tools button.on { background: var(--accent-soft); color: var(--accent); }
+  .table-tools { padding: 4px 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; animation: none; }
+  .table-tools .tt-label { font-size: .7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 0 6px; }
+  .table-tools button { border: 1px solid transparent; background: transparent; padding: 3px 8px; font-size: .8rem; border-radius: 6px; }
+  .table-tools button:hover { background: var(--accent-soft); }
+  .table-tools .sep { width: 1px; align-self: stretch; background: var(--border); margin: 3px 4px; }
+  .rich.drag-over { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  /* image resize overlay */
+  .img-frame { position: fixed; z-index: 50; pointer-events: none; border: 1.5px dashed var(--accent); border-radius: 4px; display: none; }
+  .img-frame.show { display: block; }
+  .img-handle {
+    position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--surface); box-shadow: var(--shadow);
+    pointer-events: auto; cursor: nwse-resize; touch-action: none;
+  }
+  .img-size { position: absolute; right: 12px; bottom: 8px; font: 600 .72rem var(--font-ui); background: var(--text); color: var(--bg); padding: 2px 6px; border-radius: 4px; opacity: .85; }
+  .img-tools {
+    position: absolute; left: 0; top: -40px; display: flex; gap: 2px; padding: 3px; pointer-events: auto;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); white-space: nowrap;
+  }
+  .img-tools button { border: 0; background: transparent; padding: 3px 7px; font-size: .8rem; border-radius: 5px; }
+  .img-tools button:hover { background: var(--accent-soft); }
+  .img-tools .sep { width: 1px; background: var(--border); margin: 2px 3px; }
+
+  /* samples */
+  .sample { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 10px; margin-bottom: 10px; animation: popIn .2s ease-out; }
+  @keyframes popIn { from { opacity: 0; transform: translateY(-4px); } }
+  .sample .s-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: .82rem; font-weight: 600; color: var(--muted); }
+  .sample .s-head button { padding: 2px 8px; font-size: .8rem; }
+  .sample .s-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sample label { font-size: .74rem; color: var(--muted); font-weight: 600; display: block; margin-bottom: 3px; }
+  .sample textarea {
+    width: 100%; min-height: 80px; resize: vertical; font: 13px/1.5 var(--font-mono);
+    background: var(--code-bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+  }
+
+  /* tabs */
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: -4px 0 18px; }
+  .tab { border: 0; background: transparent; border-radius: 8px 8px 0 0; padding: 8px 14px; color: var(--muted); font-weight: 600; position: relative; }
+  .tab:hover { color: var(--text); background: var(--accent-soft); }
+  .tab.active { color: var(--text); }
+  .tab.active::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--accent); border-radius: 2px; animation: tabIn .2s ease-out; }
+  @keyframes tabIn { from { transform: scaleX(.3); opacity: 0; } }
+  .tab .count { font-size: .72rem; background: var(--accent-soft); color: var(--accent); padding: 1px 7px; border-radius: 999px; margin-left: 4px; }
+
+  /* test cases */
+  .tests-intro { font-size: .86rem; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+  .tests-intro b { color: var(--text); }
+  .tests-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .tests-toolbar .spacer { flex: 1; }
+  .tests-drop { border-radius: 12px; transition: box-shadow .15s, background-color .15s; min-height: 80px; }
+  .tests-drop.drag-over { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-soft); }
+  .tests-empty { color: var(--muted); text-align: center; padding: 28px 12px; border: 1px dashed var(--border); border-radius: 12px; font-size: .9rem; }
+  .test .s-head .t-size { font-weight: 400; margin-left: 6px; }
+  .test .s-head .t-btns { display: flex; gap: 4px; }
+  .big-field { font: 12px/1.5 var(--font-mono); background: var(--code-bg); border: 1px dashed var(--border); border-radius: 8px; padding: 8px; color: var(--muted); white-space: pre-wrap; word-break: break-all; }
+  .big-field .bf-note { display: block; font-family: var(--font-ui); font-size: .8rem; margin-bottom: 6px; color: var(--text); }
+  .big-field .bf-preview { display: block; max-height: 90px; overflow: hidden; opacity: .8; }
+
+  .actions { position: sticky; bottom: -40px; margin: 24px -20px -40px; padding: 12px 20px; display: flex; gap: 8px; align-items: center; background: var(--surface-2); border-top: 1px solid var(--border); }
+  .actions .hint { color: var(--muted); font-size: .8rem; }
+  .dirty-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); display: none; }
+  .dirty .dirty-dot { display: inline-block; }
+
+  @media (max-width: 1100px) {
+    .admin-main { grid-template-columns: 1fr; overflow: auto; }
+    .form-pane, .preview-pane { overflow: visible; }
+    .form-pane { border-right: 0; border-bottom: 1px solid var(--border); }
+  }
+  @media (max-width: 560px) {
+    .fields, .fields.second, .sample .s-grid { grid-template-columns: 1fr; }
+  }
+
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./">C <span>Practice</span></a>
+  <span class="tag">Admin</span>
+  <span id="admin-nav" style="display: none">
+    <select id="problem-select" aria-label="Problem to edit"></select>
+    <button id="new-btn">＋ New problem</button>
+  </span>
+  <span class="spacer"></span>
+  <a class="btn" href="playground.html" target="_blank" rel="noopener" title="A free C editor and compiler for trying code yourself (opens in a new tab)">&lt;/&gt; Code playground ↗</a>
+  <a class="btn" href="how-it-works.html" target="_blank" rel="noopener" title="How co-op problems are built and judged, and how to teach it (opens in a new tab)">? How it works ↗</a>
+  <button id="timer-btn" title="The countdown on the map. When it reaches 0, students can no longer Submit">&#9201; Timer <span id="timer-btn-left"></span></button>
+  <button id="clans-btn" title="Every clan's points, money and progress; play as a clan to test">&#127984; Clans</button>
+  <button id="vis-btn" title="Choose which problems players can see: all, a whole level, or ticked ones">&#128584; Visibility</button>
+  <button id="watch-btn" title="Who left the tab, pressed PrintScreen, pasted big code... with a suspicion score per student">&#128065; Watch</button>
+  <button id="reset-all" class="danger" title="Clear EVERY clan's progress, points, money, hints, saved code and Player 1 / Player 2 picks (logins, problems and the timer are kept)">⟲ Reset all players</button>
+  <a class="btn" href="./" id="view-site">View site ↗</a>
+  <button id="reset-progress" title="Clear solved marks, hints and saved code in this browser (for testing)">↺ Reset my progress</button>
+  <button id="logout" hidden>Log out</button>
+</header>
+
+<!-- login -->
+<form class="login" id="login" hidden>
+  <h1>Admin login</h1>
+  <p>The password is printed in the server window when it starts, and saved in <code>data/admin-password.txt</code>.</p>
+  <input type="password" id="password" placeholder="Admin password" autocomplete="current-password" required>
+  <p class="err" id="login-err"></p>
+  <button class="primary" type="submit">Log in</button>
+</form>
+
+<!-- editor -->
+<main class="admin-main" id="admin" hidden>
+  <section class="form-pane" id="form-pane">
+    <h2 class="pane-title" id="form-title">New problem</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" role="tab" data-tab="problem" aria-selected="true">📝 Problem</button>
+      <button type="button" class="tab" role="tab" data-tab="tests" aria-selected="false">🧪 Test cases <span class="count" id="tests-count">0</span></button>
+    </div>
+
+    <div id="tab-problem" role="tabpanel">
+
+    <div class="field-row">
+      <div class="f level-field">
+        <span>Mode</span>
+        <div class="mode-picker" id="f-mode" role="radiogroup" aria-label="Mode">
+          <button type="button" data-mode="solo" role="radio">Solo</button>
+          <button type="button" data-mode="coop" role="radio">Co-op · 2 players</button>
+        </div>
+      </div>
+      <div class="f level-field">
+        <span>Custom script</span>
+        <div class="mode-picker" id="f-script" role="radiogroup" aria-label="Custom script">
+          <button type="button" data-script="off" role="radio">Off</button>
+          <button type="button" data-script="on" role="radio">On</button>
+        </div>
+      </div>
+    </div>
+    <div class="f level-field">
+      <span>Difficulty</span>
+      <div class="level-picker" id="f-level" role="radiogroup" aria-label="Difficulty"></div>
+    </div>
+    <div class="fields">
+      <label class="f">Number <small class="num-hint" id="num-hint"></small><input id="f-number" placeholder="1" maxlength="20"></label>
+      <label class="f">Name<input id="f-name" placeholder="Sum of Numbers" maxlength="200"></label>
+    </div>
+    <div class="fields second">
+      <label class="f">Time limit<span class="unit" data-unit="sec"><input id="f-time" type="number" min="0.1" max="10" step="0.1" value="1"></span></label>
+      <label class="f">Memory limit<span class="unit" data-unit="MB"><input id="f-memory" type="number" min="1" max="4096" step="1" value="256"></span></label>
+    </div>
+
+    <div class="block">
+      <div class="head"><h3>Explanation</h3><small>The problem story. Paste, drop or insert pictures; click a picture to resize it.</small></div>
+      <div class="rich" data-field="statement"></div>
+    </div>
+    <div class="block">
+      <div class="head"><h3>Input</h3><small>What the input looks like</small></div>
+      <div class="rich" data-field="input"></div>
+    </div>
+    <div class="block">
+      <div class="head"><h3>Output</h3><small>What the program must print</small></div>
+      <div class="rich" data-field="output"></div>
+    </div>
+    <div class="block">
+      <div class="head"><h3>Constraints</h3><small>Write math between $ signs, e.g. $1 \le N \le 10^5$</small></div>
+      <div class="rich" data-field="constraints"></div>
+    </div>
+
+    <div class="block coop-only" id="coop-block">
+      <div class="head"><h3>Co-op setup</h3><small>Player 1 writes the top of <code>main.c</code>; Player 2 carries on right after it, using Player 1's variables</small></div>
+      <textarea id="f-shared" hidden></textarea>
+
+      <!-- how each set of tests is built -->
+      <div class="coop-card">
+        <div class="cc-head"><b>How the program is put together</b><small>Click a piece to edit it</small></div>
+        <div class="flow">
+          <div class="flow-row">
+            <span class="flow-name">Team tests <small data-count="team">0</small></span>
+            <div class="flow-parts">
+              <button type="button" class="piece p1" data-jump="p1:starter" data-code="f-p1starter">Player 1's code</button>
+              <button type="button" class="piece p2" data-jump="p2:starter" data-code="f-p2starter">Player 2's code</button>
+            </div>
+          </div>
+          <div class="flow-row">
+            <span class="flow-name">Player 1 tests <small data-count="p1">0</small></span>
+            <div class="flow-parts">
+              <button type="button" class="piece p1" data-jump="p1:starter" data-code="f-p1starter">Player 1's code</button>
+              <button type="button" class="piece harness" data-jump="p1:helper" data-code="f-p1helper">Your test ending</button>
+            </div>
+          </div>
+          <div class="flow-row">
+            <span class="flow-name">Player 2 tests <small data-count="p2">0</small></span>
+            <div class="flow-parts">
+              <button type="button" class="piece harness" data-jump="p2:helper" data-code="f-p2helper">Your test start</button>
+              <button type="button" class="piece p2" data-jump="p2:starter" data-code="f-p2starter">Player 2's code</button>
+            </div>
+          </div>
+        </div>
+        <p class="cc-note">Each player is also tested on their own, joined to your code, so one player can't do both parts.</p>
+      </div>
+
+      <!-- live checklist + one-click check -->
+      <div class="coop-card">
+        <div class="cc-head"><b>Checklist</b><span class="cc-score" id="cl-score"></span></div>
+        <ul class="checklist" id="checklist"></ul>
+        <div class="check-run">
+          <button type="button" class="primary" id="run-check">&#9654; Check with my solution</button>
+          <small>Runs your solution on every hidden test (saved or not), in all three sets.</small>
+        </div>
+        <div class="check-results" id="check-results" hidden></div>
+      </div>
+
+      <!-- one player at a time -->
+      <div class="player-switch" role="tablist" aria-label="Player">
+        <button type="button" class="ps pl1" role="tab" data-player="1" aria-selected="true">Player 1<small>writes the top of main.c</small><i class="warn-dot" title="Something to fix here"></i></button>
+        <button type="button" class="ps pl2" role="tab" data-player="2" aria-selected="false">Player 2<small>continues main.c</small><i class="warn-dot" title="Something to fix here"></i></button>
+      </div>
+
+      <div class="player-panel pl1" data-panel="1" role="tabpanel">
+        <section class="pp-sec">
+          <h4>On the problem sheet <small>what Player 1 reads, under "Player 1"</small></h4>
+          <div class="code-field" data-jump-target="p1:task">
+            <label class="code-label">Objective</label>
+            <div class="rich" data-field="p1Task"></div>
+          </div>
+          <label class="code-label">Output</label>
+          <div class="rich" data-field="p1Output"></div>
+          <label class="code-label">Examples</label>
+          <div class="player-samples" id="p1-samples"></div>
+          <button type="button" class="add-psample" data-list="p1-samples">&#65291; Add example</button>
+          <label class="code-label">Hint <small>only Player 1 sees it, after using a hint on the Player 1 view</small></label>
+          <div class="rich" data-field="p1Hint"></div>
+        </section>
+        <section class="pp-sec">
+          <h4>Code</h4>
+          <div class="code-field" data-jump-target="p1:starter">
+            <label class="code-label">Starter code <small>what Player 1 sees at the start. The <code>#include</code> lines are locked for them.</small></label>
+            <div class="code-box"><textarea class="code-input" id="f-p1starter" spellcheck="false"></textarea></div>
+          </div>
+          <div class="code-field" data-jump-target="p1:solution">
+            <label class="code-label">Your solution <span class="secret">&#128274; players never see this</span> <small>Player 1's part, finished. Used by "Check with my solution".</small></label>
+            <div class="code-box"><textarea class="code-input" id="f-p1solution" spellcheck="false"></textarea></div>
+            <div class="code-tools">
+              <button type="button" class="primary" data-test-solution="1" title="Compile your Player 1 solution and run Player 1's tests">&#9654; Test</button>
+              <button type="button" data-copy-from="f-p1starter" data-copy-to="f-p1solution">Start from the starter code</button>
+            </div>
+            <div class="sol-result" id="sol-result-1" hidden></div>
+          </div>
+          <div class="code-field harness" data-jump-target="p1:helper">
+            <label class="code-label">Test ending <span class="secret">&#128274; players never see this</span> <small>Used only in Player 1's tests: it runs right after Player 1's code. Print what Player 1 must set up, then close <code>main()</code>.</small></label>
+            <div class="seam">Player 1's code ends here &#8593;</div>
+            <div class="code-box"><textarea class="code-input" id="f-p1helper" spellcheck="false"></textarea></div>
+            <div class="code-tools"><button type="button" id="p1helper-template">Insert a template</button></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="player-panel pl2" data-panel="2" role="tabpanel" hidden>
+        <section class="pp-sec">
+          <h4>On the problem sheet <small>what Player 2 reads, under "Player 2"</small></h4>
+          <div class="code-field" data-jump-target="p2:task">
+            <label class="code-label">Objective</label>
+            <div class="rich" data-field="p2Task"></div>
+          </div>
+          <label class="code-label">Output</label>
+          <div class="rich" data-field="p2Output"></div>
+          <label class="code-label">Examples</label>
+          <div class="player-samples" id="p2-samples"></div>
+          <button type="button" class="add-psample" data-list="p2-samples">&#65291; Add example</button>
+          <label class="code-label">Hint <small>only Player 2 sees it, after using a hint on the Player 2 view</small></label>
+          <div class="rich" data-field="p2Hint"></div>
+        </section>
+        <section class="pp-sec">
+          <h4>Code</h4>
+          <div class="code-field" data-jump-target="p2:starter">
+            <label class="code-label">Starter code <small>what Player 2 sees at the start (no <code>#include</code> lines: those are in Player 1's part)</small></label>
+            <div class="code-box"><textarea class="code-input" id="f-p2starter" spellcheck="false"></textarea></div>
+          </div>
+          <div class="code-field" data-jump-target="p2:solution">
+            <label class="code-label">Your solution <span class="secret">&#128274; players never see this</span> <small>Player 2's part, finished. Used by "Check with my solution".</small></label>
+            <div class="code-box"><textarea class="code-input" id="f-p2solution" spellcheck="false"></textarea></div>
+            <div class="code-tools">
+              <button type="button" class="primary" data-test-solution="2" title="Compile your Player 2 solution and run Player 2's tests">&#9654; Test</button>
+              <button type="button" data-copy-from="f-p2starter" data-copy-to="f-p2solution">Start from the starter code</button>
+            </div>
+            <div class="sol-result" id="sol-result-2" hidden></div>
+          </div>
+          <div class="code-field harness" data-jump-target="p2:helper">
+            <label class="code-label">Test start <span class="secret">&#128274; players never see this</span> <small>Used only in Player 2's tests: it runs right before Player 2's code, so Player 2 can be tested even if Player 1 isn't done. Usually your finished Player 1 part.</small></label>
+            <div class="code-box"><textarea class="code-input" id="f-p2helper" spellcheck="false"></textarea></div>
+            <div class="seam">&#8595; Player 2's code starts here</div>
+            <div class="code-tools"><button type="button" data-copy-from="f-p1solution" data-copy-to="f-p2helper">Use my Player 1 solution</button></div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div class="block">
+      <div class="head"><h3>Hint</h3><small>Hidden from players until they use a hint (everyone starts with 3). On co-op problems this is the Global view's hint; each player's own hint is in Co-op setup.</small></div>
+      <div class="rich" data-field="hint"></div>
+    </div>
+
+    <div class="block">
+      <div class="head"><h3>Examples</h3><small>Shown on the paper. Students can test against them.</small></div>
+      <div id="samples"></div>
+      <button id="add-sample" type="button">＋ Add example</button>
+    </div>
+
+    <div class="block">
+      <div class="head"><h3>Credits</h3><small>Shown at the bottom of the paper. The rank appears under the name; leave it blank to hide it. An empty group is not shown.</small></div>
+      <div class="credit-group">
+        <h4>โจทย์โดย</h4>
+        <div class="authors" id="f-authors"></div>
+        <button type="button" id="add-author">＋ Add person</button>
+      </div>
+      <div class="credit-group">
+        <h4>ผู้ทาน</h4>
+        <div class="authors" id="f-reviewers"></div>
+        <button type="button" id="add-reviewer">＋ Add person</button>
+      </div>
+    </div>
+
+    </div>
+
+    <div id="tab-tests" role="tabpanel" hidden>
+      <div class="tests-intro">
+        <b>Hidden test cases.</b> Students never see these. When they press <b>Submit</b>, their program runs on every test
+        (with this problem's time limit) and the output is compared with yours, ignoring trailing spaces and blank lines at the end.
+        <br><b>Custom script On:</b> expected outputs may use <code>{string}</code> (any text), <code>{clan}</code> (the student's own clan, English or Thai),
+        <code>{word}</code>, <code>{int}</code>, <code>{number}</code> and <code>{any}</code>. Example: <code>Hello, My name is {string}</code>.
+        <code>{clan}</code> also works in the story: it shows the reader's clan name.
+        <span class="coop-only-inline"><br><b>Co-op:</b> there are three sets. Players only clear the problem when all three pass;
+        each player's own results show as <code>PPF…</code> next to their code.</span>
+      </div>
+      <div class="suite-picker" id="suite-picker" role="tablist" aria-label="Which tests">
+        <button type="button" data-suite="team" aria-selected="true">Team <span class="count" data-count="team">0</span></button>
+        <button type="button" data-suite="p1" aria-selected="false">Player 1 <span class="count" data-count="p1">0</span></button>
+        <button type="button" data-suite="p2" aria-selected="false">Player 2 <span class="count" data-count="p2">0</span></button>
+      </div>
+      <p class="suite-desc coop-only" id="suite-desc"></p>
+      <div class="tests-toolbar">
+        <button type="button" id="add-test">＋ Add test</button>
+        <button type="button" id="upload-tests" title="Pick .in and .out (or .ans) files; 1.in pairs with 1.out">⬆ Upload files</button>
+        <button type="button" id="copy-examples" title="Add the examples from the Problem tab as tests">⧉ Copy examples</button>
+        <button type="button" class="coop-only-inline" id="fill-outputs" title="Run your solution and use what it prints as the expected output of every test that has none">&#10024; Fill outputs from my solution</button>
+        <span class="spacer"></span>
+        <button type="button" class="danger" id="clear-tests">Delete all</button>
+      </div>
+      <div class="tests-drop" id="tests-drop">
+        <div class="tests-empty" id="tests-empty">No test cases yet. Add one, or drop <code>.in</code> / <code>.out</code> files here.</div>
+        <div id="tests"></div>
+      </div>
+      <input type="file" id="test-files" multiple hidden>
+    </div>
+
+    <div class="actions" id="actions">
+      <button class="primary" id="save">Save</button>
+      <button class="danger" id="delete">Delete</button>
+      <span class="dirty-dot" title="Unsaved changes"></span>
+      <span class="hint" id="save-hint">Ctrl+S to save</span>
+    </div>
+  </section>
+
+  <section class="preview-pane">
+    <h2 class="pane-title">Live preview</h2>
+    <article class="paper" id="preview"></article>
+  </section>
+</main>
+
+<div class="img-frame" id="img-frame">
+  <div class="img-tools" id="img-tools">
+    <button data-w="25">25%</button><button data-w="50">50%</button><button data-w="75">75%</button><button data-w="100">100%</button>
+    <span class="sep"></span>
+    <button data-align="left" title="Align left">⇤</button><button data-align="center" title="Center">↔</button><button data-align="right" title="Align right">⇥</button>
+    <span class="sep"></span>
+    <button data-remove title="Remove picture">🗑</button>
+  </div>
+  <span class="img-size" id="img-size"></span>
+  <span class="img-handle" id="img-handle" title="Drag to resize"></span>
+</div>
+<input type="file" id="file-input" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+<div class="toast" id="toast"></div>
+
+<!-- camp timer: the countdown in the middle of the map's top bar -->
+<div class="clans-back" id="timer-back" hidden>
+  <div class="clans-modal timer-modal" role="dialog" aria-modal="true" aria-labelledby="timer-title">
+    <div class="cm-head">
+      <h2 id="timer-title">Camp timer</h2>
+      <span class="spacer"></span>
+      <button type="button" class="icon-btn" id="timer-close" aria-label="Close">✕</button>
+    </div>
+    <p class="cm-sub">Shown big in the middle of the map's top bar. When it reaches 0, students can no longer Submit (points freeze). They can still read the problems and Run their code.</p>
+    <div class="tm-readout"><small id="tm-status">No timer</small><b id="tm-left">--:--</b></div>
+    <div class="tm-row">
+      <button type="button" class="primary" id="tm-start">▶ Start</button>
+      <button type="button" id="tm-pause">❚❚ Pause</button>
+    </div>
+    <form class="tm-row tm-set" id="tm-set">
+      <label>New time
+        <span class="tm-inputs">
+          <input type="number" id="tm-h" min="0" max="168" step="1" value="2" aria-label="Hours"> h
+          <input type="number" id="tm-m" min="0" max="59" step="1" value="0" aria-label="Minutes"> min
+          <input type="number" id="tm-s" min="0" max="59" step="1" value="0" aria-label="Seconds"> sec
+        </span>
+      </label>
+      <button type="submit">Set</button>
+      <span class="spacer"></span>
+      <button type="button" class="danger" id="tm-off" title="Remove the timer: nothing is locked">Turn off</button>
+    </form>
+    <p class="tm-note">Set puts the timer back to the new time, paused. Press Start when the camp begins.</p>
+  </div>
+</div>
+
+<!-- visibility: which problems players can see -->
+<div class="clans-back" id="vis-back" hidden>
+  <div class="clans-modal" role="dialog" aria-modal="true" aria-labelledby="vis-title">
+    <div class="cm-head">
+      <h2 id="vis-title">Problem visibility</h2>
+      <span class="spacer"></span>
+      <button type="button" class="icon-btn" id="vis-close" aria-label="Close">✕</button>
+    </div>
+    <p class="cm-sub">Hidden problems disappear for players everywhere: the map's Missions list, the play page, hints, saved code and Submit. Scores and progress already earned are kept. You can still open every problem here in Admin.</p>
+    <div class="v-bar">
+      <b id="vis-count"></b>
+      <span class="v-group">All: <button type="button" data-act="all-show">Show all</button> <button type="button" data-act="all-hide">Hide all</button></span>
+      <span class="v-group">Level: <select id="vis-level"></select>
+        <button type="button" data-act="lv-show">Show</button> <button type="button" data-act="lv-hide">Hide</button></span>
+      <span class="v-group">Selected (<span id="vis-sel">0</span>): <button type="button" data-act="sel-show">Show</button> <button type="button" data-act="sel-hide">Hide</button>
+        <button type="button" data-act="sel-clear">Clear</button></span>
+    </div>
+    <div id="vis-list"></div>
+  </div>
+</div>
+
+<!-- watch: activity reported by the students' play pages, with a suspicion score -->
+<div class="clans-back" id="watch-back" hidden>
+  <div class="clans-modal" role="dialog" aria-modal="true" aria-labelledby="watch-title">
+    <div class="cm-head">
+      <h2 id="watch-title">Watch</h2>
+      <span class="spacer"></span>
+      <button type="button" id="watch-clear-all" class="danger">Clear all records</button>
+      <button type="button" class="icon-btn" id="watch-close" aria-label="Close">✕</button>
+    </div>
+    <p class="cm-sub">Every student's browser reports tab or window switches (with how long), PrintScreen, copy and right-click attempts on the problem, large pastes into the editor and open dev tools. The score is only a hint (switching to the C reference also counts): open a row to see the timeline.
+      Weights: away &lt;5 s 0 · &lt;30 s 1 · &lt;2 min 3 · longer 6 · PrintScreen 5 · print 3 · copy attempt 2 · right-click 1 · paste 30+ chars 1, 100+ 3, 300+ 6 · dev tools 4. Level: watch from 10, high from 25.</p>
+    <div class="w-tools">
+      <select id="watch-clan"><option value="">All clans</option></select>
+      <input id="watch-search" type="search" placeholder="Search name or number">
+      <label><input type="checkbox" id="watch-online"> online only</label>
+      <span id="watch-info" style="color:var(--muted)"></span>
+    </div>
+    <table class="w-table"><thead><tr>
+      <th data-k="name">Student</th><th data-k="clan">Clan</th><th data-k="score">Score ▾</th>
+      <th data-k="awayMs">Away</th><th data-k="count">Events</th><th data-k="last">Last event</th><th data-k="seen">Seen</th>
+    </tr></thead><tbody id="watch-body"></tbody></table>
+  </div>
+</div>
+
+<!-- clans: every clan's points, money, progress and students -->
+<div class="clans-back" id="clans-back" hidden>
+  <div class="clans-modal" role="dialog" aria-modal="true" aria-labelledby="clans-title">
+    <div class="cm-head">
+      <h2 id="clans-title">Clans</h2>
+      <span class="spacer"></span>
+      <a class="btn" href="./" target="_blank">Open the map ↗</a>
+      <button type="button" class="icon-btn" id="clans-close" aria-label="Close">✕</button>
+    </div>
+    <p class="cm-sub">Progress, points, money, hints and code are shared by everyone in a clan. Students are put in their clan by the student list (<code>data/students.json</code>). To test a clan, open the map and log in as one of its students.</p>
+    <div class="clan-grid" id="clan-grid"></div>
+    <div class="scoring" id="scoring"></div>
+  </div>
+</div>
+
+<template id="rich-template">
+  <div class="rich-toolbar">
+    <button type="button" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+    <button type="button" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+    <button type="button" data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+    <button type="button" data-cmd="strikeThrough" title="Strikethrough (ขีดฆ่า)"><s>S</s></button>
+    <span class="sep"></span>
+    <button type="button" data-cmd="h3" title="Heading">H</button>
+    <button type="button" data-cmd="insertUnorderedList" title="Bullet list">• List</button>
+    <button type="button" data-cmd="insertOrderedList" title="Numbered list">1. List</button>
+    <span class="sep"></span>
+    <button type="button" class="align-btn" data-cmd="justifyLeft" title="Align left (Ctrl+L)" aria-label="Align left"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12M2 6.5h8M2 9.5h12M2 12.5h8"/></svg></button>
+    <button type="button" class="align-btn" data-cmd="justifyCenter" title="Center (Ctrl+E)" aria-label="Center"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12M4 6.5h8M2 9.5h12M4 12.5h8"/></svg></button>
+    <button type="button" class="align-btn" data-cmd="justifyRight" title="Align right (Ctrl+R)" aria-label="Align right"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12M6 6.5h8M2 9.5h12M6 12.5h8"/></svg></button>
+    <button type="button" class="align-btn" data-cmd="justifyFull" title="Justify (Ctrl+J)" aria-label="Justify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12M2 6.5h12M2 9.5h12M2 12.5h12"/></svg></button>
+    <span class="sep"></span>
+    <button type="button" data-cmd="code" title="Inline code">&lt;/&gt;</button>
+    <button type="button" data-cmd="pre" title="Code block">{ }</button>
+    <button type="button" data-cmd="math" title="Show math symbols">∑ Math</button>
+    <button type="button" data-cmd="superscript" title="Superscript">x²</button>
+    <button type="button" data-cmd="subscript" title="Subscript">x₂</button>
+    <span class="sep"></span>
+    <button type="button" data-cmd="image" title="Insert picture">🖼 Picture</button>
+    <button type="button" data-cmd="table" title="Insert a table">▦ Table</button>
+    <button type="button" data-cmd="video" title="Add a video or a sound (plays on its own)">▶ Video / ♪ Sound</button>
+    <button type="button" data-cmd="removeFormat" title="Clear formatting">⌫ Clear</button>
+  </div>
+  <div class="math-palette" hidden></div>
+  <div class="table-picker" hidden>
+    <div class="tp-grid"></div>
+    <div class="tp-size">Pick a size</div>
+  </div>
+  <form class="video-pop" hidden>
+    <button type="button" class="primary vp-file">Choose video or sound file…</button>
+    <span class="vp-or">or</span>
+    <input type="url" class="vp-link" placeholder="Paste a link to an .mp4 or .mp3 file" aria-label="Link to a video or sound file">
+    <button type="submit">Add link</button>
+    <button type="button" class="vp-cancel">Cancel</button>
+    <div class="vp-bar" hidden><span></span></div>
+    <p class="vp-msg">Video: MP4 or WebM. Sound: MP3, WAV, OGG or M4A. Up to 100 MB. You can also drop the file into the text. It plays on its own with sound, and loops.</p>
+  </form>
+  <div class="table-tools" hidden>
+    <span class="tt-label">Table</span>
+    <button type="button" class="tt-align" data-t="align-left" title="Table on the left">⇤ Left</button>
+    <button type="button" class="tt-align" data-t="align-center" title="Table in the center">↔ Center</button>
+    <button type="button" class="tt-align" data-t="align-right" title="Table on the right">Right ⇥</button>
+    <button type="button" class="tt-align" data-t="full-width" title="Stretch the table across the page">Full width</button>
+    <span class="sep"></span>
+    <button type="button" data-t="row-above">＋ Row above</button>
+    <button type="button" data-t="row-below">＋ Row below</button>
+    <button type="button" data-t="col-left">＋ Column left</button>
+    <button type="button" data-t="col-right">＋ Column right</button>
+    <span class="sep"></span>
+    <button type="button" data-t="del-row">− Row</button>
+    <button type="button" data-t="del-col">− Column</button>
+    <button type="button" class="danger" data-t="del-table">Delete table</button>
+  </div>
+  <div class="rich-body" contenteditable="true" spellcheck="true"></div>
+</template>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/searchcursor.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/comment/comment.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/keymap/sublime.min.js"></script>
+<script src="js/code-editor.js"></script>
+<script src="js/output-match.js"></script>
+<script src="js/problem-view.js"></script>
+<script src="js/clan.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const session = {
+  get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch {} },
+  del(k) { try { sessionStorage.removeItem(k); } catch {} },
+};
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- auth ---------- */
+let adminKey = session.get('adminKey') || '';
+async function api(method, url, body, headers = {}) {
+  const res = await fetch(url, {
+    method,
+    headers: { 'X-Admin-Key': adminKey, ...(body && !(body instanceof Blob) ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    body: body instanceof Blob ? body : body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { logout('Your session ended. Please log in again.'); throw new Error('auth'); }
+  if (!res.ok) throw new Error(data.error || 'Request failed.');
+  return data;
+}
+async function tryLogin(key) {
+  const res = await fetch('api/admin/check', { headers: { 'X-Admin-Key': key } });
+  return res.ok;
+}
+function showAdmin(on) {
+  $('login').hidden = on; $('admin').hidden = !on; $('logout').hidden = !on;
+  $('admin-nav').style.display = on ? 'contents' : 'none';
+}
+function logout(msg) {
+  adminKey = ''; session.del('adminKey'); showAdmin(false);
+  $('login-err').textContent = msg || ''; $('password').focus();
+}
+$('login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const key = $('password').value.trim();
+  $('login-err').textContent = '';
+  try {
+    if (await tryLogin(key)) { adminKey = key; session.set('adminKey', key); $('password').value = ''; startAdmin(); }
+    else $('login-err').textContent = 'Wrong password.';
+  } catch { $('login-err').textContent = 'Cannot reach the server. Is it running?'; }
+});
+$('logout').addEventListener('click', () => { if (confirmLeave()) logout(); });
+
+/* ---------- rich text editors ---------- */
+try { document.execCommand('defaultParagraphSeparator', false, 'p'); document.execCommand('enableObjectResizing', false, 'false'); } catch {}
+const PLACEHOLDERS = {
+  statement: 'Tell the story of the problem…',
+  input: 'The first line contains one integer $N$…',
+  output: 'Print one integer…',
+  constraints: '$1 \\le N \\le 10^5$',
+  hint: 'A nudge in the right direction, e.g. use long long because the sum can get very big',
+  p1Hint: 'A nudge for Player 1 only',
+  p2Hint: 'A nudge for Player 2 only',
+  p1Output: 'What Player 1\'s part should produce, e.g. d and s in km and km/h',
+  p2Output: 'What Player 2\'s part should print',
+  p1Task: 'What Player 1 builds, e.g. "Write to_km() and to_kmh() to convert units"',
+  p2Task: 'What Player 2 builds, e.g. "Read the input and use Player 1\'s functions to find the time"',
+};
+const rich = {};
+for (const box of document.querySelectorAll('.rich')) {
+  box.appendChild($('rich-template').content.cloneNode(true));
+  const body = box.querySelector('.rich-body');
+  const field = box.dataset.field;
+  body.dataset.placeholder = PLACEHOLDERS[field] || '';
+  if (field === 'statement') body.classList.add('tall');
+  rich[field] = body;
+
+  const toolbar = box.querySelector('.rich-toolbar');
+  const palette = box.querySelector('.math-palette');
+  palette.dataset.panel = 'math';
+  toolbar.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+  toolbar.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.cmd === 'math') { closePanels(box, palette); toggleMathPalette(palette, b, body); return; }
+    if (b.dataset.cmd === 'table') { toggleTablePicker(box, body); return; }
+    if (b.dataset.cmd === 'video') { toggleVideoPop(box, body); return; }
+    if (!body.contains(document.getSelection().anchorNode)) placeCaretAtEnd(body);
+    command(b.dataset.cmd, body);
+    updateAlignButtons();
+    changed();
+  });
+  setupTablePicker(box, body);
+  setupVideoPop(box, body);
+  setupTableTools(box, body);
+  body.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') { tableTab(e, body); return; }
+    // Word shortcuts for alignment (and stop the browser's own Ctrl+L / E / R / J)
+    const align = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && ALIGN_KEYS[e.key.toLowerCase()];
+    if (align) { e.preventDefault(); document.execCommand(align, false, null); updateAlignButtons(); changed(); }
+  });
+  body.addEventListener('click', (e) => {
+    const snd = e.target.closest('.vid-sound');
+    if (snd) {
+      const fig = snd.closest('figure');
+      const on = fig.getAttribute('data-sound') !== 'only';
+      if (on) fig.setAttribute('data-sound', 'only'); else fig.removeAttribute('data-sound');
+      snd.setAttribute('aria-pressed', String(on));
+      changed();
+      return;
+    }
+    const x = e.target.closest('.vid-x');
+    if (!x) return;
+    x.closest('figure').remove();
+    tidyEmpty(body);
+    changed();
+  });
+  palette.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+  palette.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) insertMath(body, b.dataset.tex, 'raw' in b.dataset);
+  });
+  body.addEventListener('input', () => { tidyEmpty(body); prepareRich(body); changed(); });
+  body.addEventListener('paste', (e) => onPaste(e, body));
+  body.addEventListener('dragover', (e) => { if (hasImageFiles(e.dataTransfer)) { e.preventDefault(); box.classList.add('drag-over'); } });
+  body.addEventListener('dragleave', () => box.classList.remove('drag-over'));
+  body.addEventListener('drop', (e) => onDrop(e, body, box));
+  body.addEventListener('click', (e) => { if (e.target.tagName === 'IMG') selectImage(e.target, body); });
+}
+
+function tidyEmpty(body) { if (!body.textContent.trim() && !body.querySelector('img, table, figure[data-video]')) body.innerHTML = ''; }
+
+/* ---------- tables and videos in the rich editors ---------- */
+// one panel under a toolbar at a time (math palette, table picker, video box)
+function closePanels(box, except) {
+  for (const sel of ['.math-palette', '.table-picker', '.video-pop']) {
+    const p = box.querySelector(sel);
+    if (p !== except) p.hidden = true;
+  }
+  for (const b of box.querySelectorAll('.rich-toolbar button.active:not(.align-btn)')) {
+    if (!except || b.dataset.cmd !== except.dataset.panel) b.classList.remove('active');
+  }
+}
+function toggleTablePicker(box, body) {
+  const picker = box.querySelector('.table-picker');
+  const open = picker.hidden;
+  closePanels(box, open ? picker : null);
+  picker.hidden = !open;
+  box.querySelector('[data-cmd="table"]').classList.toggle('active', open);
+  // remember where the caret was, so the table goes there
+  picker.range = saveRange(body);
+}
+function saveRange(body) {
+  const s = document.getSelection();
+  return s.rangeCount && body.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null;
+}
+function restoreRange(body, range) {
+  body.focus();
+  if (range) { const s = document.getSelection(); s.removeAllRanges(); s.addRange(range); }
+  else placeCaretAtEnd(body);
+}
+
+function setupTablePicker(box, body) {
+  const picker = box.querySelector('.table-picker');
+  picker.dataset.panel = 'table';
+  const grid = picker.querySelector('.tp-grid'), size = picker.querySelector('.tp-size');
+  const ROWS = 8, COLS = 8;
+  for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.r = r; b.dataset.c = c;
+    b.setAttribute('aria-label', `${r} rows × ${c} columns`);
+    grid.appendChild(b);
+  }
+  const mark = (r, c) => {
+    for (const b of grid.children) b.classList.toggle('on', +b.dataset.r <= r && +b.dataset.c <= c);
+    size.textContent = r ? `${r} × ${c}` : 'Pick a size';
+  };
+  grid.addEventListener('mousedown', (e) => e.preventDefault());
+  grid.addEventListener('mouseover', (e) => { const b = e.target.closest('button'); if (b) mark(+b.dataset.r, +b.dataset.c); });
+  grid.addEventListener('focusin', (e) => { const b = e.target.closest('button'); if (b) mark(+b.dataset.r, +b.dataset.c); });
+  grid.addEventListener('mouseleave', () => mark(0, 0));
+  grid.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const rows = +b.dataset.r, cols = +b.dataset.c;
+    // the first row is the header row
+    const row = (tag) => '<tr>' + `<${tag}><br></${tag}>`.repeat(cols) + '</tr>';
+    const html = `<table data-new="1"><thead>${row('th')}</thead>${rows > 1 ? `<tbody>${row('td').repeat(rows - 1)}</tbody>` : ''}</table><p><br></p>`;
+    restoreRange(body, picker.range);
+    document.execCommand('insertHTML', false, html);
+    closePanels(box, null);
+    // put the caret in the first header cell of the new table
+    const table = body.querySelector('table[data-new]');
+    if (table) {
+      table.removeAttribute('data-new');
+      placeCaretIn(table.querySelector('th, td'));
+    }
+    changed();
+  });
+  mark(0, 0);
+}
+function placeCaretIn(el) {
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  r.collapse(true);
+  const s = document.getSelection();
+  s.removeAllRanges(); s.addRange(r);
+}
+
+function toggleVideoPop(box, body) {
+  const pop = box.querySelector('.video-pop');
+  const open = pop.hidden;
+  closePanels(box, open ? pop : null);
+  pop.hidden = !open;
+  box.querySelector('[data-cmd="video"]').classList.toggle('active', open);
+  if (open) {
+    pop.range = saveRange(body);
+    videoMsg(pop, '');
+    pop.querySelector('.vp-link').value = '';
+    pop.querySelector('.vp-file').focus();
+  }
+}
+const VIDEO_HELP = 'Video: MP4 or WebM. Sound: MP3, WAV, OGG or M4A. Up to 100 MB. You can also drop the file into the text. It plays on its own with sound, and loops. Click "Sound only" on a video to hide its picture.';
+function videoMsg(pop, text, isErr = false) {
+  const msg = pop.querySelector('.vp-msg');
+  msg.className = 'vp-msg' + (isErr ? ' err' : '');
+  msg.textContent = text || VIDEO_HELP;
+}
+// a video or sound file
+const isVideoFile = (f) => /^(video\/(mp4|webm|quicktime|x-m4v)|audio\/(mpeg|mp3|wav|x-wav|wave|vnd\.wave|ogg|mp4|x-m4a|m4a))$/.test(f.type)
+  || /\.(mp4|m4v|webm|mp3|wav|ogg|m4a)$/i.test(f.name);
+const hasVideoFiles = (dt) => dt && [...dt.items || []].some((i) => i.kind === 'file' && /^(video|audio)\//.test(i.type));
+
+// Upload with a progress callback (fetch can't report upload progress).
+function uploadVideo(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    if (!isVideoFile(file)) return reject(new Error('Only MP4/WebM videos and MP3/WAV/OGG/M4A sounds are allowed.'));
+    if (file.size > 100 * 1024 * 1024) return reject(new Error('File is too large (max 100 MB).'));
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', 'api/upload-video');
+    xhr.setRequestHeader('X-Admin-Key', adminKey);
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status === 401) { logout('Your session ended. Please log in again.'); return reject(new Error('auth')); }
+      if (xhr.status >= 200 && xhr.status < 300 && data.url) resolve(data.url);
+      else reject(new Error(data.error || 'Upload failed.'));
+    };
+    xhr.onerror = () => reject(new Error('Could not reach the server. Is it running? (start.bat)'));
+    xhr.send(file);
+  });
+}
+function insertVideo(body, range, url) {
+  restoreRange(body, range);
+  document.execCommand('insertHTML', false, `<figure data-video="${esc(url)}"></figure><p><br></p>`);
+  prepareRich(body);
+  changed();
+}
+// upload a file and put it at range, showing progress in the video box
+async function addVideoFile(box, body, file, range) {
+  const pop = box.querySelector('.video-pop'), bar = pop.querySelector('.vp-bar');
+  if (pop.hidden) { closePanels(box, pop); pop.hidden = false; box.querySelector('[data-cmd="video"]').classList.add('active'); }
+  pop.classList.add('busy');
+  bar.hidden = false;
+  bar.firstElementChild.style.width = '0';
+  videoMsg(pop, `Uploading ${file.name}…`);
+  try {
+    const url = await uploadVideo(file, (f) => {
+      bar.firstElementChild.style.width = Math.round(f * 100) + '%';
+      videoMsg(pop, `Uploading ${file.name}… ${Math.round(f * 100)}%`);
+    });
+    insertVideo(body, range, url);
+    closePanels(box, null);
+    toast(ProblemView.parseVideo(url)?.audio ? 'Sound added ✓' : 'Video added ✓');
+  } catch (e) {
+    if (e.message !== 'auth') videoMsg(pop, e.message, true);
+  } finally {
+    pop.classList.remove('busy');
+    bar.hidden = true;
+  }
+}
+function setupVideoPop(box, body) {
+  const pop = box.querySelector('.video-pop');
+  pop.dataset.panel = 'video';
+  const input = pop.querySelector('.vp-link');
+  pop.querySelector('.vp-file').addEventListener('click', () => {
+    const f = document.createElement('input');
+    f.type = 'file';
+    f.accept = 'video/mp4,video/webm,.mp4,.m4v,.webm,audio/*,.mp3,.wav,.ogg,.m4a';
+    f.addEventListener('change', () => { if (f.files[0]) addVideoFile(box, body, f.files[0], pop.range); });
+    f.click();
+  });
+  pop.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = ProblemView.parseVideo(input.value);
+    if (!v) {
+      videoMsg(pop, 'That link is not a video or sound file. Use a link that ends in .mp4, .webm, .mp3, .wav, .ogg or .m4a, or choose a file instead.', true);
+      input.focus();
+      return;
+    }
+    insertVideo(body, pop.range, v.url);
+    closePanels(box, null);
+  });
+  const cancel = () => { closePanels(box, null); restoreRange(body, pop.range); };
+  pop.querySelector('.vp-cancel').addEventListener('click', cancel);
+  pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } });
+
+  // drop a video file straight into the text
+  body.addEventListener('dragover', (e) => { if (hasVideoFiles(e.dataTransfer)) { e.preventDefault(); box.classList.add('drag-over'); } });
+  body.addEventListener('drop', (e) => {
+    const file = [...(e.dataTransfer.files || [])].find(isVideoFile);
+    if (!file) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    box.classList.remove('drag-over');
+    let range = null;
+    if (document.caretRangeFromPoint) range = document.caretRangeFromPoint(e.clientX, e.clientY);
+    addVideoFile(box, body, file, range);
+  });
+}
+// video / sound cards can't be typed into; they show a small preview and get a ✕ to remove them.
+// A video card also gets a "Sound only" switch (data-sound="only": the picture is hidden on the paper).
+function prepareRich(body) {
+  for (const fig of body.querySelectorAll('figure[data-video]')) {
+    if (fig.contentEditable !== 'false') fig.contentEditable = 'false';
+    const v = ProblemView.parseVideo(fig.getAttribute('data-video'));
+    if (v) fig.classList.toggle('is-audio', v.audio);
+    if (v && !fig.querySelector('.vid-thumb')) {
+      let thumb;
+      if (v.audio) {
+        thumb = document.createElement('span');
+        thumb.className = 'vid-thumb sound';
+        thumb.textContent = '♪';
+      } else {
+        thumb = document.createElement('video');
+        thumb.className = 'vid-thumb';
+        thumb.muted = true;
+        thumb.preload = 'metadata';
+        thumb.src = v.src + '#t=0.5';   // a frame from the start, not a black screen
+      }
+      fig.prepend(thumb);
+    }
+    if (v && !v.audio && !fig.querySelector('.vid-sound')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'vid-sound';
+      b.textContent = '♪ Sound only';
+      b.title = 'Hide the picture and only play the sound';
+      b.setAttribute('aria-pressed', String(fig.getAttribute('data-sound') === 'only'));
+      fig.appendChild(b);
+    }
+    if (!fig.querySelector('.vid-x')) {
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'vid-x';
+      x.textContent = '✕';
+      x.title = 'Remove';
+      x.setAttribute('aria-label', 'Remove');
+      fig.appendChild(x);
+    }
+  }
+}
+
+// the cell the caret is in (inside this editor), or null
+function currentCell(body) {
+  const s = document.getSelection();
+  if (!s.rangeCount) return null;
+  let n = s.anchorNode;
+  if (n && n.nodeType !== 1) n = n.parentElement;
+  const cell = n && n.closest('td, th');
+  return cell && body.contains(cell) ? cell : null;
+}
+function newCell(likeRow) {
+  const c = document.createElement(likeRow.parentElement.tagName === 'THEAD' ? 'th' : 'td');
+  c.appendChild(document.createElement('br'));
+  return c;
+}
+function newRow(table) {
+  const tr = document.createElement('tr');
+  const n = Math.max(...[...table.rows].map((r) => r.cells.length), 1);
+  for (let i = 0; i < n; i++) { const td = document.createElement('td'); td.appendChild(document.createElement('br')); tr.appendChild(td); }
+  return tr;
+}
+function tableBody(table) {
+  let tb = table.tBodies[0];
+  if (!tb) { tb = document.createElement('tbody'); table.appendChild(tb); }
+  return tb;
+}
+function tableAction(action, body) {
+  const cell = currentCell(body);
+  if (!cell) return;
+  const tr = cell.parentElement, table = cell.closest('table'), col = cell.cellIndex;
+  const inHead = tr.parentElement.tagName === 'THEAD';
+  const rowIdx = tr.rowIndex;
+  let focus = cell;
+  switch (action) {
+    case 'row-above': {
+      const r = newRow(table);
+      if (inHead) tableBody(table).prepend(r); else tr.before(r);   // nothing goes above the header row
+      focus = r.cells[Math.min(col, r.cells.length - 1)];
+      break;
+    }
+    case 'row-below': {
+      const r = newRow(table);
+      if (inHead) tableBody(table).prepend(r); else tr.after(r);
+      focus = r.cells[Math.min(col, r.cells.length - 1)];
+      break;
+    }
+    case 'col-left': case 'col-right':
+      for (const row of table.rows) {
+        const ref = row.cells[Math.min(col, row.cells.length - 1)];
+        const c = newCell(row);
+        if (!ref) row.appendChild(c); else if (action === 'col-left') ref.before(c); else ref.after(c);
+        if (row === tr) focus = c;
+      }
+      break;
+    case 'del-row':
+      if (table.rows.length <= 1) { removeTable(table, body); return; }
+      if (inHead) tr.parentElement.remove(); else tr.remove();
+      focus = table.rows[Math.min(rowIdx, table.rows.length - 1)]?.cells[Math.min(col, 99)];
+      if (!focus) focus = table.querySelector('th, td');
+      break;
+    case 'del-col':
+      if (Math.max(...[...table.rows].map((r) => r.cells.length)) <= 1) { removeTable(table, body); return; }
+      for (const row of [...table.rows]) if (row.cells[col]) row.cells[col].remove();
+      focus = tr.cells[Math.min(col, tr.cells.length - 1)];
+      break;
+    case 'del-table':
+      removeTable(table, body);
+      return;
+    // where the table sits on the page (saved as margin-left / margin-right: auto)
+    case 'align-left': table.style.marginLeft = ''; table.style.marginRight = ''; break;
+    case 'align-center': table.style.marginLeft = 'auto'; table.style.marginRight = 'auto'; break;
+    case 'align-right': table.style.marginLeft = 'auto'; table.style.marginRight = '0'; break;
+    case 'full-width': table.style.width = table.style.width === '100%' ? '' : '100%'; break;
+  }
+  if (!table.getAttribute('style')) table.removeAttribute('style');
+  updateTableTools();
+  if (focus) placeCaretIn(focus);
+  changed();
+}
+function removeTable(table, body) {
+  const after = table.nextElementSibling;
+  table.remove();
+  if (after) placeCaretIn(after); else placeCaretAtEnd(body);
+  tidyEmpty(body);
+  changed();
+}
+function setupTableTools(box, body) {
+  const tools = box.querySelector('.table-tools');
+  tools.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+  tools.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) tableAction(b.dataset.t, body);
+  });
+}
+// Tab / Shift+Tab move between cells; Tab in the last cell adds a row
+function tableTab(e, body) {
+  const cell = currentCell(body);
+  if (!cell) return;
+  e.preventDefault();
+  const cells = [...cell.closest('table').querySelectorAll('th, td')];
+  const i = cells.indexOf(cell) + (e.shiftKey ? -1 : 1);
+  if (i >= 0 && i < cells.length) { placeCaretIn(cells[i]); return; }
+  if (!e.shiftKey) {
+    const table = cell.closest('table');
+    const r = newRow(table);
+    tableBody(table).appendChild(r);
+    placeCaretIn(r.cells[0]);
+    changed();
+  }
+}
+// show the table tools while the caret is in a table, and mark the current cell
+let activeCell = null;
+function updateTableTools() {
+  let cell = null;
+  for (const box of document.querySelectorAll('.rich')) {
+    const c = currentCell(box.querySelector('.rich-body'));
+    const tools = box.querySelector('.table-tools');
+    tools.hidden = !c;
+    if (!c) continue;
+    cell = c;
+    // light up the table's current position
+    const st = c.closest('table').style;
+    const pos = st.marginLeft === 'auto' ? (st.marginRight === 'auto' ? 'align-center' : 'align-right') : 'align-left';
+    for (const b of tools.querySelectorAll('.tt-align')) {
+      b.classList.toggle('on', b.dataset.t === pos || (b.dataset.t === 'full-width' && st.width === '100%'));
+    }
+  }
+  if (cell !== activeCell) {
+    activeCell?.classList.remove('cell-active');
+    cell?.classList.add('cell-active');
+    activeCell = cell;
+  }
+}
+
+// text alignment: Ctrl+L / E / R / J like Word, and the toolbar shows the current one
+const ALIGN_KEYS = { l: 'justifyLeft', e: 'justifyCenter', r: 'justifyRight', j: 'justifyFull' };
+function updateAlignButtons() {
+  for (const box of document.querySelectorAll('.rich')) {
+    const body = box.querySelector('.rich-body');
+    const inside = body.contains(document.getSelection().anchorNode);
+    for (const b of box.querySelectorAll('.align-btn')) {
+      let on = false;
+      if (inside) { try { on = document.queryCommandState(b.dataset.cmd); } catch {} }
+      b.classList.toggle('active', on);
+    }
+  }
+}
+document.addEventListener('selectionchange', () => { updateTableTools(); updateAlignButtons(); });
+function placeCaretAtEnd(el) {
+  el.focus();
+  const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+  const s = document.getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+function currentBlock() {
+  try { return (document.queryCommandValue('formatBlock') || '').toLowerCase(); } catch { return ''; }
+}
+function command(cmd, body) {
+  const sel = document.getSelection();
+  switch (cmd) {
+    case 'h3': case 'pre': {
+      const now = currentBlock();
+      document.execCommand('formatBlock', false, now === cmd ? 'p' : cmd);
+      break;
+    }
+    case 'code': {
+      const text = sel.toString() || 'code';
+      document.execCommand('insertHTML', false, `<code>${esc(text)}</code>&#8203;`);
+      break;
+    }
+    case 'image': {
+      pendingImageTarget = { body, range: sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null };
+      $('file-input').click();
+      break;
+    }
+    default: document.execCommand(cmd, false, null);
+  }
+  body.focus();
+}
+
+/* ---------- math palette ---------- */
+// [how the button looks (LaTeX), what gets inserted ("|" = where the cursor lands), tooltip]
+const MATH_GROUPS = [
+  ['Common', [
+    ['1 \\le N \\le 10^{5}', '1 \\le N \\le 10^{5}', 'Range of N'],
+    ['a_1, a_2, \\ldots, a_N', 'a_1, a_2, \\ldots, a_N', 'Sequence'],
+    ['10^9 + 7', '10^9 + 7', 'Common modulus'],
+    ['O(N \\log N)', 'O(N \\log N)', 'Complexity'],
+    ['N \\times M', 'N \\times M', 'Grid size'],
+    ['\\lvert S \\rvert', '\\lvert S \\rvert', 'Length of a string'],
+  ]],
+  ['Compare', [
+    ['\\le', '\\le '], ['\\ge', '\\ge '], ['\\ne', '\\ne '], ['<', '<'], ['>', '>'],
+    ['\\approx', '\\approx '], ['\\equiv', '\\equiv '], ['a \\pmod{m}', '\\pmod{|}', 'mod (in brackets)'],
+  ]],
+  ['Operators', [
+    ['\\times', '\\times '], ['\\div', '\\div '], ['\\cdot', '\\cdot '], ['\\pm', '\\pm '],
+    ['\\bmod', '\\bmod '], ['\\oplus', '\\oplus ', 'XOR'], ['\\land', '\\land ', 'AND'], ['\\lor', '\\lor ', 'OR'], ['\\lnot', '\\lnot ', 'NOT'],
+  ]],
+  ['Structures', [
+    ['x^{2}', '^{|}', 'Power'], ['x_{i}', '_{|}', 'Subscript'], ['\\frac{a}{b}', '\\frac{|}{}', 'Fraction'],
+    ['\\sqrt{x}', '\\sqrt{|}', 'Square root'], ['\\sqrt[n]{x}', '\\sqrt[|]{}', 'n-th root'],
+    ['\\lvert x \\rvert', '\\lvert | \\rvert', 'Absolute value'], ['\\lfloor x \\rfloor', '\\lfloor | \\rfloor', 'Floor'],
+    ['\\lceil x \\rceil', '\\lceil | \\rceil', 'Ceiling'], ['\\binom{n}{k}', '\\binom{|}{}', 'Binomial'],
+    ['\\overline{x}', '\\overline{|}', 'Overline'], ['\\text{ab}', '\\text{|}', 'Normal text inside math'],
+  ]],
+  ['Big', [
+    ['\\sum_{i=1}^{n}', '\\sum_{i=1}^{|}', 'Sum'], ['\\prod_{i=1}^{n}', '\\prod_{i=1}^{|}', 'Product'],
+    ['\\max', '\\max(|)'], ['\\min', '\\min(|)'], ['\\gcd', '\\gcd(|)'], ['\\log', '\\log '],
+    ['\\ldots', '\\ldots ', 'Dots (low)'], ['\\cdots', '\\cdots ', 'Dots (middle)'],
+  ]],
+  ['Sets', [
+    ['\\in', '\\in '], ['\\notin', '\\notin '], ['\\subseteq', '\\subseteq '], ['\\cup', '\\cup '], ['\\cap', '\\cap '],
+    ['\\emptyset', '\\emptyset '], ['\\{x\\}', '\\{ | \\}', 'Set braces'], ['\\forall', '\\forall '], ['\\exists', '\\exists '],
+    ['\\mathbb{N}', '\\mathbb{N}'], ['\\mathbb{Z}', '\\mathbb{Z}'], ['\\mathbb{R}', '\\mathbb{R}'], ['\\infty', '\\infty '],
+  ]],
+  ['Arrows', [
+    ['\\to', '\\to '], ['\\leftarrow', '\\leftarrow '], ['\\leftrightarrow', '\\leftrightarrow '],
+    ['\\Rightarrow', '\\Rightarrow '], ['\\Leftrightarrow', '\\Leftrightarrow '], ['\\uparrow', '\\uparrow '], ['\\downarrow', '\\downarrow '],
+  ]],
+  ['Greek', 'alpha beta gamma delta epsilon theta lambda mu pi sigma phi omega Delta Sigma Omega'
+    .split(' ').map((g) => [`\\${g}`, `\\${g} `])],
+];
+
+function buildMathPalette(palette) {
+  const top = document.createElement('div');
+  top.className = 'mp-top';
+  top.innerHTML = `<span>Click a symbol to insert it. It goes inside <code>$…$</code> automatically.</span><span class="spacer"></span>`;
+  const inline = document.createElement('button');
+  inline.type = 'button'; inline.className = 'math-btn wide'; inline.dataset.tex = '|';
+  inline.textContent = '$ x $ inline'; inline.title = 'Start inline math (or wrap the selected text)';
+  const display = document.createElement('button');
+  display.type = 'button'; display.className = 'math-btn wide'; display.dataset.tex = '$$|$$'; display.dataset.raw = '';
+  display.textContent = '$$ x $$ centered'; display.title = 'Math on its own centered line';
+  top.append(inline, display);
+  palette.appendChild(top);
+
+  for (const [label, items] of MATH_GROUPS) {
+    const row = document.createElement('div'); row.className = 'math-group';
+    const name = document.createElement('div'); name.className = 'mg-label'; name.textContent = label;
+    const box = document.createElement('div'); box.className = 'mg-items';
+    for (const [look, tex, tip] of items) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'math-btn' + (look.length > 14 ? ' wide' : '');
+      b.dataset.tex = tex;
+      b.title = (tip ? tip + ': ' : '') + tex.replace('|', '…').trim();
+      if (window.katex) katex.render(look, b, { throwOnError: false });
+      else b.textContent = look;
+      box.appendChild(b);
+    }
+    row.append(name, box);
+    palette.appendChild(row);
+  }
+}
+
+function toggleMathPalette(palette, button, body) {
+  if (!palette.childElementCount) buildMathPalette(palette);
+  palette.hidden = !palette.hidden;
+  button.classList.toggle('active', !palette.hidden);
+  if (!palette.hidden && !body.contains(document.getSelection().anchorNode)) placeCaretAtEnd(body);
+}
+
+// Is the caret between an opening and closing $ in the current paragraph?
+function caretInsideMath(body) {
+  const sel = document.getSelection();
+  if (!sel.rangeCount) return false;
+  const r = sel.getRangeAt(0);
+  const start = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+  let block = start.closest('p, li, td, th, h3, h4, pre, blockquote, div');
+  if (!block || !body.contains(block)) block = body;
+  const before = document.createRange();
+  before.setStart(block, 0);
+  before.setEnd(r.startContainer, r.startOffset);
+  const text = before.toString().replace(/\\\$/g, '');
+  return (text.match(/\$/g) || []).length % 2 === 1;
+}
+
+function insertMath(body, tex, raw) {
+  const sel = document.getSelection();
+  if (!sel.rangeCount || !body.contains(sel.anchorNode)) placeCaretAtEnd(body);
+  let [before, after = ''] = tex.split('|');
+  if (!raw && !caretInsideMath(body)) { before = '$' + before; after += '$'; }
+  const selected = sel.toString();
+  document.execCommand('insertText', false, before + selected + after);
+  if (after && sel.modify) for (let i = 0; i < after.length; i++) sel.modify('move', 'backward', 'character');
+  changed();
+}
+
+/* ---------- pictures ---------- */
+let pendingImageTarget = null;
+const hasImageFiles = (dt) => dt && [...dt.items || []].some((i) => i.kind === 'file' && i.type.startsWith('image/'));
+
+async function upload(file) {
+  if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) throw new Error('Only PNG, JPG, GIF and WebP pictures are allowed.');
+  if (file.size > 5 * 1024 * 1024) throw new Error('Picture is too large (max 5 MB).');
+  const data = await api('POST', 'api/upload', file, { 'Content-Type': file.type });
+  return data.url;
+}
+async function insertImages(files, body, range) {
+  body.focus();
+  if (range) { const s = document.getSelection(); s.removeAllRanges(); s.addRange(range); }
+  else placeCaretAtEnd(body);
+  for (const file of files) {
+    try {
+      toast('Uploading picture…');
+      const url = await upload(file);
+      document.execCommand('insertHTML', false,
+        `<img src="${esc(url)}" alt="" style="width: 60%; display: block; margin-left: auto; margin-right: auto"><p><br></p>`);
+      toast('Picture added. Click it to resize.');
+      changed();
+    } catch (e) { if (e.message !== 'auth') toast(e.message); }
+  }
+}
+$('file-input').addEventListener('change', (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (pendingImageTarget && files.length) insertImages(files, pendingImageTarget.body, pendingImageTarget.range);
+  pendingImageTarget = null;
+});
+function onPaste(e, body) {
+  const dt = e.clipboardData;
+  const images = [...(dt.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (images.length) {
+    e.preventDefault();
+    const s = document.getSelection();
+    insertImages(images, body, s.rangeCount ? s.getRangeAt(0).cloneRange() : null);
+    return;
+  }
+  const html = dt.getData('text/html');
+  if (html) {
+    e.preventDefault();
+    document.execCommand('insertHTML', false, ProblemView.sanitize(html));
+  }
+}
+function onDrop(e, body, box) {
+  box.classList.remove('drag-over');
+  const images = [...(e.dataTransfer.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (!images.length) return;
+  e.preventDefault();
+  let range = null;
+  if (document.caretRangeFromPoint) range = document.caretRangeFromPoint(e.clientX, e.clientY);
+  else if (document.caretPositionFromPoint) {
+    const p = document.caretPositionFromPoint(e.clientX, e.clientY);
+    if (p) { range = document.createRange(); range.setStart(p.offsetNode, p.offset); range.collapse(true); }
+  }
+  insertImages(images, body, range);
+}
+
+/* click a picture -> frame with resize handle, size presets, alignment, remove */
+let selImg = null, selBody = null;
+const frame = $('img-frame');
+function selectImage(img, body) {
+  if (selImg) selImg.classList.remove('selected');
+  selImg = img; selBody = body;
+  img.classList.add('selected');
+  frame.classList.add('show');
+  positionFrame();
+}
+function deselectImage() {
+  if (selImg) selImg.classList.remove('selected');
+  selImg = selBody = null;
+  frame.classList.remove('show');
+}
+function contentWidth(body) {
+  const cs = getComputedStyle(body);
+  return body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+}
+function positionFrame() {
+  if (!selImg) return;
+  if (!document.body.contains(selImg)) return deselectImage();
+  const r = selImg.getBoundingClientRect();
+  Object.assign(frame.style, { left: r.left - 3 + 'px', top: r.top - 3 + 'px', width: r.width + 6 + 'px', height: r.height + 6 + 'px' });
+  $('img-tools').style.top = r.top < 70 ? `${r.height + 12}px` : '-40px';
+  $('img-size').textContent = Math.round((r.width / contentWidth(selBody)) * 100) + '%';
+}
+function setAlign(img, align) {
+  img.style.display = 'block';
+  img.style.marginLeft = align === 'left' ? '0' : 'auto';
+  img.style.marginRight = align === 'right' ? '0' : 'auto';
+}
+function alignOf(img) {
+  if (img.style.marginLeft === 'auto' && img.style.marginRight === 'auto') return 'center';
+  if (img.style.marginLeft === 'auto') return 'right';
+  return 'left';
+}
+$('img-tools').addEventListener('mousedown', (e) => e.preventDefault());
+$('img-tools').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || !selImg) return;
+  if (b.dataset.w) selImg.style.width = b.dataset.w + '%';
+  if (b.dataset.align) setAlign(selImg, b.dataset.align);
+  if ('remove' in b.dataset) { selImg.remove(); deselectImage(); changed(); return; }
+  requestAnimationFrame(positionFrame);
+  changed();
+});
+$('img-handle').addEventListener('pointerdown', (e) => {
+  if (!selImg) return;
+  e.preventDefault();
+  const handle = e.currentTarget;
+  handle.setPointerCapture(e.pointerId);
+  const startX = e.clientX, startW = selImg.getBoundingClientRect().width;
+  const full = contentWidth(selBody);
+  const factor = alignOf(selImg) === 'center' ? 2 : alignOf(selImg) === 'right' ? -1 : 1;
+  const move = (ev) => {
+    const w = Math.min(full, Math.max(40, startW + (ev.clientX - startX) * factor));
+    selImg.style.width = ((w / full) * 100).toFixed(1) + '%';
+    positionFrame();
+  };
+  const up = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); changed(); };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', up);
+});
+document.addEventListener('mousedown', (e) => {
+  if (selImg && e.target !== selImg && !frame.contains(e.target)) deselectImage();
+});
+document.addEventListener('keydown', (e) => {
+  if (selImg && (e.key === 'Delete' || e.key === 'Backspace') && selBody.contains(document.activeElement || selBody)) {
+    e.preventDefault(); selImg.remove(); deselectImage(); changed();
+  }
+});
+document.addEventListener('scroll', positionFrame, true);
+window.addEventListener('resize', positionFrame);
+
+/* ---------- samples ---------- */
+function addSample(s = { input: '', output: '' }, focus = false, listId = 'samples') {
+  const div = document.createElement('div');
+  div.className = 'sample';
+  div.innerHTML = `
+    <div class="s-head"><span class="s-title"></span><button type="button" class="danger">Remove</button></div>
+    <div class="s-grid">
+      <div><label>Input</label><textarea class="s-in" spellcheck="false"></textarea></div>
+      <div><label>Output</label><textarea class="s-out" spellcheck="false"></textarea></div>
+    </div>`;
+  div.querySelector('.s-in').value = s.input;
+  div.querySelector('.s-out').value = s.output;
+  div.querySelector('button').addEventListener('click', () => { div.remove(); numberSamples(listId); changed(); });
+  $(listId).appendChild(div);
+  numberSamples(listId);
+  if (focus) div.querySelector('.s-in').focus();
+}
+function numberSamples(listId = 'samples') {
+  [...$(listId).children].forEach((d, i) => { d.querySelector('.s-title').textContent = `Example ${i + 1}`; });
+}
+const readSamples = (listId) => [...$(listId).children]
+  .map((d) => ({ input: d.querySelector('.s-in').value, output: d.querySelector('.s-out').value }))
+  .filter((x) => x.input.trim() || x.output.trim());
+for (const b of document.querySelectorAll('.add-psample')) {
+  b.addEventListener('click', () => { addSample(undefined, true, b.dataset.list); changed(); });
+}
+$('add-sample').addEventListener('click', () => { addSample(undefined, true); changed(); });
+
+/* ---------- difficulty picker ---------- */
+let list = [], currentId = null, dirty = false;
+let level = '1';
+let numberAuto = false; // new problem: keep the number in step with the chosen level
+
+for (const lv of ProblemView.LEVELS) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'lv-chip';
+  b.dataset.level = lv;
+  b.setAttribute('role', 'radio');
+  b.style.setProperty('--chip', lv === 'special' ? 'var(--lv6)' : `var(--lv${lv})`);
+  b.title = ProblemView.levelName(lv);
+  b.append(ProblemView.levelElement(lv));
+  b.addEventListener('click', () => {
+    setLevel(lv);
+    if (numberAuto) $('f-number').value = nextNumber(lv);
+    updateNumberHint();
+    changed();
+  });
+  $('f-level').appendChild(b);
+}
+function setLevel(lv) {
+  level = ProblemView.normalizeLevel(lv);
+  for (const b of $('f-level').children) b.setAttribute('aria-checked', String(b.dataset.level === level));
+}
+function nextNumber(lv) {
+  const nums = list.filter((p) => p.id !== currentId && ProblemView.normalizeLevel(p.difficulty) === lv)
+    .map((p) => parseInt(p.number, 10)).filter(Number.isFinite);
+  return String(nums.length ? Math.max(...nums) + 1 : 1);
+}
+function numberTaken(lv, num) {
+  return list.some((p) => p.id !== currentId && ProblemView.normalizeLevel(p.difficulty) === lv
+    && String(p.number).toLowerCase() === String(num).trim().toLowerCase());
+}
+function updateNumberHint() {
+  const num = $('f-number').value.trim();
+  const taken = num && numberTaken(level, num);
+  const stars = ProblemView.starsText(level);
+  $('num-hint').textContent = taken ? `· already used in ${stars}` : `· in ${stars}`;
+  $('num-hint').className = 'num-hint' + (taken ? ' err' : '');
+}
+$('f-number').addEventListener('input', () => { numberAuto = false; updateNumberHint(); });
+
+/* ---------- tabs ---------- */
+function showTab(name) {
+  for (const t of document.querySelectorAll('.tab')) {
+    const on = t.dataset.tab === name;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', String(on));
+  }
+  $('tab-problem').hidden = name !== 'problem';
+  $('tab-tests').hidden = name !== 'tests';
+  deselectImage();
+}
+for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', () => showTab(t.dataset.tab));
+
+/* ---------- hidden test cases ---------- */
+// Three sets of hidden tests: 'team' (whole program; the only set for solo problems),
+// 'p1' and 'p2' (each co-op player's own part). `tests` is the set being shown.
+let suites = { team: [], p1: [], p2: [] }, currentSuite = 'team';
+const dirtySuites = new Set();
+let tests = suites.team, testsDirty = false;
+const totalTestCount = () => suites.team.length + (mode === 'coop' ? suites.p1.length + suites.p2.length : 0);
+// What each set of tests compiles and runs (co-op only).
+const SUITE_DESC = {
+  team: 'Runs <span class="p1">Player 1\'s code</span> + <span class="p2">Player 2\'s code</span> as one program, and checks the final answer.',
+  p1: 'Runs <span class="p1">Player 1\'s code</span> + your <b>Test ending</b>. The expected output is whatever your Test ending prints.',
+  p2: 'Runs your <b>Test start</b> + <span class="p2">Player 2\'s code</span>, so Player 2 is checked on their own.',
+};
+function selectSuite(name) {
+  currentSuite = name;
+  tests = suites[name];
+  for (const b of $('suite-picker').children) b.setAttribute('aria-selected', String(b.dataset.suite === name));
+  $('suite-desc').innerHTML = SUITE_DESC[name] || '';
+  renderTests();
+}
+for (const b of $('suite-picker').children) b.addEventListener('click', () => selectSuite(b.dataset.suite));
+function resetSuites(loaded) {
+  suites = { team: [], p1: [], p2: [], ...(loaded || {}) };
+  dirtySuites.clear();
+  testsDirty = false;
+  selectSuite(mode === 'coop' ? currentSuite : 'team');
+}
+const BIG = 100 * 1024; // larger than this: shown as a summary, replaced by uploading
+const fmtSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+
+function testsChanged() { testsDirty = true; dirtySuites.add(currentSuite); updateTestCounts(); changed(); }
+function updateTestCounts() {
+  $('tests-count').textContent = totalTestCount();
+  for (const el of document.querySelectorAll('[data-count]')) el.textContent = suites[el.dataset.count].length;
+}
+
+function renderTests() {
+  const box = $('tests');
+  box.textContent = '';
+  updateTestCounts();
+  $('tests-empty').hidden = tests.length > 0;
+  $('clear-tests').hidden = !tests.length;
+  tests.forEach((t, i) => box.appendChild(testCard(t, i)));
+}
+
+function testCard(t, i) {
+  const div = document.createElement('div');
+  div.className = 'sample test';
+  const head = document.createElement('div');
+  head.className = 's-head';
+  const title = document.createElement('span');
+  title.innerHTML = `Test ${i + 1}<span class="t-size"></span>`;
+  const size = title.querySelector('.t-size');
+  const updateSize = () => { size.textContent = `· in ${fmtSize(t.input.length)} · out ${fmtSize(t.output.length)}`; };
+  updateSize();
+  const btns = document.createElement('span');
+  btns.className = 't-btns';
+  const mk = (label, tip, fn, cls) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label; b.title = tip; if (cls) b.className = cls;
+    b.addEventListener('click', fn);
+    btns.appendChild(b);
+  };
+  if (i > 0) mk('↑', 'Move up', () => { [tests[i - 1], tests[i]] = [tests[i], tests[i - 1]]; renderTests(); testsChanged(); });
+  if (i < tests.length - 1) mk('↓', 'Move down', () => { [tests[i + 1], tests[i]] = [tests[i], tests[i + 1]]; renderTests(); testsChanged(); });
+  mk('Remove', 'Remove this test', () => { tests.splice(i, 1); renderTests(); testsChanged(); }, 'danger');
+  head.append(title, btns);
+
+  const grid = document.createElement('div');
+  grid.className = 's-grid';
+  for (const [key, label] of [['input', 'Input'], ['output', 'Expected output']]) {
+    const cell = document.createElement('div');
+    const lab = document.createElement('label');
+    lab.textContent = label;
+    cell.appendChild(lab);
+    if (t[key].length > BIG) {
+      const big = document.createElement('div');
+      big.className = 'big-field';
+      big.innerHTML = '<span class="bf-note"></span><span class="bf-preview"></span>';
+      big.querySelector('.bf-note').textContent = `${fmtSize(t[key].length)}: too large to edit here. `;
+      big.querySelector('.bf-preview').textContent = t[key].slice(0, 400) + '…';
+      const replace = document.createElement('button');
+      replace.type = 'button'; replace.textContent = 'Replace with a file…';
+      replace.addEventListener('click', () => pickFile(async (f) => { t[key] = await f.text(); renderTests(); testsChanged(); }));
+      big.querySelector('.bf-note').appendChild(replace);
+      cell.appendChild(big);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.spellcheck = false;
+      ta.value = t[key];
+      ta.className = key === 'input' ? 't-in' : 't-out';
+      ta.addEventListener('input', () => { t[key] = ta.value; updateSize(); testsDirty = true; dirtySuites.add(currentSuite); setDirty(true); markCheckStale(); });
+      cell.appendChild(ta);
+    }
+    grid.appendChild(cell);
+  }
+  div.append(head, grid);
+  return div;
+}
+
+function pickFile(onFile) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.addEventListener('change', () => { if (input.files[0]) onFile(input.files[0]); });
+  input.click();
+}
+
+// Pair files by name: 1.in + 1.out (or .ans), input1.txt + output1.txt, sample_2.in + sample_2.out ...
+async function addTestFiles(files) {
+  const groups = new Map();
+  let unknown = 0;
+  for (const f of files) {
+    const lower = f.name.toLowerCase();
+    const stem = lower.replace(/\.[^.]+$/, '');
+    let kind = null;
+    if (/\.in$/.test(lower)) kind = 'input';
+    else if (/\.(out|ans)$/.test(lower)) kind = 'output';
+    else if (/(^|[^a-z])(in|input)([^a-z]|$)/.test(stem)) kind = 'input';
+    else if (/(^|[^a-z])(out|output|ans|answer)([^a-z]|$)/.test(stem)) kind = 'output';
+    if (!kind) { unknown++; continue; }
+    const key = stem.replace(/(^|[^a-z])(input|output|answer|in|out|ans)(?=[^a-z]|$)/g, '$1').replace(/^[._\-\s]+|[._\-\s]+$/g, '') || '0';
+    if (!groups.has(key)) groups.set(key, { input: '', output: '' });
+    groups.get(key)[kind] = await f.text();
+  }
+  const keys = [...groups.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  for (const k of keys) tests.push(groups.get(k));
+  renderTests();
+  if (keys.length) testsChanged();
+  const half = keys.filter((k) => !groups.get(k).input || !groups.get(k).output).length;
+  toast(`Added ${keys.length} test${keys.length === 1 ? '' : 's'}` + (half ? ` (${half} missing an input or output file)` : '') + (unknown ? ` · ${unknown} file(s) not recognised` : ''));
+}
+
+$('add-test').addEventListener('click', () => {
+  tests.push({ input: '', output: '' });
+  renderTests(); testsChanged();
+  const last = $('tests').lastElementChild;
+  if (last) { last.scrollIntoView({ behavior: 'smooth', block: 'center' }); last.querySelector('textarea')?.focus(); }
+});
+$('upload-tests').addEventListener('click', () => $('test-files').click());
+$('test-files').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addTestFiles(f); });
+$('copy-examples').addEventListener('click', () => {
+  // each set copies its own examples: the sheet's examples, or that player's examples
+  const c = collect();
+  const samples = currentSuite === 'p1' ? c.p1Samples : currentSuite === 'p2' ? c.p2Samples : c.samples;
+  if (!samples.length) {
+    toast(currentSuite === 'team' ? 'This problem has no examples yet.' : `Player ${currentSuite.slice(1)} has no examples yet.`);
+    return;
+  }
+  tests.push(...samples.map((s) => ({ input: s.input, output: s.output })));
+  renderTests(); testsChanged();
+  toast(`Copied ${samples.length} example${samples.length === 1 ? '' : 's'}`);
+});
+$('clear-tests').addEventListener('click', () => {
+  if (!confirm(`Delete all ${tests.length} test cases? (Nothing is saved until you press Save.)`)) return;
+  tests = suites[currentSuite] = []; renderTests(); testsChanged();
+});
+const drop = $('tests-drop');
+drop.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); drop.classList.add('drag-over'); } });
+drop.addEventListener('dragleave', (e) => { if (!drop.contains(e.relatedTarget)) drop.classList.remove('drag-over'); });
+drop.addEventListener('drop', (e) => {
+  drop.classList.remove('drag-over');
+  if (!e.dataTransfer.files.length) return;
+  e.preventDefault();
+  addTestFiles([...e.dataTransfer.files]);
+});
+
+/* ---------- credits: โจทย์โดย (f-authors) and ผู้ทาน (f-reviewers) ---------- */
+// person = { name, rank } (a plain name string also works); listId = 'f-authors' | 'f-reviewers'
+function addAuthor(listId, person = '', focus = false) {
+  const a = person && typeof person === 'object' ? person : { name: person };
+  const list = $(listId);
+  const row = document.createElement('div');
+  row.className = 'author-row';
+
+  const input = document.createElement('input');
+  input.className = 'a-name';
+  input.maxLength = 100;
+  input.placeholder = 'Name';
+  input.value = a.name || '';
+  const rank = document.createElement('input');
+  rank.className = 'a-rank';
+  rank.maxLength = 100;
+  rank.placeholder = 'Rank (optional)';
+  rank.value = a.rank || '';
+  // Enter adds the next person
+  for (const box of [input, rank]) {
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addAuthor(listId, '', true); changed(); } });
+  }
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'danger';
+  remove.textContent = '✕';
+  remove.title = 'Remove this person';
+  remove.addEventListener('click', () => {
+    row.remove();
+    if (!list.children.length) addAuthor(listId);
+    changed();
+  });
+  row.append(input, rank, remove);
+  list.appendChild(row);
+  if (focus) input.focus();
+}
+function readPeople(listId) {
+  return [...$(listId).querySelectorAll('.author-row')]
+    .map((r) => ({ name: r.querySelector('.a-name').value.trim(), rank: r.querySelector('.a-rank').value.trim() }))
+    .filter((a) => a.name);
+}
+$('add-author').addEventListener('click', () => { addAuthor('f-authors', '', true); changed(); });
+$('add-reviewer').addEventListener('click', () => { addAuthor('f-reviewers', '', true); changed(); });
+
+/* ---------- solo / co-op ---------- */
+let mode = 'solo';
+const SHARED_TEMPLATE = `// shared.h: the contract between Player 1 and Player 2.
+// Player 1 writes these functions in p1.c; Player 2 calls them from p2.c.
+#ifndef SHARED_H
+#define SHARED_H
+
+// e.g. double to_km(double value, char unit);
+
+#endif
+`;
+const STARTER_TEMPLATES = {
+  p1: '#include <stdio.h>\n\nint main(void) {\n    // Player 1\n    \n',
+  p2: '    // Player 2\n    \n    return 0;\n}\n',
+};
+function setMode(m) {
+  mode = m === 'coop' ? 'coop' : 'solo';
+  for (const b of $('f-mode').children) b.setAttribute('aria-checked', String(b.dataset.mode === mode));
+  $('form-pane').classList.toggle('is-coop', mode === 'coop');
+  if (mode === 'coop' && typeof refreshCodeBoxes === 'function') refreshCodeBoxes();
+  if (mode !== 'coop' && typeof selectSuite === 'function' && currentSuite !== 'team') selectSuite('team');
+  if (typeof updateTestCounts === 'function') updateTestCounts();
+  if (typeof refreshCoop === 'function') refreshCoop();
+}
+let customScript = false;
+function setScript(on) {
+  customScript = !!on;
+  for (const b of $('f-script').children) b.setAttribute('aria-checked', String((b.dataset.script === 'on') === customScript));
+}
+for (const b of $('f-script').children) {
+  b.addEventListener('click', () => { setScript(b.dataset.script === 'on'); changed(); });
+}
+for (const b of $('f-mode').children) {
+  b.addEventListener('click', () => {
+    setMode(b.dataset.mode);
+    if (mode === 'coop') {  // fill in templates the first time
+      if (!getCode('f-p1starter').trim()) setCodeBox('f-p1starter', STARTER_TEMPLATES.p1);
+      if (!getCode('f-p2starter').trim()) setCodeBox('f-p2starter', STARTER_TEMPLATES.p2);
+    }
+    changed();
+  });
+}
+// Tab inserts spaces in the code boxes
+const codeEds = {};
+for (const ta of document.querySelectorAll('.code-input')) {
+  codeEds[ta.id] = createCodeEditor(ta, { lang: 'c', onChange: () => changed() });
+  if (codeEds[ta.id].cm) codeEds[ta.id].cm.setOption('viewportMargin', Infinity);
+}
+const getCode = (id) => codeEds[id].getValue();
+const setCodeBox = (id, v) => codeEds[id].setValue(v || '');
+const refreshCodeBoxes = () => requestAnimationFrame(() => { for (const ed of Object.values(codeEds)) ed.refresh(); });
+for (const ta of document.querySelectorAll('.code-input')) {
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertText', false, '    '); }
+  });
+}
+
+/* ---------- co-op setup: player tabs, jumping to a piece, checklist, check with my solution ---------- */
+let coopPlayer = '1';
+function showPlayer(n) {
+  coopPlayer = String(n);
+  for (const b of document.querySelectorAll('.ps')) b.setAttribute('aria-selected', String(b.dataset.player === coopPlayer));
+  for (const p of document.querySelectorAll('.player-panel')) p.hidden = p.dataset.panel !== coopPlayer;
+  refreshCodeBoxes();
+}
+for (const b of document.querySelectorAll('.ps')) b.addEventListener('click', () => showPlayer(b.dataset.player));
+
+// "p1:helper" -> open Player 1's tab, scroll to the Test ending, flash it and put the cursor in it
+function jumpTo(key) {
+  const [pl, what] = key.split(':');
+  showTab('problem');
+  showPlayer(pl.slice(1));
+  const field = document.querySelector(`[data-jump-target="${key}"]`);
+  if (!field) return;
+  requestAnimationFrame(() => {
+    field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    field.classList.add('flash');
+    setTimeout(() => field.classList.remove('flash'), 1300);
+    const ed = codeEds[{ starter: `f-${pl}starter`, solution: `f-${pl}solution`, helper: `f-${pl}helper` }[what]];
+    if (ed) setTimeout(() => ed.focus(), 350);
+    else if (what === 'task') setTimeout(() => placeCaretAtEnd(rich[`${pl}Task`]), 350);
+  });
+}
+for (const b of document.querySelectorAll('[data-jump]')) b.addEventListener('click', () => jumpTo(b.dataset.jump));
+function openTests(suite) { showTab('tests'); selectSuite(suite); }
+
+// "Start from the starter code", "Use my Player 1 solution"
+for (const b of document.querySelectorAll('[data-copy-from]')) {
+  b.addEventListener('click', () => {
+    const from = getCode(b.dataset.copyFrom), to = b.dataset.copyTo;
+    if (!from.trim()) { toast(b.dataset.copyFrom === 'f-p1solution' ? 'Write your Player 1 solution first.' : 'The starter code is empty.'); return; }
+    if (getCode(to).trim() && getCode(to) !== from && !confirm('Replace what is already in this box?')) return;
+    setCodeBox(to, from);
+    changed();
+    toast('Copied ✓');
+  });
+}
+$('p1helper-template').addEventListener('click', () => {
+  const tpl = '    // Player 1\'s tests: print what Player 1 had to set up, e.g.\n    // printf("%.3f %.3f\\n", d, s);\n    return 0;\n}\n';
+  if (getCode('f-p1helper').trim() && !confirm('Replace the Test ending with a template?')) return;
+  setCodeBox('f-p1helper', tpl);
+  changed();
+  jumpTo('p1:helper');
+});
+
+// The checklist: worked out live from the form and the test sets.
+const CHECK_ICONS = { ok: '✓', todo: '', warn: '!', bad: '✕' };
+function coopChecks() {
+  const items = [];
+  const add = (state, text, player, fix) => items.push({ state, text, player, fix });
+  const code = (id) => getCode(id).trim();
+  for (const n of [1, 2]) {
+    if (ProblemView.isBlank(rich[`p${n}Task`].innerHTML)) add('todo', `Write Player ${n}'s objective`, n, ['Write it', () => jumpTo(`p${n}:task`)]);
+    else add('ok', `Player ${n} has an objective`, n);
+  }
+  const team = suites.team.length;
+  if (team) add('ok', `${team} team test${team === 1 ? '' : 's'}`);
+  else add('warn', 'No team tests yet', 0, ['Add tests', () => openTests('team')]);
+  for (const n of [1, 2]) {
+    const count = suites[`p${n}`].length, helper = code(`f-p${n}helper`);
+    const part = n === 1 ? 'Test ending' : 'Test start';
+    if (!count) add('warn', `No Player ${n} tests yet: Player ${3 - n} could do Player ${n}'s part for them`, n, ['Add tests', () => openTests(`p${n}`)]);
+    else if (!helper) add('bad', `Player ${n}'s ${count} test${count === 1 ? '' : 's'} can't compile: your ${part} is empty`, n, ['Write it', () => jumpTo(`p${n}:helper`)]);
+    else add('ok', `${count} Player ${n} test${count === 1 ? '' : 's'} + your ${part}`, n);
+  }
+  const s1 = code('f-p1solution'), s2 = code('f-p2solution');
+  if (!s1 || !s2) {
+    const n = !s1 ? 1 : 2;
+    add('todo', 'Add your solution for both players to check everything in one click', n, ['Write it', () => jumpTo(`p${n}:solution`)]);
+  } else if (!lastCheck || checkStale) {
+    add('todo', lastCheck ? 'Something changed: check again with your solution' : 'Check your setup with your solution', 0, ['Check', runCheck]);
+  } else {
+    const { passed, total, broken, empty } = checkSummary(lastCheck);
+    const failed = total - passed - empty;
+    const seeWhy = ['See why', () => $('check-results').scrollIntoView({ behavior: 'smooth', block: 'center' })];
+    if (!total) add('todo', 'No tests to check yet', 0);
+    else if (broken || failed) add('bad', broken ? 'Your solution doesn\'t compile in one of the sets' : `Your solution fails ${failed} of ${total} tests`, 0, seeWhy);
+    else if (empty) add('warn', `Your solution passes every test that has an answer; ${empty} still ${empty === 1 ? 'has' : 'have'} no expected output`, 0, ['Fill them', fillFromCheck]);
+    else add('ok', `Your solution passes all ${total} tests`);
+  }
+  return items;
+}
+function refreshCoop() {
+  if (mode !== 'coop') return;
+  // pieces of the diagram that are still empty
+  for (const p of document.querySelectorAll('.piece[data-code]')) p.classList.toggle('empty', !getCode(p.dataset.code).trim());
+  for (const el of document.querySelectorAll('.flow-name [data-count]')) el.classList.toggle('zero', !suites[el.dataset.count].length);
+
+  const items = coopChecks();
+  const box = $('checklist');
+  box.textContent = '';
+  for (const it of items) {
+    const li = document.createElement('li');
+    li.className = it.state;
+    li.innerHTML = '<span class="ic"></span><span class="tx"></span>';
+    li.querySelector('.ic').textContent = CHECK_ICONS[it.state];
+    li.querySelector('.tx').textContent = it.text;
+    if (it.fix) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'fix'; b.textContent = it.fix[0];
+      b.addEventListener('click', it.fix[1]);
+      li.appendChild(b);
+    }
+    box.appendChild(li);
+  }
+  const done = items.filter((i) => i.state === 'ok').length;
+  $('cl-score').textContent = `${done} / ${items.length} ready`;
+  $('cl-score').classList.toggle('done', done === items.length);
+  // a dot on a player's tab when something of theirs needs fixing
+  for (const b of document.querySelectorAll('.ps')) {
+    b.classList.toggle('has-warn', items.some((i) => String(i.player) === b.dataset.player && (i.state === 'warn' || i.state === 'bad')));
+  }
+}
+
+/* ---- check with my solution: run the three sets with the admin's own code ---- */
+// Marks: P passed · F wrong answer · T too slow · X crashed · Q no expected output yet · O printed too much · S too big to check here
+const CHECK_MARKS = {
+  P: 'Passed', F: 'Wrong answer', T: 'Too slow', X: 'Crashed / error exit',
+  Q: 'No expected output yet', O: 'Printed too much to check here', S: 'Input too big to check here',
+};
+const MAX_BATCH = 600 * 1024;        // raw input bytes per run request (the server caps request size)
+const joinParts = (top, bottom) => `${top}\n${bottom}`;
+// Same check as Submit. The admin has no clan, so any clan's name counts for {clan}.
+let allClanNames = [];
+Clan.list().then((l) => { allClanNames = l.flatMap((c) => [c.name, c.thai]); });
+const outMatches = (got, want) => OutputMatch.matches(got, want, { flexible: customScript, clanNames: allClanNames });
+let lastCheck = null, checkStale = false, checking = false;
+
+function checkPlan() {
+  const s1 = getCode('f-p1solution'), s2 = getCode('f-p2solution');
+  return [
+    { suite: 'team', label: 'Team', code: joinParts(s1, s2) },
+    { suite: 'p1', label: 'Player 1', code: joinParts(s1, getCode('f-p1helper')) },
+    { suite: 'p2', label: 'Player 2', code: joinParts(getCode('f-p2helper'), s2) },
+  ];
+}
+// Run one set's tests through /api/run in batches; returns { marks[], got[] } or { compile } / { error }.
+async function checkSuite(code, list) {
+  const marks = new Array(list.length), got = new Array(list.length);
+  let batch = [], bytes = 0;
+  const flush = async () => {
+    if (!batch.length) return null;
+    const res = await fetch('api/run', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, lang: 'c', inputs: batch.map((i) => list[i].input) }),
+    });
+    const r = await res.json().catch(() => ({ ok: false, message: 'Bad reply from the server.' }));
+    if (!r.ok) return r.stage === 'compile' ? { compile: r.compileOutput || '(no message)' } : { error: r.message || 'Could not run.' };
+    r.runs.forEach((x, k) => {
+      const i = batch[k], want = list[i].output;
+      got[i] = x.stdout || '';
+      marks[i] = x.timedOut ? 'T' : x.truncated ? 'O' : x.exitCode !== 0 ? 'X'
+        : !want.trim() ? 'Q' : outMatches(x.stdout, want) ? 'P' : 'F';
+    });
+    batch = []; bytes = 0;
+    return null;
+  };
+  for (let i = 0; i < list.length; i++) {
+    const size = list[i].input.length;
+    if (size > MAX_BATCH) { marks[i] = 'S'; continue; }
+    if (batch.length && (batch.length >= 20 || bytes + size > MAX_BATCH)) { const stop = await flush(); if (stop) return stop; }
+    batch.push(i); bytes += size;
+  }
+  const stop = await flush();
+  return stop || { marks, got };
+}
+function checkSummary(check) {
+  let passed = 0, total = 0, broken = false, empty = 0;
+  for (const r of Object.values(check)) {
+    if (r.none) continue;
+    if (r.compile || r.error) { broken = true; total += r.count; continue; }
+    total += r.marks.length;
+    passed += r.marks.filter((m) => m === 'P').length;
+    empty += r.marks.filter((m) => m === 'Q').length;
+  }
+  return { passed, total, broken, empty };
+}
+async function runCheck() {
+  if (checking) return;
+  if (!getCode('f-p1solution').trim() || !getCode('f-p2solution').trim()) {
+    toast('Write your solution for both players first.');
+    jumpTo(!getCode('f-p1solution').trim() ? 'p1:solution' : 'p2:solution');
+    return;
+  }
+  checking = true;
+  const btn = $('run-check');
+  btn.disabled = true; btn.textContent = 'Checking…';
+  const results = {};
+  try {
+    for (const { suite, label, code } of checkPlan()) {
+      const list = suites[suite];
+      btn.textContent = `Checking ${label}…`;
+      results[suite] = list.length ? { ...(await checkSuite(code, list)), count: list.length } : { none: true };
+      lastCheck = { ...results };
+      checkStale = false;
+      renderCheck();
+    }
+  } catch {
+    toast('Could not reach the server. Is it running?');
+  } finally {
+    checking = false;
+    btn.disabled = false; btn.innerHTML = '&#9654; Check with my solution';
+    refreshCoop();
+  }
+}
+$('run-check').addEventListener('click', runCheck);
+
+let openDetail = null;   // "suite:index" of the mark whose details are shown
+function renderCheck() {
+  const box = $('check-results');
+  box.textContent = '';
+  box.hidden = !lastCheck;
+  if (!lastCheck) return;
+  box.classList.toggle('stale', checkStale);
+  if (checkStale) {
+    const n = document.createElement('div');
+    n.className = 'stale-note';
+    n.textContent = 'Something changed since this check. Run it again to be sure.';
+    box.appendChild(n);
+  }
+  for (const { suite, label } of checkPlan()) {
+    const r = lastCheck[suite];
+    if (!r) continue;
+    const row = document.createElement('div');
+    row.className = 'cr-row';
+    const name = document.createElement('span');
+    name.className = 'cr-name ' + (suite === 'team' ? '' : suite);
+    name.textContent = label;
+    const mid = document.createElement('div');
+    const sum = document.createElement('span');
+    sum.className = 'cr-sum';
+    if (r.none) {
+      mid.className = 'cr-msg'; mid.textContent = 'No tests in this set';
+    } else if (r.compile) {
+      mid.className = 'cr-msg err';
+      mid.textContent = suite === 'team' ? 'Your two solutions don\'t compile together' : `Doesn't compile (check your ${suite === 'p1' ? 'solution + Test ending' : 'Test start + solution'})`;
+      sum.className = 'cr-sum err'; sum.textContent = 'compile error';
+    } else if (r.error) {
+      mid.className = 'cr-msg err'; mid.textContent = r.error;
+    } else {
+      mid.className = 'cr-marks';
+      r.marks.forEach((m, i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'm-' + m; b.textContent = m;
+        b.title = `Test ${i + 1}: ${CHECK_MARKS[m]}`;
+        b.setAttribute('aria-pressed', String(openDetail === `${suite}:${i}`));
+        b.addEventListener('click', () => { openDetail = openDetail === `${suite}:${i}` ? null : `${suite}:${i}`; renderCheck(); });
+        mid.appendChild(b);
+      });
+      // tests with no expected output yet don't count against the solution
+      const passed = r.marks.filter((m) => m === 'P').length, empty = r.marks.filter((m) => m === 'Q').length;
+      const graded = r.marks.length - empty;
+      sum.className = 'cr-sum ' + (passed === graded ? 'ok' : 'err');
+      sum.textContent = `${passed} / ${graded}` + (empty ? ` · ${empty} no answer` : '');
+    }
+    row.append(name, mid, sum);
+    box.appendChild(row);
+
+    // details under the row: the compile message, or one test's input / expected / what your solution printed
+    if (r.compile) {
+      const d = document.createElement('div');
+      d.className = 'cr-detail';
+      d.innerHTML = '<pre class="compile"></pre>';
+      d.querySelector('pre').textContent = r.compile;
+      box.appendChild(d);
+    } else if (r.marks && openDetail && openDetail.startsWith(suite + ':')) {
+      const i = Number(openDetail.split(':')[1]), t = suites[suite][i];
+      if (t) {
+        const d = document.createElement('div');
+        d.className = 'cr-detail';
+        d.innerHTML = '<div class="cd-title"></div><div class="cd-grid"><div><label>Input</label><pre></pre></div><div><label>Expected</label><pre></pre></div><div><label>Your solution printed</label><pre></pre></div></div>';
+        d.querySelector('.cd-title').textContent = `${label} · Test ${i + 1}: ${CHECK_MARKS[r.marks[i]]}`;
+        const cut = (s) => (s.length > 2000 ? s.slice(0, 2000) + '\n…' : s);
+        const pres = d.querySelectorAll('pre');
+        pres[0].textContent = cut(t.input) || '(empty)';
+        pres[1].textContent = cut(t.output) || '(none yet)';
+        pres[2].textContent = cut(r.got[i] ?? '') || '(nothing)';
+        box.appendChild(d);
+      }
+    }
+  }
+  const { empty } = checkSummary(lastCheck);
+  if (empty && !checkStale) {
+    const f = document.createElement('div');
+    f.className = 'cr-fill';
+    f.innerHTML = '<span></span>';
+    f.firstChild.textContent = `${empty} test${empty === 1 ? ' has' : 's have'} no expected output yet.`;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'primary'; b.textContent = '✨ Use what my solution printed';
+    b.addEventListener('click', fillFromCheck);
+    f.appendChild(b);
+    box.appendChild(f);
+  }
+}
+// Copy what the solution printed into every test that has no expected output.
+function fillFromCheck(onlySuite) {
+  if (!lastCheck) return 0;
+  let filled = 0;
+  for (const [suite, r] of Object.entries(lastCheck)) {
+    if (!r.marks || (typeof onlySuite === 'string' && suite !== onlySuite)) continue;
+    r.marks.forEach((m, i) => {
+      if (m !== 'Q' || !suites[suite][i]) return;
+      suites[suite][i].output = r.got[i];
+      r.marks[i] = 'P';
+      dirtySuites.add(suite);
+      filled++;
+    });
+  }
+  if (filled) {
+    testsDirty = true;
+    renderTests();
+    setDirty(true);
+    renderCheck();
+    refreshCoop();
+    toast(`Filled ${filled} expected output${filled === 1 ? '' : 's'} · press Save to keep them`);
+  }
+  return filled;
+}
+// Tests tab: fill the empty expected outputs of the set being shown.
+$('fill-outputs').addEventListener('click', async () => {
+  const empty = suites[currentSuite].filter((t) => !t.output.trim()).length;
+  if (!empty) { toast('Every test in this set already has an expected output.'); return; }
+  const need = currentSuite === 'p1' ? ['f-p1solution', 'f-p1helper'] : currentSuite === 'p2' ? ['f-p2helper', 'f-p2solution'] : ['f-p1solution', 'f-p2solution'];
+  const missing = need.find((id) => !getCode(id).trim());
+  if (missing) {
+    toast('Fill this in first: it is part of the program for this set.');
+    jumpTo(missing.replace(/^f-(p\d)(starter|solution|helper)$/, '$1:$2'));
+    return;
+  }
+  const btn = $('fill-outputs');
+  btn.disabled = true;
+  try {
+    const step = checkPlan().find((s) => s.suite === currentSuite);
+    const r = await checkSuite(step.code, suites[currentSuite]);
+    if (r.compile) { toast('Your code for this set does not compile. See "Check with my solution" for the message.'); lastCheck = { ...(lastCheck || {}), [currentSuite]: { ...r, count: suites[currentSuite].length } }; renderCheck(); return; }
+    if (r.error) { toast(r.error); return; }
+    lastCheck = { ...(lastCheck || {}), [currentSuite]: { ...r, count: suites[currentSuite].length } };
+    checkStale = false;
+    const n = fillFromCheck(currentSuite);
+    if (!n) toast('Nothing to fill: those tests crashed, timed out or printed too much. See the check results.');
+  } catch { toast('Could not reach the server. Is it running?'); }
+  finally { btn.disabled = false; }
+});
+/* ---- "Test" under each solution: compile it with its matching part, then run that player's tests ---- */
+// Player 1's program = solution + Test ending (or your Player 2 solution if there is no Test ending yet).
+// Player 2's program = Test start (or your Player 1 solution) + solution.
+function solutionProgram(n) {
+  const sol = getCode(`f-p${n}solution`);
+  const pick = (id, label, harness) => (getCode(id).trim() ? { id, label, harness } : null);
+  const other = n === 1
+    ? pick('f-p1helper', 'your Test ending', true) || pick('f-p2solution', 'your Player 2 solution', false)
+    : pick('f-p2helper', 'your Test start', true) || pick('f-p1solution', 'your Player 1 solution', false);
+  const otherCode = other ? getCode(other.id) : '';
+  const top = n === 1 ? sol : otherCode, bottom = n === 1 ? otherCode : sol;
+  return { sol, other, code: joinParts(top, bottom), offset: n === 1 ? 0 : top.split('\n').length };
+}
+// "main.c:12:5: error: ..." -> { line in the solution box (or null), kind, text }
+function mapMessages(text, offset, myLines) {
+  const out = [];
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const m = raw.match(/main\.c:(\d+):(?:\d+:)?\s*(error|warning|note|fatal error):\s*(.*)$/);
+    if (!m) continue;
+    const local = Number(m[1]) - offset;
+    out.push({ line: local >= 1 && local <= myLines ? local : null, kind: m[2] === 'fatal error' ? 'error' : m[2], text: m[3] });
+  }
+  return out;
+}
+const solMarks = { 1: [], 2: [] };
+function clearSolMarks(n) {
+  const cm = codeEds[`f-p${n}solution`].cm;
+  if (cm) for (const h of solMarks[n]) { cm.removeLineClass(h, 'background', 'sol-err-line'); cm.removeLineClass(h, 'background', 'sol-warn-line'); }
+  solMarks[n] = [];
+}
+for (const n of [1, 2]) {
+  const cm = codeEds[`f-p${n}solution`].cm;
+  if (cm) cm.on('change', () => { if (solMarks[n].length) clearSolMarks(n); });
+}
+async function testSolution(n) {
+  const box = $(`sol-result-${n}`);
+  const { sol, other, code, offset } = solutionProgram(n);
+  if (!sol.trim()) { toast(`Write your Player ${n} solution first.`); jumpTo(`p${n}:solution`); return; }
+  clearSolMarks(n);
+  box.hidden = false;
+  box.className = 'sol-result busy';
+  box.innerHTML = '<div class="sr-head">Compiling…</div>';
+  const myLines = sol.split('\n').length;
+  const otherLabel = other ? other.label : null;
+  try {
+    const res = await fetch('api/run', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, lang: 'c', inputs: [''] }),
+    });
+    const r = await res.json();
+    const head = (cls, text, note) => {
+      box.className = 'sol-result ' + cls;
+      box.innerHTML = '<div class="sr-head"><span class="sr-title"></span><span class="sr-note"></span></div>';
+      box.querySelector('.sr-title').textContent = text;
+      box.querySelector('.sr-note').textContent = note || '';
+    };
+    const list = (msgs) => {
+      if (!msgs.length) return;
+      const ul = document.createElement('ul');
+      const cm = codeEds[`f-p${n}solution`].cm;
+      for (const m of msgs) {
+        const li = document.createElement('li');
+        li.className = m.kind;
+        li.innerHTML = '<span class="ln"></span><span class="tx"></span>';
+        li.querySelector('.ln').textContent = m.line ? `Line ${m.line}` : `In ${otherLabel || 'the other part'}`;
+        li.querySelector('.tx').textContent = `${m.kind}: ${m.text}`;
+        ul.appendChild(li);
+        if (cm && m.line && m.kind !== 'note') {
+          const h = cm.getLineHandle(m.line - 1);
+          if (h) { cm.addLineClass(h, 'background', m.kind === 'error' ? 'sol-err-line' : 'sol-warn-line'); solMarks[n].push(h); }
+        }
+      }
+      box.appendChild(ul);
+    };
+    const togetherWith = otherLabel ? `compiled together with ${otherLabel}` : 'compiled on its own';
+    if (!r.ok && r.stage === 'compile') {
+      const msgs = mapMessages(r.compileOutput, offset, myLines);
+      head('err', '✕ Doesn\'t compile', togetherWith);
+      list(msgs);
+      if (!msgs.length) { const pre = document.createElement('ul'); const li = document.createElement('li'); li.textContent = r.compileOutput || '(no message)'; pre.appendChild(li); box.appendChild(pre); }
+      return;
+    }
+    if (!r.ok) { head('err', r.message || 'Could not run.'); return; }
+    const warnings = mapMessages(r.compileOutput, offset, myLines).filter((m) => m.kind !== 'note');
+    const suite = `p${n}`, tests = suites[suite];
+    if (!other || !other.harness) {
+      head('ok', '✓ Compiles', `${togetherWith}. Add your ${n === 1 ? 'Test ending' : 'Test start'} to run Player ${n}'s tests.`);
+      list(warnings);
+      return;
+    }
+    if (!tests.length) {
+      head('ok', '✓ Compiles', `${togetherWith}. Player ${n} has no tests yet.`);
+      list(warnings);
+      return;
+    }
+    box.className = 'sol-result busy';
+    box.innerHTML = `<div class="sr-head">Compiles ✓ · running Player ${n}'s tests…</div>`;
+    const result = await checkSuite(code, tests);
+    if (result.compile || result.error) { head('err', result.error || 'Doesn\'t compile'); return; }
+    const passed = result.marks.filter((m) => m === 'P').length, empty = result.marks.filter((m) => m === 'Q').length;
+    const graded = result.marks.length - empty;
+    head(passed === graded ? 'ok' : 'err', `${passed === graded ? '✓' : '✕'} ${passed} / ${graded} of Player ${n}'s tests pass`,
+      (empty ? `${empty} test${empty === 1 ? ' has' : 's have'} no expected output · ` : '') + 'click a mark for details below');
+    const marks = document.createElement('div');
+    marks.className = 'cr-marks';
+    result.marks.forEach((m, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'm-' + m; b.textContent = m;
+      b.title = `Test ${i + 1}: ${CHECK_MARKS[m]}`;
+      b.addEventListener('click', () => {
+        openDetail = `${suite}:${i}`;
+        renderCheck();
+        $('check-results').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      marks.appendChild(b);
+    });
+    box.appendChild(marks);
+    list(warnings);
+    // share the run with the main check results (details, filling empty outputs)
+    lastCheck = { ...(lastCheck || {}), [suite]: { ...result, count: tests.length } };
+    checkStale = false;
+    renderCheck();
+    refreshCoop();
+  } catch {
+    box.className = 'sol-result err';
+    box.innerHTML = '<div class="sr-head">Could not reach the server. Is it running?</div>';
+  }
+}
+for (const b of document.querySelectorAll('[data-test-solution]')) {
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { await testSolution(Number(b.dataset.testSolution)); } finally { b.disabled = false; }
+  });
+}
+
+/* ---------- clans ---------- */
+let clansTimer = null;
+async function openClans() {
+  $('clans-back').hidden = false;
+  await renderClans();
+  clearInterval(clansTimer);
+  clansTimer = setInterval(() => { if (!$('clans-back').hidden) renderClans(); }, 5000);
+}
+function closeClans() { $('clans-back').hidden = true; clearInterval(clansTimer); }
+$('clans-btn').addEventListener('click', openClans);
+$('clans-close').addEventListener('click', closeClans);
+$('clans-back').addEventListener('mousedown', (e) => { if (e.target === $('clans-back')) closeClans(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('clans-back').hidden) closeClans(); });
+
+/* ---------- problem visibility ---------- */
+const visSel = new Set();
+async function openVis() {
+  $('vis-back').hidden = false;
+  const lv = $('vis-level');
+  if (!lv.options.length) for (const l of ProblemView.LEVELS) lv.add(new Option(ProblemView.starsText(l), l));
+  await refreshList(currentId);
+  drawVis();
+}
+function closeVis() { $('vis-back').hidden = true; }
+function drawVis() {
+  const box = $('vis-list'); box.textContent = '';
+  const shown = list.filter((p) => p.visible !== false).length;
+  $('vis-count').textContent = `${shown} of ${list.length} visible to players`;
+  $('vis-sel').textContent = visSel.size;
+  for (const lv of ProblemView.LEVELS) {
+    const inLevel = list.filter((p) => ProblemView.normalizeLevel(p.difficulty) === lv);
+    if (!inLevel.length) continue;
+    const head = document.createElement('div'); head.className = 'v-level';
+    const all = document.createElement('input'); all.type = 'checkbox'; all.title = 'Select this whole level';
+    all.checked = inLevel.every((p) => visSel.has(p.id));
+    all.addEventListener('change', () => { for (const p of inLevel) all.checked ? visSel.add(p.id) : visSel.delete(p.id); drawVis(); });
+    const t = document.createElement('span'); t.textContent = ProblemView.starsText(lv);
+    const sm = document.createElement('small'); sm.textContent = `${inLevel.filter((p) => p.visible !== false).length}/${inLevel.length} visible`;
+    head.append(all, t, sm); box.appendChild(head);
+    for (const p of inLevel) {
+      const hid = p.visible === false;
+      const row = document.createElement('div'); row.className = 'v-row' + (hid ? ' hidden-p' : '');
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = visSel.has(p.id);
+      cb.addEventListener('click', (e) => e.stopPropagation());
+      cb.addEventListener('change', () => { cb.checked ? visSel.add(p.id) : visSel.delete(p.id); $('vis-sel').textContent = visSel.size; });
+      const name = document.createElement('span'); name.className = 'v-name'; name.textContent = `${p.number}. ${p.name}` + (p.mode === 'coop' ? '  (co-op)' : '');
+      const pill = document.createElement('span'); pill.className = 'v-pill'; pill.textContent = hid ? 'hidden' : 'visible';
+      const eye = document.createElement('button'); eye.className = 'v-eye'; eye.textContent = hid ? '🙈' : '👁'; eye.title = hid ? 'Show to players' : 'Hide from players';
+      eye.addEventListener('click', (e) => { e.stopPropagation(); setVis(hid, { ids: [p.id] }); });
+      row.addEventListener('click', () => { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); });
+      row.append(cb, name, pill, eye); box.appendChild(row);
+    }
+  }
+}
+async function setVis(visible, scope, confirmText) {
+  if (confirmText && !confirm(confirmText)) return;
+  try {
+    const r = await api('POST', 'api/admin/problems/visibility', { visible, ...scope });
+    toast(`${visible ? 'Shown' : 'Hidden'}: ${r.changed} changed (${r.visible}/${r.total} visible)`);
+  } catch (e) { if (e.message !== 'auth') toast(e.message === 'Request failed.' ? 'The server is out of date: restart it (start.bat).' : e.message); return; }
+  await refreshList(currentId);
+  drawVis();
+}
+$('vis-back').addEventListener('click', (e) => {
+  const act = e.target.dataset && e.target.dataset.act;
+  if (e.target === $('vis-back')) return closeVis();
+  if (!act) return;
+  const lv = $('vis-level').value, ids = [...visSel];
+  if (act === 'all-show') setVis(true, {});
+  else if (act === 'all-hide') setVis(false, {}, 'Hide EVERY problem from players?');
+  else if (act === 'lv-show') setVis(true, { difficulty: lv });
+  else if (act === 'lv-hide') setVis(false, { difficulty: lv }, 'Hide every ' + ProblemView.starsText(lv) + ' problem from players?');
+  else if (act === 'sel-show' && ids.length) setVis(true, { ids });
+  else if (act === 'sel-hide' && ids.length) setVis(false, { ids });
+  else if (act === 'sel-clear') { visSel.clear(); drawVis(); }
+  else if (act.startsWith('sel')) toast('Tick some problems first.');
+});
+$('vis-btn').addEventListener('click', openVis);
+$('vis-close').addEventListener('click', closeVis);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('vis-back').hidden) closeVis(); });
+
+/* ---------- watch ---------- */
+let watchTimer = null, watchData = { students: [], clans: [] }, watchSort = 'score', watchOpen = null;
+const fmtDur = (ms) => { const s = Math.round(ms / 1000); return s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
+const fmtAgo = (t) => !t ? '–' : (Date.now() - t < 60000 ? 'now' : fmtDur(Date.now() - t) + ' ago');
+const fmtClock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const EV_TEXT = {
+  away: (e) => 'Left the page for ' + fmtDur(e.ms || 0), printscreen: () => 'Pressed PrintScreen', copy: () => 'Tried to copy the problem',
+  menu: () => 'Right-clicked the problem', print: () => 'Tried to print', paste: (e) => 'Pasted ' + e.n + ' characters into the editor', devtools: () => 'Dev tools look open',
+};
+async function openWatch() {
+  $('watch-back').hidden = false;
+  await renderWatch();
+  clearInterval(watchTimer);
+  watchTimer = setInterval(() => { if (!$('watch-back').hidden) renderWatch(); }, 5000);
+}
+function closeWatch() { $('watch-back').hidden = true; clearInterval(watchTimer); }
+async function renderWatch() {
+  try { watchData = await api('GET', 'api/admin/proctor'); } catch (e) { if (e.message !== 'auth') toast(e.message === 'Request failed.' ? 'The server is out of date: restart it (start.bat).' : e.message); return; }
+  const sel = $('watch-clan');
+  if (sel.options.length === 1) for (const c of watchData.clans) sel.add(new Option(c.name, c.id));
+  drawWatch();
+}
+function drawWatch() {
+  const q = $('watch-search').value.trim().toLowerCase(), clan = $('watch-clan').value, onl = $('watch-online').checked;
+  const clanOf = Object.fromEntries(watchData.clans.map((c) => [c.id, c]));
+  const total = (s) => Object.values(s.counts).reduce((a, b) => a + b, 0);
+  let rows = watchData.students.filter((s) => (!clan || s.clan === clan) && (!onl || s.online) && (!q || (s.name + ' ' + s.username).toLowerCase().includes(q)));
+  const key = { name: (s) => s.name, clan: (s) => s.clan || '', score: (s) => -s.score, awayMs: (s) => -s.awayMs, count: (s) => -total(s), last: (s) => -s.last, seen: (s) => -s.seen }[watchSort];
+  rows = rows.slice().sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0));
+  $('watch-info').textContent = `${rows.length} students · ${watchData.students.filter((s) => s.online).length} online · ${watchData.students.filter((s) => s.level === 'high').length} high`;
+  const body = $('watch-body'); body.textContent = '';
+  for (const s of rows) {
+    const c = clanOf[s.clan];
+    const tr = document.createElement('tr'); tr.className = 'w-row';
+    tr.innerHTML = `<td><span class="w-dot${s.online ? ' on' : ''}"></span><b></b> <small style="color:var(--muted)"></small></td><td></td><td><span class="w-score ${s.level || 'ok'}">${s.score}</span></td><td>${s.awayMs ? fmtDur(s.awayMs) : '–'}</td><td>${total(s)}</td><td>${fmtAgo(s.last)}</td><td>${s.seen ? fmtAgo(s.seen) : 'never'}</td>`;
+    tr.querySelector('b').textContent = s.name; tr.querySelector('small').textContent = '#' + s.username;
+    if (c) { const tag = document.createElement('span'); tag.className = 'w-clan'; tag.style.background = c.color; tag.textContent = c.name; tr.children[1].appendChild(tag); }
+    tr.addEventListener('click', () => { if (watchOpen === s.username) { watchOpen = null; drawWatch(); } else { watchOpen = s.username; drawWatch(); } });
+    body.appendChild(tr);
+    if (watchOpen === s.username) showWatchDetail(tr, s);
+  }
+}
+async function showWatchDetail(tr, s) {
+  let d; try { d = await api('GET', 'api/admin/proctor/' + encodeURIComponent(s.username)); } catch (e) { return; }
+  if (watchOpen !== s.username || !tr.isConnected) return;
+  const det = document.createElement('tr'); det.className = 'w-det';
+  const td = document.createElement('td'); td.colSpan = 7;
+  const head = document.createElement('div'); head.style.cssText = 'display:flex;gap:10px;align-items:center;margin-bottom:6px';
+  head.innerHTML = '<b>' + d.events.length + ' recorded events</b>';
+  const clr = document.createElement('button'); clr.textContent = 'Clear this student'; clr.style.marginLeft = 'auto';
+  clr.addEventListener('click', async (ev) => { ev.stopPropagation(); await api('POST', 'api/admin/proctor/' + encodeURIComponent(s.username) + '/clear'); watchOpen = null; renderWatch(); });
+  head.appendChild(clr); td.appendChild(head);
+  const grid = document.createElement('div'); grid.className = 'w-ev';
+  for (const e of d.events) {
+    const a = document.createElement('span'); a.textContent = fmtClock(e.t);
+    const b = document.createElement('span'); b.textContent = (EV_TEXT[e.type] ? EV_TEXT[e.type](e) : e.type) + (e.p ? '  (' + e.p + ')' : '');
+    const w = document.createElement('span'); w.textContent = e.w ? '+' + e.w : '';
+    grid.append(a, b, w);
+  }
+  if (!d.events.length) grid.textContent = 'Nothing recorded.';
+  td.appendChild(grid); det.appendChild(td);
+  tr.after(det);
+}
+$('watch-btn').addEventListener('click', openWatch);
+$('watch-close').addEventListener('click', closeWatch);
+$('watch-back').addEventListener('mousedown', (e) => { if (e.target === $('watch-back')) closeWatch(); });
+for (const id of ['watch-clan', 'watch-search', 'watch-online']) $(id).addEventListener('input', drawWatch);
+for (const th of document.querySelectorAll('.w-table th')) th.addEventListener('click', () => { watchSort = th.dataset.k; drawWatch(); });
+$('watch-clear-all').addEventListener('click', async () => {
+  if (prompt('Delete ALL recorded activity for every student?\nType CLEAR to confirm.') !== 'CLEAR') return;
+  await api('POST', 'api/admin/proctor/clear'); watchOpen = null; renderWatch();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('watch-back').hidden) closeWatch(); });
+
+/* ---------- reset all players ---------- */
+$('reset-all').addEventListener('click', async () => {
+  const typed = prompt('Reset ALL players?\n\nThis clears, for every clan: cleared missions, points, money, test progress, used hints, ALL saved code and who is Player 1 / Player 2.\nStudent logins, problems, tests and the timer are kept. It cannot be undone.\n\nType RESET to confirm:');
+  if (typed == null) return;
+  if (typed.trim().toUpperCase() !== 'RESET') return toast('Not reset: you need to type RESET.');
+  try {
+    await api('POST', 'api/admin/clans/reset-all');
+    toast('All players reset');
+    if (!$('clans-back').hidden) renderClans();
+  } catch (e) {
+    if (e.message !== 'auth') toast(e.message === 'Request failed.' ? 'The server is out of date: restart it (start.bat) and try again.' : e.message);
+  }
+});
+
+/* ---------- camp timer ---------- */
+let tmState = null, tmFetchedAt = 0;
+const tmLeft = () => (!tmState ? 0 : tmState.status === 'running'
+  ? Math.max(0, tmState.leftMs - (performance.now() - tmFetchedAt)) : tmState.leftMs);
+function tmFormat(ms) {
+  const s = Math.ceil(ms / 1000), two = (n) => String(n).padStart(2, '0');
+  return `${Math.floor(s / 3600)}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`;
+}
+function tmApply(state) { tmState = state; tmFetchedAt = performance.now(); renderTimerUi(); }
+async function loadTimerState() {
+  try { const r = await fetch('api/timer', { cache: 'no-store' }); if (r.ok) tmApply(await r.json()); } catch {}
+}
+function renderTimerUi() {
+  if (!tmState) return;
+  const left = tmLeft();
+  const status = tmState.status === 'running' && left <= 0 ? 'ended' : tmState.status;
+  const text = status === 'off' ? '--:--' : status === 'ended' ? "TIME'S UP" : tmFormat(left);
+  $('tm-left').textContent = text;
+  $('tm-status').textContent = { running: 'Running', paused: 'Paused', ready: 'Ready, not started', ended: "Time's up: Submit is closed", off: 'No timer' }[status];
+  $('tm-left').parentElement.className = 'tm-readout ' + status;
+  $('tm-start').textContent = status === 'paused' ? '▶ Resume' : '▶ Start';
+  $('tm-start').disabled = !['ready', 'paused'].includes(status);
+  $('tm-pause').disabled = status !== 'running';
+  $('tm-off').disabled = status === 'off';
+  const chip = $('timer-btn-left');
+  chip.textContent = status === 'off' ? '' : status === 'ended' ? '0:00:00' : tmFormat(left);
+  chip.className = status;
+}
+async function timerAction(body) {
+  try { tmApply(await api('POST', 'api/admin/timer', body)); }
+  catch (e) {
+    if (e.message === 'auth') return;
+    // an older server.js has no timer yet and answers without a message
+    toast(e.message === 'Request failed.' ? 'The server has no timer yet: restart it (close the server window and run start.bat).' : e.message);
+  }
+}
+$('timer-btn').addEventListener('click', () => {
+  $('timer-back').hidden = false;
+  loadTimerState();
+});
+const closeTimer = () => { $('timer-back').hidden = true; };
+$('timer-close').addEventListener('click', closeTimer);
+$('timer-back').addEventListener('mousedown', (e) => { if (e.target === $('timer-back')) closeTimer(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('timer-back').hidden) closeTimer(); });
+$('tm-start').addEventListener('click', () => timerAction({ action: 'start' }));
+$('tm-pause').addEventListener('click', () => timerAction({ action: 'pause' }));
+$('tm-off').addEventListener('click', () => {
+  if (confirm('Turn the timer off? The countdown disappears from the map and Submit is open again.')) timerAction({ action: 'off' });
+});
+$('tm-set').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const seconds = (Number($('tm-h').value) || 0) * 3600 + (Number($('tm-m').value) || 0) * 60 + (Number($('tm-s').value) || 0);
+  if (seconds < 1) return toast('Enter a time first.');
+  if (tmState && tmState.status === 'running' && !confirm('The timer is running. Replace it with the new time (paused)?')) return;
+  timerAction({ action: 'set', seconds });
+});
+setInterval(renderTimerUi, 250);
+setInterval(() => { if (!document.hidden) loadTimerState(); }, 15000);
+loadTimerState();
+
+async function renderClans() {
+  let data;
+  try { data = await api('GET', 'api/admin/clans'); } catch (e) { if (e.message !== 'auth') toast(e.message); return; }
+  const members = data.members || {};
+  const grid = $('clan-grid');
+  // keep each clan's student list open/closed across the 5-second refresh
+  const openLists = new Set([...grid.querySelectorAll('.cc-members[open]')].map((d) => d.dataset.clan));
+  grid.textContent = '';
+  for (const c of data.clans) {
+    const card = document.createElement('div');
+    card.className = 'clan-card';
+    card.style.setProperty('--clan', c.color);
+    card.innerHTML = `
+      <div class="cc-top">
+        <img alt="">
+        <div class="nm"><b></b><small></small></div>
+        <span class="no"></span>
+      </div>
+      <div class="cc-stats">
+        <div><b class="score"></b><span>Points</span></div>
+        <div><b class="money"></b><span>Money</span></div>
+        <div><b class="cleared"></b><span>Cleared</span></div>
+        <div><b class="hints"></b><span>Hints left</span></div>
+        <div><b class="firsts"></b><span>Specials 1st</span></div>
+      </div>
+      <details class="cc-members"><summary></summary><ol></ol></details>
+      <div class="cc-actions">
+        <button type="button" class="money-btn" title="Give money (e.g. 50) or take it away (e.g. -20). Every point earned also adds 1 money.">± Money</button>
+        <span class="spacer"></span>
+        <button type="button" class="danger reset" title="Clear this clan's progress, points, money, hints, shared code and Player 1 / Player 2 picks">Reset</button>
+      </div>`;
+    card.querySelector('img').src = Clan.logo(c.id);
+    card.querySelector('img').alt = c.name;
+    card.querySelector('.nm b').textContent = c.name;
+    card.querySelector('.nm small').textContent = c.thai;
+    card.querySelector('.no').textContent = `CLAN ${String(c.no).padStart(2, '0')}`;
+    const list = members[c.id] || [];
+    const det = card.querySelector('.cc-members');
+    det.dataset.clan = c.id;
+    det.open = openLists.has(c.id);
+    det.querySelector('summary').textContent = list.length ? `${list.length} students` : 'No students yet';
+    for (const s of list) {
+      const li = document.createElement('li');
+      const un = document.createElement('span'); un.className = 'un'; un.textContent = s.username;
+      const nm = document.createElement('span'); nm.textContent = s.name + (s.grade ? ` (${s.grade})` : '');
+      li.append(un, nm);
+      det.querySelector('ol').appendChild(li);
+    }
+    card.querySelector('.score').textContent = c.score;
+    card.querySelector('.money').textContent = c.money ?? 0;
+    card.querySelector('.money-btn').addEventListener('click', async () => {
+      const typed = prompt(`Money for ${c.name} (now ${c.money ?? 0}).\n\nType an amount to give, e.g. 50\nor a minus amount to take away, e.g. -20`);
+      if (typed == null || !typed.trim()) return;
+      const amount = Number(typed.trim().replace(/^\+/, ''));
+      if (!Number.isInteger(amount) || amount === 0) return toast('Type a whole number, e.g. 50 or -20.');
+      try {
+        const r = await api('POST', `api/admin/clans/${encodeURIComponent(c.id)}/money`, { amount });
+        toast(`${c.name}: money ${amount > 0 ? '+' : ''}${amount} → ${r.money}`);
+        renderClans();
+      } catch (e) { if (e.message !== 'auth') toast(e.message); }
+    });
+    card.querySelector('.cleared').textContent = `${c.cleared}/${data.missions}`;
+    card.querySelector('.hints').textContent = `${c.hintsLeft}/${data.hintsPerClan}`;
+    card.querySelector('.firsts').textContent = c.firsts.length;
+    card.querySelector('.reset').addEventListener('click', async () => {
+      if (!confirm(`Reset ${c.name}?\n\nThis clears its cleared missions, points, money, used hints, shared code and who is Player 1 / Player 2. It cannot be undone.`)) return;
+      try { await api('POST', `api/admin/clans/${encodeURIComponent(c.id)}/reset`); toast(`${c.name} reset`); renderClans(); }
+      catch (e) { if (e.message !== 'auth') toast(e.message); }
+    });
+    grid.appendChild(card);
+  }
+
+  // the scoring rules, for reference (players never see points per mission)
+  const pts = data.points;
+  $('scoring').innerHTML = '<span>Scoring:</span>' +
+    '<span>☆ Example <b>0</b></span>' +
+    ['1', '2', '3', '4', '5', '6'].map((l) => `<span>${'★'.repeat(Number(l))} <b>${pts[l]}</b></span>`).join('') +
+    '<span>partly passed: points × % of tests passed (best Submit), rounded down</span>' +
+    `<span>◆ Special <b>${pts.specialFirst}</b> first clan, <b>${pts.specialLater}</b> after (full clear only)</span>` +
+    `<span>Hints per clan <b>${data.hintsPerClan}</b></span>`;
+}
+
+function markCheckStale() {
+  if (!lastCheck || checkStale || checking) return;
+  checkStale = true;
+  $('check-results').classList.add('stale');
+  renderCheck();
+}
+function clearCheck() { lastCheck = null; checkStale = false; openDetail = null; renderCheck(); }
+
+/* ---------- reset my progress (testing) ---------- */
+$('reset-progress').addEventListener('click', () => {
+  if (!confirm('Reset your progress in this browser?\n\nThis clears: solved ✓ marks, revealed hints (and gives you 3 hints again), and all saved code.')) return;
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    for (const k of keys) if (/^(code:|solved:|hint:|progress:|suites:)|^hints-left$/.test(k)) localStorage.removeItem(k);
+    toast('Progress reset ✓');
+  } catch { toast('Could not reset: this browser blocks site storage.'); }
+});
+
+/* ---------- form <-> problem ---------- */
+
+function collect() {
+  const html = (f) => (ProblemView.isBlank(rich[f].innerHTML) ? '' : ProblemView.sanitize(rich[f].innerHTML.replace(/​/g, '')));
+  return {
+    number: $('f-number').value.trim(),
+    name: $('f-name').value.trim(),
+    difficulty: level,
+    madeBy: readPeople('f-authors'),
+    reviewedBy: readPeople('f-reviewers'),
+    timeLimit: Number($('f-time').value) || 1,
+    memoryLimit: Number($('f-memory').value) || 256,
+    statement: html('statement'), input: html('input'), output: html('output'), constraints: html('constraints'),
+    hint: html('hint'),
+    mode,
+    customScript,
+    shared: $('f-shared').value,
+    p1Task: html('p1Task'), p2Task: html('p2Task'),
+    p1Output: html('p1Output'), p2Output: html('p2Output'),
+    p1Hint: html('p1Hint'), p2Hint: html('p2Hint'),
+    p1Samples: readSamples('p1-samples'), p2Samples: readSamples('p2-samples'),
+    p1Starter: getCode('f-p1starter'), p2Starter: getCode('f-p2starter'),
+    p1TestHelper: getCode('f-p1helper'), p2TestHelper: getCode('f-p2helper'),
+    p1Solution: getCode('f-p1solution'), p2Solution: getCode('f-p2solution'),
+    samples: [...$('samples').children].map((d) => ({ input: d.querySelector('.s-in').value, output: d.querySelector('.s-out').value }))
+      .filter((s) => s.input.trim() || s.output.trim()),
+  };
+}
+function fill(p) {
+  deselectImage();
+  $('f-number').value = p.number || '';
+  $('f-name').value = p.name || '';
+  setLevel(p.difficulty || level);
+  setMode(p.mode === 'coop' ? 'coop' : 'solo');
+  setScript(p.customScript === true);
+  $('f-shared').value = p.shared || '';
+  setCodeBox('f-p1starter', p.p1Starter);
+  setCodeBox('f-p1helper', p.p1TestHelper);
+  setCodeBox('f-p2starter', p.p2Starter);
+  setCodeBox('f-p2helper', p.p2TestHelper);
+  setCodeBox('f-p1solution', p.p1Solution);
+  setCodeBox('f-p2solution', p.p2Solution);
+  for (const n of [1, 2]) {
+    $(`p${n}-samples`).textContent = '';
+    (p[`p${n}Samples`] || []).forEach((x) => addSample(x, false, `p${n}-samples`));
+  }
+  refreshCodeBoxes();
+  for (const [listId, field] of [['f-authors', 'madeBy'], ['f-reviewers', 'reviewedBy']]) {
+    $(listId).textContent = '';
+    const people = ProblemView.authorList(p[field]);
+    (people.length ? people : ['']).forEach((a) => addAuthor(listId, a));
+  }
+  $('f-time').value = p.timeLimit ?? 1;
+  $('f-memory').value = p.memoryLimit ?? 256;
+  for (const f of ['statement', 'input', 'output', 'constraints', 'hint', 'p1Task', 'p2Task', 'p1Output', 'p2Output', 'p1Hint', 'p2Hint']) {
+    rich[f].innerHTML = ProblemView.sanitize(p[f] || '');
+    prepareRich(rich[f]);
+  }
+  $('samples').textContent = '';
+  (p.samples && p.samples.length ? p.samples : [{ input: '', output: '' }]).forEach((s) => addSample(s));
+  $('form-title').textContent = currentId ? `Editing ${ProblemView.starsText(level)} · Problem ${p.number}` : 'New problem';
+  $('delete').hidden = !currentId;
+  updateNumberHint();
+  setDirty(false);
+  renderPreview();
+  clearCheck();
+  refreshCoop();
+  $('form-pane').scrollTop = 0;
+}
+
+let previewTimer;
+function renderPreview() { ProblemView.renderProblem($('preview'), collect(), { hint: { mode: 'preview' } }); }
+function setDirty(d) { dirty = d; $('actions').classList.toggle('dirty', d); $('save-hint').textContent = d ? 'Unsaved changes · Ctrl+S to save' : 'Ctrl+S to save'; }
+function changed() {
+  setDirty(true);
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => { renderPreview(); refreshCoop(); }, 250);
+  markCheckStale();
+  if (selImg) requestAnimationFrame(positionFrame);
+}
+$('form-pane').addEventListener('input', (e) => { if (!e.target.closest('.rich')) changed(); });
+function confirmLeave() { return !dirty || confirm('You have unsaved changes. Discard them?'); }
+window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+async function refreshList(selectId) {
+  list = await api('GET', 'api/problems');
+  const sel = $('problem-select');
+  sel.textContent = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '— New problem —'; sel.appendChild(o0);
+  for (const lv of ProblemView.LEVELS) {
+    const inLevel = list.filter((p) => ProblemView.normalizeLevel(p.difficulty) === lv);
+    if (!inLevel.length) continue;
+    const g = document.createElement('optgroup');
+    g.label = ProblemView.starsText(lv);
+    for (const p of inLevel) {
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = `${p.visible === false ? '\u{1F648} ' : ''}${ProblemView.starsText(lv)}  ${p.number}. ${p.name}`;
+      g.appendChild(o);
+    }
+    sel.appendChild(g);
+  }
+  sel.value = selectId || '';
+}
+async function openProblem(id) {
+  if (!id) {
+    currentId = null;
+    $('problem-select').value = '';
+    fill({ number: nextNumber(level), difficulty: level, timeLimit: 1, memoryLimit: 256 });
+    resetSuites();
+    numberAuto = true;
+    $('f-name').focus();
+    return;
+  }
+  const base = 'api/problems/' + encodeURIComponent(id);
+  const [p, team, p1, p2] = await Promise.all([
+    api('GET', base),
+    api('GET', base + '/tests?suite=team'),
+    api('GET', base + '/tests?suite=p1'),
+    api('GET', base + '/tests?suite=p2'),
+  ]);
+  mode = p.mode === 'coop' ? 'coop' : 'solo';
+  resetSuites({ team, p1, p2 });
+  numberAuto = false;
+  currentId = id;
+  $('problem-select').value = id;
+  $('view-site').href = 'play.html#problem=' + encodeURIComponent(id);
+  fill(p);
+}
+$('problem-select').addEventListener('change', (e) => {
+  if (!confirmLeave()) { e.target.value = currentId || ''; return; }
+  openProblem(e.target.value);
+});
+$('new-btn').addEventListener('click', () => { if (confirmLeave()) openProblem(null); });
+
+async function save() {
+  const p = collect();
+  if (!p.number) { toast('Please give the problem a number.'); $('f-number').focus(); return; }
+  if (!p.name) { toast('Please give the problem a name.'); $('f-name').focus(); return; }
+  $('save').disabled = true;
+  try {
+    const saved = currentId ? await api('PUT', 'api/problems/' + encodeURIComponent(currentId), p) : await api('POST', 'api/problems', p);
+    currentId = saved.id;
+    for (const suite of dirtySuites) {
+      await api('PUT', 'api/problems/' + encodeURIComponent(saved.id) + '/tests?suite=' + suite, { tests: suites[suite] });
+    }
+    dirtySuites.clear();
+    testsDirty = false;
+    numberAuto = false;
+    await refreshList(saved.id);
+    $('form-title').textContent = `Editing ${ProblemView.starsText(saved.difficulty)} · Problem ${saved.number}`;
+    $('delete').hidden = false;
+    $('view-site').href = 'play.html#problem=' + encodeURIComponent(saved.id);
+    setDirty(false);
+    toast(`Saved ✓ · ${totalTestCount()} test case${totalTestCount() === 1 ? '' : 's'}`);
+  } catch (e) { if (e.message !== 'auth') toast(e.message); }
+  finally { $('save').disabled = false; }
+}
+$('save').addEventListener('click', save);
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('admin').hidden) { e.preventDefault(); save(); }
+});
+$('delete').addEventListener('click', async () => {
+  if (!currentId || !confirm('Delete this problem? This cannot be undone.')) return;
+  try {
+    await api('DELETE', 'api/problems/' + encodeURIComponent(currentId));
+    setDirty(false);
+    await refreshList();
+    toast('Problem deleted');
+    openProblem(list[0] ? list[0].id : null);
+  } catch (e) { if (e.message !== 'auth') toast(e.message); }
+});
+
+async function startAdmin() {
+  showAdmin(true);
+  await refreshList();
+  const fromHash = new URLSearchParams(location.hash.slice(1)).get('problem');
+  const first = list.find((p) => p.id === fromHash) || list[0];
+  await openProblem(first ? first.id : null);
+}
+
+(async () => {
+  if (adminKey && await tryLogin(adminKey).catch(() => false)) startAdmin();
+  else { showAdmin(false); $('password').focus(); }
+})();
+</script>
+</body>
+</html>

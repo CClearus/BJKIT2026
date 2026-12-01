@@ -1,0 +1,63 @@
+# ---------- website ----------
+# GCC download (setup-gcc.bat installs it again)
+gcc/
+
+# All of data/ IS pushed (problems, tests, uploads, GIFs, students, logins, clan progress and code,
+# the timer, the admin password) so the whole camp can be moved to another PC.
+# Make the repo private before the real camp.
+
+# half-written saves
+*.tmp
+
+# ---------- Unity (Game/<project>/) ----------
+# Unity rebuilds all of these when the project is opened
+Game/*/[Ll]ibrary/
+Game/*/[Tt]emp/
+Game/*/[Oo]bj/
+Game/*/[Bb]uild/
+Game/*/[Bb]uilds/
+Game/*/[Ll]ogs/
+Game/*/[Uu]ser[Ss]ettings/
+Game/*/[Mm]emoryCaptures/
+Game/*/[Rr]ecordings/
+Game/*/Assets/Plugins/Editor/JetBrains*
+
+# code-editor files Unity generates
+Game/*/.vs/
+Game/*/.vscode/
+Game/*/.idea/
+Game/*/.gradle/
+Game/*/ExportedObj/
+Game/*/.consulo/
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+# crash reports and build output
+sysinfo.txt
+crashlytics-build.properties
+*.apk
+*.aab
+*.unitypackage
+*.app
+Game/*/Assets/StreamingAssets/aa/*
+
+# ---------- system ----------
+.DS_Store
+Thumbs.db
+desktop.ini
