@@ -1,0 +1,50 @@
+{
+  "id": "p5d600a4c05",
+  "number": "1",
+  "name": "บวกเลขสองจำนวน (Simple Plus)",
+  "difficulty": "1",
+  "madeBy": [
+    {
+      "name": "BJKIT test",
+      "rank": ""
+    }
+  ],
+  "reviewedBy": [],
+  "timeLimit": 1,
+  "memoryLimit": 256,
+  "statement": "<p style=\"text-align: justify\">น้องบวกกำลังหัดบวกเลข เขาอยากให้คอมพิวเตอร์ช่วยตรวจคำตอบ จงเขียนโปรแกรมรับจำนวนเต็มสองจำนวน คือ $A$ และ $B$ แล้วแสดงผลลัพธ์ของ $A + B$</p>",
+  "input": "<p>บรรทัดเดียว ประกอบด้วยจำนวนเต็ม $A$ และ $B$ คั่นด้วยช่องว่าง 1 ช่อง</p>",
+  "output": "<p>แสดงผลบวก $A + B$ เป็นจำนวนเต็ม 1 บรรทัด</p>",
+  "constraints": "<p>$-10^9 \\le A, B \\le 10^9$</p>",
+  "hint": "<p>อ่านค่าด้วย <code>scanf(\"%d %d\", &amp;a, &amp;b);</code> แล้วแสดงผลด้วย <code>printf(\"%d\\n\", a + b);</code> ผลบวกสูงสุดคือ 2,000,000,000 ซึ่งยังพอดีกับ <code>int</code></p>",
+  "mode": "solo",
+  "customScript": false,
+  "samples": [
+    {
+      "input": "3 5",
+      "output": "8"
+    },
+    {
+      "input": "-10 4",
+      "output": "-6"
+    }
+  ],
+  "visible": true,
+  "createdAt": "2026-12-01T10:03:46.592Z",
+  "updatedAt": "2026-12-01T10:03:46.592Z",
+  "p1Hint": "",
+  "p2Hint": "",
+  "shared": "",
+  "p1Task": "",
+  "p2Task": "",
+  "p1Starter": "",
+  "p2Starter": "",
+  "p1Output": "",
+  "p2Output": "",
+  "p1Samples": [],
+  "p2Samples": [],
+  "p1TestHelper": "",
+  "p2TestHelper": "",
+  "p1Solution": "",
+  "p2Solution": ""
+}
