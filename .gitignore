@@ -66,3 +66,4 @@ node_modules/
 .env.local
 .env*.local
 PLAYER-PASSWORDS.csv
+FORK-DETAILS.md
