@@ -993,6 +993,7 @@ async function handle(req, res) {
     const crashed = (r) => r.signal != null || r.exitCode == null || r.exitCode < 0 || r.exitCode >= 0xC0000000;
     const matchOptions = { flexible: problem.customScript === true, clanNames: clanNamesFor(clans.clanOf(req)) };
     const reply = { ok: true };
+    let teamCompiled = null;   // did the whole team program (Player 1 + Player 2) compile? null = not run
     for (const { suite, stage, tests } of suites) {
       const result = await withSlot(() => compileAndRun({
         stages: [stage], lang: body.lang, timeLimitMs, deadline,
@@ -1000,7 +1001,10 @@ async function handle(req, res) {
         maxOutputs: tests.map((t) => Math.min(LIMITS.maxJudgeOutputBytes, Math.max(LIMITS.maxOutputBytes, t.output.length * 2 + 4096))),
       }));
       let marks;
-      if (!result.ok && result.stage === 'compile') marks = 'C'.repeat(tests.length);
+      if (suite === 'team') teamCompiled = result.ok || result.stage !== 'compile';
+      // A player's own test builds their code with the admin's helper. If the team program compiles but this one does not,
+      // the player's part does not give the other part what it needs (e.g. a missing variable): that is wrong output, not a compile error.
+      if (!result.ok && result.stage === 'compile') marks = (suite !== 'team' && teamCompiled ? 'F' : 'C').repeat(tests.length);
       else if (!result.ok) return sendJson(res, 200, { ok: false, stage: result.stage, message: result.message });
       else {
         marks = result.runs.map((r, i) => {
