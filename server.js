@@ -33,6 +33,12 @@ let DATA_DIR = path.join(__dirname, 'data');
 if (!ON_VERCEL && process.env.DATA_DIR) {
   const wanted = path.resolve(process.env.DATA_DIR);
   if (!fs.existsSync(wanted)) fs.cpSync(DATA_DIR, wanted, { recursive: true });
+  // SYNC_FILES=students.json,timer.json : these files in the bundled data/ replace the ones in DATA_DIR on every start
+  // (use it once after changing the roster, then remove it so edits made through the site are kept)
+  for (const f of String(process.env.SYNC_FILES || '').split(',').map((x) => x.trim()).filter((x) => /^[\w.-]+$/.test(x))) {
+    const src = path.join(DATA_DIR, f);
+    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(wanted, f));
+  }
   DATA_DIR = wanted;
 }
 if (ON_VERCEL) {

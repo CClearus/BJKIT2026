@@ -65,3 +65,4 @@ node_modules/
 .vercel/
 .env.local
 .env*.local
+PLAYER-PASSWORDS.csv
