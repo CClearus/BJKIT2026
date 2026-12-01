@@ -12,20 +12,28 @@ The clan **points and money are hidden** on the pages (CSS rule at the end of `p
 
 The real student roster, passwords and problems live in the private main repo. Never copy `data/students.json` from there into this one.
 
-## Hosting on Vercel
+## Hosting on Vercel (Pro, with our own gcc)
 
 The same code runs as one Vercel function (`api/index.js`, routes in `vercel.json`); locally it still runs with `node server.js`.
 
-1. Import the repo in Vercel (branch `test-fork`). No build command, no framework.
-2. Project settings -> Environment Variables:
-   - `SESSION_SECRET` - any long random text. It signs the login cookies (there is no server memory to keep sessions in).
-   - `ADMIN_PASSWORD` - the admin page password (otherwise the one in `data/admin-password.txt` is used).
-   - `COMPILE_API` - optional. Base URL of a Piston-compatible code runner, e.g. `https://emkc.org/api/v2/piston` (the default on Vercel) or your own Piston / compatible service. `COMPILE_API_KEY` is sent as the `Authorization` header if set.
-3. Deploy.
+A Vercel function has no gcc, so the judge runs **inside a Vercel Sandbox** (an isolated microVM with its own gcc, `@vercel/sandbox`). One sandbox is kept per function instance; each Submit writes the code there, compiles it once with gcc, runs every test case and sends the results back. This is close to the speed of a local gcc.
 
-What is different on Vercel, and why:
+One-time setup:
 
-- **No gcc on Vercel**, so code is compiled and run by the online runner (`COMPILE_API`), one request per test case. If the public Piston is not available to you (it has needed a whitelist), run your own Piston and point `COMPILE_API` at it. Without a reachable runner the Submit button reports "The online code runner is not reachable".
-- **Nothing is saved between requests.** The bundled `data/` is copied to `/tmp` when a function instance starts. Logins, example problems and tests always work, but clan progress, hints, saved code, admin edits and uploads live only as long as that instance (minutes to hours) and are not shared between instances. For a real camp use a normal server (`deploy/`) instead, or add a database.
-- **Logins are signed cookies**, so "a new login ends the old one" no longer applies.
+1. `npm install`, then `vercel link` and `vercel env pull` (writes `.env.local` with a short-lived token).
+2. `npm run gcc-snapshot` creates a sandbox snapshot that already has gcc installed and prints `GCC_SNAPSHOT_ID=snap_...`.
+3. In the Vercel project (Settings -> Environment Variables) add:
+   - `GCC_SNAPSHOT_ID` - the id from step 2.
+   - `SESSION_SECRET` - any long random text (signs the login cookies; there is no server memory to keep sessions in).
+   - `ADMIN_PASSWORD` - optional, otherwise the one in `data/admin-password.txt`.
+4. Import the repo in Vercel (branch `test-fork`), no build command, and deploy.
+
+Notes:
+
+- Without `GCC_SNAPSHOT_ID` the first Submit on each function instance installs gcc into a fresh sandbox (about half a minute). Make the snapshot.
+- The snapshot belongs to one region (default `iad1`); keep the functions in the same region.
+- `SANDBOX_VCPUS` (default 2) sets the sandbox size. Sandboxes are billed by active CPU time and creations; see the Vercel pricing page.
+- Optional: `COMPILE_API` (a Piston-compatible service) switches the judge to that instead of a sandbox.
+- **Nothing is saved between requests.** The bundled `data/` is copied to `/tmp` when a function instance starts. Logins, the example problems and tests always work, but clan progress, hints, saved code, admin edits and uploads live only as long as that instance and are not shared between instances. For a real camp use a normal server (`deploy/`) or add a database.
+- Logins are signed cookies, so "a new login ends the old one" no longer applies.
 - Do not store the real student list in a repo that is deployed this way.

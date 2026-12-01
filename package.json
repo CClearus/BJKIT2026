@@ -4,6 +4,14 @@
   "version": "0.1.0",
   "description": "BJKIT2026 coding camp site (test fork)",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=20" }
+  "scripts": {
+    "start": "node server.js",
+    "gcc-snapshot": "node --env-file=.env.local scripts/make-gcc-snapshot.js"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "dependencies": {
+    "@vercel/sandbox": "^5.0.0"
+  }
 }

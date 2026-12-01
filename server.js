@@ -25,7 +25,8 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 // when a function instance starts, so logins, problems and tests work, but anything written later (clan progress,
 // uploads, admin edits) lives only as long as that instance (see README "Vercel").
 const ON_VERCEL = !!process.env.VERCEL;
-const REMOTE_JUDGE = process.env.COMPILE_API || (ON_VERCEL ? 'https://emkc.org/api/v2/piston' : '');   // Piston-compatible execute API
+const REMOTE_JUDGE = process.env.COMPILE_API || '';   // optional: a Piston-compatible execute API
+const SANDBOX_JUDGE = ON_VERCEL && !REMOTE_JUDGE;     // default on Vercel: gcc inside a Vercel Sandbox
 let DATA_DIR = path.join(__dirname, 'data');
 if (ON_VERCEL) {
   const tmpData = path.join(os.tmpdir(), 'bjkit-data');
@@ -494,7 +495,100 @@ async function remoteCompileAndRun({ stages, inputs, timeLimitMs, maxOutputs = [
   }
 }
 
+
+// ---- gcc inside a Vercel Sandbox (the default judge on Vercel) ----
+// A Vercel function has no gcc, so the code is compiled and run inside a Vercel Sandbox (an isolated microVM).
+// GCC_SNAPSHOT_ID = a sandbox snapshot that already has gcc installed (create it once with `npm run gcc-snapshot`).
+// One sandbox is kept per function instance and reused; each Submit makes one job folder, compiles once and runs all tests.
+const RUNNER_JS = String.raw`
+// Runs INSIDE the Vercel Sandbox: node runner.js <job dir>. Compiles main.c once with the sandbox's own gcc, then runs
+// every test case, and prints one JSON line. (Embedded in server.js and written to the sandbox as runner.js.)
+const fs = require('fs'), cp = require('child_process'), path = require('path');
+const dir = process.argv[2];
+const job = JSON.parse(fs.readFileSync(path.join(dir, 'job.json'), 'utf8'));
+const out = {};
+const c = cp.spawnSync('gcc', [...job.flags, 'main.c', '-o', 'prog', ...job.libs], { cwd: dir, encoding: 'utf8', timeout: job.compileTimeoutMs });
+out.compile = { code: c.status == null ? 1 : c.status, output: (c.stderr || '') + (c.stdout || ''), timedOut: !!(c.error && c.error.code === 'ETIMEDOUT'), missing: !!(c.error && c.error.code === 'ENOENT') };
+if (out.compile.code !== 0) { console.log(JSON.stringify(out)); process.exit(0); }
+const exe = fs.existsSync(path.join(dir, 'prog.exe')) ? 'prog.exe' : 'prog';
+const start = Date.now();
+out.runs = [];
+for (let i = 0; i < job.inputs.length; i++) {
+  if (job.budgetMs && Date.now() - start > job.budgetMs) { out.runs.push({ skipped: true }); continue; }
+  const t0 = Date.now();
+  const r = cp.spawnSync(path.resolve(dir, exe), [], { cwd: dir, input: job.inputs[i], timeout: job.timeLimitMs, maxBuffer: job.maxOuts[i], encoding: 'utf8', killSignal: 'SIGKILL' });
+  out.runs.push({
+    stdout: r.stdout || '', stderr: (r.stderr || '').slice(0, 4000), code: r.status, signal: r.signal || null,
+    timedOut: !!(r.error && r.error.code === 'ETIMEDOUT'), truncated: !!(r.error && r.error.code === 'ENOBUFS'), ms: Date.now() - t0,
+  });
+}
+console.log(JSON.stringify(out));
+`;
+const SB_LIFE_MS = 25 * 60 * 1000;
+let sbState = null;   // { born, p: Promise<Sandbox> }
+
+function getSandbox(fresh) {
+  if (!fresh && sbState && Date.now() - sbState.born < SB_LIFE_MS) return sbState.p;
+  const state = { born: Date.now(), p: null };
+  state.p = (async () => {
+    const { Sandbox } = require('@vercel/sandbox');
+    const snap = process.env.GCC_SNAPSHOT_ID;
+    const sb = await Sandbox.create({
+      ...(snap ? { source: { type: 'snapshot', snapshotId: snap }, networkPolicy: 'deny-all' } : {}),
+      timeout: 30 * 60 * 1000, resources: { vcpus: Number(process.env.SANDBOX_VCPUS) || 2 }, persistent: false,
+    });
+    if (!snap) {   // no snapshot configured: install gcc now (slow, about half a minute; make a snapshot to avoid this)
+      const r = await sb.runCommand({ cmd: 'sh', args: ['-c', 'command -v gcc || (command -v apt-get && apt-get update && apt-get install -y gcc libc6-dev) || dnf install -y gcc glibc-devel'], sudo: true });
+      if (r.exitCode !== 0) throw new Error('could not install gcc in the sandbox: ' + (await r.stderr()).slice(-300));
+    }
+    await sb.writeFiles([{ path: 'runner.js', content: Buffer.from(RUNNER_JS) }]);
+    return sb;
+  })();
+  state.p.catch(() => { if (sbState === state) sbState = null; });
+  sbState = state;
+  return state.p;
+}
+
+async function sandboxCompileAndRun({ stages, inputs, timeLimitMs, maxOutputs = [], deadline = Infinity }) {
+  if (stages.length !== 1) return { ok: false, stage: 'setup', message: 'The sandbox judge runs one program at a time.' };
+  const code = stages[0].sources[0].code;
+  const job = {
+    flags: LANGS.c.flags.filter((f) => f !== '-static'), libs: LANGS.c.libs, compileTimeoutMs: LIMITS.compileTimeoutMs,
+    inputs, timeLimitMs, maxOuts: inputs.map((_, i) => maxOutputs[i] || LIMITS.maxOutputBytes),
+    budgetMs: Number.isFinite(deadline) ? Math.max(1000, deadline - Date.now()) : 0,
+  };
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const sb = await getSandbox(attempt > 0);
+      const dir = 'job-' + crypto.randomBytes(6).toString('hex');
+      await sb.runCommand('mkdir', ['-p', dir]);
+      await sb.writeFiles([
+        { path: dir + '/main.c', content: Buffer.from(code) },
+        { path: dir + '/job.json', content: Buffer.from(JSON.stringify(job)) },
+      ]);
+      const r = await sb.runCommand({ cmd: 'node', args: ['runner.js', dir], timeoutMs: 5 * 60 * 1000 });
+      const text = await r.stdout();
+      sb.runCommand('rm', ['-rf', dir]).catch(() => {});
+      let j;
+      try { j = JSON.parse(text.trim().split('\n').pop()); } catch { throw new Error('bad answer from the sandbox: ' + (text + (await r.stderr())).slice(0, 200)); }
+      if (j.compile.missing) throw new Error('gcc is missing in the sandbox (set GCC_SNAPSHOT_ID, see README)');
+      if (j.compile.code !== 0) {
+        const msg = j.compile.timedOut ? 'Compilation timed out.' : tidyCompileOutput(j.compile.output.split(dir + '/').join(''));
+        return { ok: false, stage: 'compile', compileOutput: msg.trim() };
+      }
+      const runs = j.runs.map((x) => (x.skipped ? { skipped: true } : {
+        stdout: x.stdout, stderr: x.stderr, exitCode: x.code, signal: x.signal, timedOut: x.timedOut, truncated: x.truncated,
+        timeMs: x.ms, failedStage: null, stages: [{ stdout: x.stdout, stderr: x.stderr, exitCode: x.code, timedOut: x.timedOut, truncated: x.truncated, timeMs: x.ms }],
+      }));
+      return { ok: true, compileOutput: j.compile.output.trim(), runs, timeLimitMs, stageLabels: stages.map((st) => st.label) };
+    } catch (e) { lastErr = e; sbState = null; }
+  }
+  return { ok: false, stage: 'setup', message: 'The code sandbox is not available: ' + (lastErr && lastErr.message) };
+}
+
 async function compileAndRun(args) {
+  if (SANDBOX_JUDGE) return sandboxCompileAndRun(args);
   return REMOTE_JUDGE ? remoteCompileAndRun(args) : localCompileAndRun(args);
 }
 
@@ -695,6 +789,7 @@ function videoType(buf) {
 
 let gccVersion = null;
 async function detectGcc() {
+  if (SANDBOX_JUDGE) return gccVersion = 'gcc in a Vercel Sandbox';
   if (REMOTE_JUDGE) return gccVersion = 'online runner (Piston, gcc)';
   const r = await runProcess(compilerPath('gcc'), ['--version'], { timeoutMs: 10000 });
   gccVersion = r.code === 0 ? r.stdout.split('\n')[0].trim() : null;
