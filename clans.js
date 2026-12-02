@@ -94,6 +94,12 @@ function scoreOf(id, problems, firsts = firstClears(problems)) {
     }
     const pts = POINTS[p.difficulty] || 0;
     const best = s.progress[p.id];
+    // Co-op rule: a mission scores only if EACH player passed at least one of their own tests (best result so far).
+    // A player's test set that has no tests is never recorded, so it cannot block anything.
+    if (p.mode === 'coop' && p.engine !== 'maze') {
+      const mine = (s.suites && s.suites[p.id]) || {};
+      if ((mine.p1 && mine.p1.total > 0 && mine.p1.passed < 1) || (mine.p2 && mine.p2.total > 0 && mine.p2.passed < 1)) continue;
+    }
     if (s.solved[p.id]) total += pts;
     // multiply first, then divide: whole numbers, so 29% of 100 is 29 (not 28.999…)
     else if (best && best.total > 0) total += Math.floor((pts * best.passed) / best.total);
