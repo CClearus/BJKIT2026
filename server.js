@@ -758,6 +758,13 @@ async function handle(req, res) {
     if (!students.userOf(req)) return needLogin(res);
     return sendJson(res, 200, clans.stateFor(clans.teamOf(req), problems));
   }
+  const lbMatch = pathname.match(/^\/api\/leaderboard\/([\w.-]+)$/);
+  if (lbMatch && method === 'GET') {
+    if (!students.userOf(req)) return needLogin(res);
+    const problem = problems.find((x) => x.id === lbMatch[1]);
+    if (!problem || !canSee(req, problem)) return sendJson(res, 404, { error: 'Problem not found.' });
+    return sendJson(res, 200, { id: problem.id, mine: clans.teamOf(req), coop: problem.mode === 'coop', rows: clans.leaderboard(problem, problems) });
+  }
   if (clanCodeMatch) {
     const user = students.userOf(req);
     if (!user) return needLogin(res);
@@ -1151,7 +1158,7 @@ async function handle(req, res) {
       const passed = sets.reduce((n, x) => n + x.passed, 0), total = sets.reduce((n, x) => n + x.total, 0);
       const accepted = sets.length > 0 && sets.every((x) => x.passed === x.total);
       clans.recordSubmit(clan, problem.id, passed, total, accepted,
-        { ...(reply.total != null ? { team: { passed: reply.passed, total: reply.total } } : {}), ...(reply.parts || {}) });
+        { ...(reply.total != null ? { team: { passed: reply.passed, total: reply.total, result: reply.result } } : {}), ...(reply.parts || {}) });
       reply.cleared = accepted;
     }
     return sendJson(res, 200, reply);

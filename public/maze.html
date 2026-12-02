@@ -809,6 +809,8 @@ async function init() {
 }
 init();
 </script>
+<script src="js/leaderboard.js"></script>
+<script>Leaderboard.init({ getId: () => PID, title: () => (document.getElementById('mission-name') || {}).textContent || '' });</script>
 <script src="js/anti-copy.js"></script>
 <script src="js/proctor.js"></script>
 </body>

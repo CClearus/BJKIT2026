@@ -191,12 +191,31 @@ function createJudge(deps) {
     await fsp.mkdir(sub, { recursive: true });
     await fsp.writeFile(path.join(sub, 'main.c'), prelude(H, W) + '#line 1 "main.c"\n' + code + '\n#line 1 "judge"\n' + RUNNER);
     const exe = path.join(sub, IS_WIN ? 'prog.exe' : 'prog');
-    const r = await deps.runProcess(deps.compilerPath('gcc'), [...deps.flags, 'main.c', '-o', exe, ...deps.libs],
+    // -fno-diagnostics-show-caret: gcc would quote the physical source line, which is the judge's hidden prelude
+    // (e.g. "#include <stdlib.h>") instead of the student's line; the line numbers (#line) are already the student's.
+    const r = await deps.runProcess(deps.compilerPath('gcc'), [...deps.flags, '-fno-diagnostics-show-caret', 'main.c', '-o', exe, ...deps.libs],
       { cwd: sub, timeoutMs: deps.compileTimeoutMs });
     if (r.error === 'not-found') return { setup: 'gcc was not found on the server.' };
-    const text = r.timedOut ? 'Compilation timed out.' : tidy((r.stderr + r.stdout).split(sub + path.sep).join(''));
-    if (r.code !== 0 || !fs.existsSync(exe)) return { error: text.trim() || 'Compile error.' };
-    return { exe, cwd: sub, warnings: text.trim() };
+    let text = r.timedOut ? 'Compilation timed out.' : tidy((r.stderr + r.stdout).split(sub + path.sep).join(''));
+    // the judge's own runner code is not the student's business: drop its diagnostics
+    const mainClash = /redefinition of 'main'|multiple definition of [`']main'/.test(text);
+    // warnings about the judge's own code are dropped; an ERROR there (e.g. braces that do not match) is shown as "end of your code"
+    text = text.split('\n').filter((l) => !/^judge:.*(warning|In function|At top level)/.test(l)).map((l) => l.replace(/^judge:\d+(:\d+)?/, 'end of your code')).join('\n');
+    if (r.code !== 0 || !fs.existsSync(exe)) {
+      let msg = text.trim() || 'Compile error.';
+      if (mainClash) msg = "Your code has its own main(), but the judge already has one. Write only the step() function, without main().";
+      // H, W, EMPTY, PLAYER, WALL and EXIT are macros the judge defines: using one as a variable or function name breaks the code
+      if (/before numeric constant|expected identifier|expected declaration specifiers/.test(msg)) {
+        // the names the student declares (int H, float W, ...), not the legitimate uses such as maze[H][W]
+        const decl = /\b(?:int|long|short|char|float|double|unsigned|signed|const|static)\s+\*?\s*(H|W|EMPTY|PLAYER|WALL|EXIT)\b/g;
+        const hit = Array.from(new Set(Array.from(code.matchAll(decl), (m) => m[1])));
+        msg += hit.length
+          ? `\nHint: ${hit.join(', ')} ${hit.length > 1 ? 'are fixed names' : 'is a fixed name'} given by the judge (${hit.length > 1 ? 'numbers' : 'a number'}), so ${hit.length > 1 ? 'they' : 'it'} cannot be used as ${hit.length > 1 ? 'variable names' : 'a variable name'}. Pick another name.`
+          : `\nHint: H, W, EMPTY, PLAYER, WALL and EXIT are fixed names given by the judge (numbers): do not use them as variable or function names.`;
+      }
+      return { error: msg.replace(/\bmain\.c\b/g, 'step.c') };
+    }
+    return { exe, cwd: sub, warnings: text.trim().replace(/\bmain\.c\b/g, 'step.c') };
   }
 
   // Runs one stage with both players' code. Returns the full result (use viewFor() to cut it down per player).
@@ -282,7 +301,7 @@ function viewFor(out, part) {
   const myErr = out.errors[me], theirErr = out.errors[other];
   let message;
   if (out.outcome === 'win') message = `Both of you are on the exit at tick ${out.ticks}. Escaped!`;
-  else if (myErr) message = myErr.text;
+  else if (myErr) message = myErr.kind === 'compile' ? 'Your code does not compile. Fix the error below and run again.' : myErr.text;
   else if (theirErr) message = theirErr.kind === 'compile' ? "Your partner's code does not compile yet."
     : theirErr.kind === 'length' ? "Your partner's code is longer than this stage allows."
     : "Your partner's program stopped.";

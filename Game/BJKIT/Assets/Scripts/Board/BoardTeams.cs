@@ -39,13 +39,19 @@ namespace BJKIT.BoardGame
             public BoardNode node, from;
             public Transform root, card, focus;
             public Vector3 basePos, offset;
-            public float phase;
-            public bool moving;
+            public float phase, tilt;
+            public bool moving, art;
         }
 
         [Header("Look")]
-        public float cardHeight = 7.5f;          // m, the standing card
-        public float baseSize = 2.4f;            // m, the disc under it
+        public float cardHeight = 7.5f;          // m, the standing card (the drawn letter card, used when a clan has no picture)
+        [Tooltip("Height of a team's picture (the clan fan on a stick) in metres.")]
+        public float iconHeight = 8f;
+        [Tooltip("Gap between two picture standees on the same node (m): they are wide.")]
+        public float artSpacing = 6.8f;
+        [Tooltip("How far the two standees on one node lean away from each other (degrees).")]
+        public float leanDegrees = 5f;
+        public float baseSize = 1.5f;            // m, the disc under it
         [Tooltip("Gap between two teams standing on the same node (m).")]
         public float sharedSpacing = 2.6f;
 
@@ -57,6 +63,7 @@ namespace BJKIT.BoardGame
         BoardCameraFit cameraFit;
         readonly Dictionary<string, Team> teams = new Dictionary<string, Team>();
         bool busy;
+        public static bool Walking { get; private set; }     // a team is walking: the web build keeps the full frame rate
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Init()
@@ -138,6 +145,7 @@ namespace BJKIT.BoardGame
         IEnumerator Walk(Team t, List<BoardNode> path, int roll)
         {
             busy = true;
+            Walking = true;
             t.moving = true;
             t.offset = Vector3.zero;
             var previous = t.node;
@@ -161,6 +169,7 @@ namespace BJKIT.BoardGame
             }
             t.moving = false;
             busy = false;
+            Walking = false;
             BoardTeamMoved(t.id, t.node.id, t.from ? t.from.id : "", roll);
         }
 
@@ -204,16 +213,33 @@ namespace BJKIT.BoardGame
             var cardGo = new GameObject("Card");
             cardGo.transform.SetParent(root, false);
             cardGo.transform.localPosition = new Vector3(0f, 0.3f, 0f);
-            var tex = CardTexture(t.label, col);
-            var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0f), tex.height / cardHeight);
             var sr = cardGo.AddComponent<SpriteRenderer>();
-            sr.sprite = sprite;
+            // the team's own picture (Resources/TeamIcons/<team id>.png, made by tools/make-team-icons.py): the clan fan on a
+            // stick, planted in the sand with a pennant tied on (A flies right, B flies left). No picture = the drawn letter card.
+            var art = Resources.Load<Sprite>("TeamIcons/" + d.id);
+            float height = cardHeight;
+            if (art != null)
+            {
+                sr.sprite = art;
+                height = iconHeight;
+                cardGo.transform.localScale = Vector3.one * (iconHeight / Mathf.Max(0.01f, art.bounds.size.y));
+                t.art = true;
+                // a small dark foot under the stick instead of the big coloured disc
+                disc.transform.localScale = new Vector3(1.0f, 0.1f, 1.0f);
+                if (mr.sharedMaterial && mr.sharedMaterial.HasProperty("_BaseColor")) { mr.sharedMaterial.SetColor("_BaseColor", col * 0.4f); mr.sharedMaterial.SetColor("_RimColor", col * 0.6f); }
+                t.tilt = t.label == "B" ? -1f : 1f;       // A leans to the left of the screen, B to the right
+            }
+            else
+            {
+                var tex = CardTexture(t.label, col);
+                sr.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0f), tex.height / cardHeight);
+            }
             sr.sortingOrder = 100;
             t.card = cardGo.transform;
 
             var focusGo = new GameObject("Focus");
             focusGo.transform.SetParent(root, false);
-            focusGo.transform.localPosition = new Vector3(0f, cardHeight * 0.45f, 0f);
+            focusGo.transform.localPosition = new Vector3(0f, height * 0.45f, 0f);
             t.focus = focusGo.transform;
             return t;
         }
@@ -234,15 +260,18 @@ namespace BJKIT.BoardGame
                 var list = group.OrderBy(x => x.id, StringComparer.Ordinal).ToList();
                 for (int i = 0; i < list.Count; i++)
                 {
-                    Vector3 want = right * ((i - (list.Count - 1) * 0.5f) * sharedSpacing);   // first one on the left of the screen
+                    Vector3 want = right * ((i - (list.Count - 1) * 0.5f) * (list[i].art ? artSpacing : sharedSpacing));   // first one on the left of the screen
                     list[i].offset = Vector3.Lerp(list[i].offset, want, 1f - Mathf.Exp(-6f * Time.deltaTime));
                 }
             }
             foreach (var t in teams.Values)
             {
                 if (!t.moving) t.root.position = t.basePos + t.offset;
-                t.card.localPosition = new Vector3(0f, 0.3f + 0.12f * Mathf.Sin(Time.time * 2f + t.phase), 0f);
-                if (face.sqrMagnitude > 0.01f) t.card.rotation = Quaternion.LookRotation(face);
+                float bob = t.art ? 0f : 0.12f * Mathf.Sin(Time.time * 2f + t.phase);          // the planted stick doesn't bob, it sways
+                t.card.localPosition = new Vector3(0f, (t.art ? 0.1f : 0.3f) + bob, 0f);
+                float roll = t.art ? t.tilt * leanDegrees + 1.8f * Mathf.Sin(Time.time * 1.5f + t.phase) : 0f;
+                if (t.art && cam) t.card.rotation = cam.transform.rotation * Quaternion.Euler(0f, 0f, roll);   // faces the lens fully: not squashed by the 45 degree view
+                else if (face.sqrMagnitude > 0.01f) t.card.rotation = Quaternion.LookRotation(face) * Quaternion.Euler(0f, 0f, roll);
             }
         }
 
@@ -309,8 +338,8 @@ namespace BJKIT.BoardGame
             if (teams.Count == 0 && board && board.startNode)
             {
                 string s = board.startNode.id;
-                SetTeams("{\"focus\":\"demo-a\",\"teams\":[{\"id\":\"demo-a\",\"label\":\"A\",\"color\":\"#E5675A\",\"node\":\"" + s +
-                         "\"},{\"id\":\"demo-b\",\"label\":\"B\",\"color\":\"#4C8DF6\",\"node\":\"" + s + "\"}]}");
+                SetTeams("{\"focus\":\"khrutha-a\",\"teams\":[{\"id\":\"khrutha-a\",\"label\":\"A\",\"color\":\"#E5675A\",\"node\":\"" + s +
+                         "\"},{\"id\":\"khrutha-b\",\"label\":\"B\",\"color\":\"#E5675A\",\"node\":\"" + s + "\"}]}");
             }
         }
 

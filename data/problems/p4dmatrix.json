@@ -2,7 +2,12 @@
   "number": "1",
   "name": "4D matrix",
   "difficulty": "5",
-  "madeBy": [],
+  "madeBy": [
+    {
+      "name": "นายอำเภอปูนป้้น",
+      "rank": ""
+    }
+  ],
   "reviewedBy": [],
   "timeLimit": 1,
   "memoryLimit": 64,
@@ -996,6 +1001,6 @@
     ]
   },
   "createdAt": "2026-12-01T14:15:41.873Z",
-  "updatedAt": "2026-12-01T15:54:30.085Z",
+  "updatedAt": "2026-12-02T07:26:32.350Z",
   "id": "p4dmatrix"
 }

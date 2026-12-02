@@ -20,6 +20,35 @@ namespace BJKIT.BoardGame
     public class BoardWebPerformance : MonoBehaviour
     {
         public const int DefaultSwapInterval = 2;
+        public const int IdleSwapInterval = 3;      // 20 fps on 60 Hz while nothing but the small sways is moving
+        public const float IdleAfter = 1.5f;        // s of a still camera and no walking team before slowing down
+        public const float SmallProp = 2f;          // m: props smaller than this stop casting shadows
+
+        int activeInterval = DefaultSwapInterval;
+        float stillFor;
+        Vector3 lastCamPos;
+
+        // 3. Idle pacing: full rate only while the camera or a team is moving.
+        void Update()
+        {
+            var cam = Camera.main;
+            if (!cam) return;
+            bool moving = (cam.transform.position - lastCamPos).sqrMagnitude > 0.0004f || BoardTeams.Walking;
+            lastCamPos = cam.transform.position;
+            stillFor = moving ? 0f : stillFor + Time.unscaledDeltaTime;
+            int want = stillFor > IdleAfter ? Mathf.Max(activeInterval, IdleSwapInterval) : activeInterval;
+            if (QualitySettings.vSyncCount != want) QualitySettings.vSyncCount = want;
+        }
+
+        // 4. Grass, pebbles, barrels and the like: their shadows cost a draw each and can hardly be seen from the camera.
+        static void NoShadowsFromSmallProps()
+        {
+            foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                var s = r.bounds.size;
+                if (Mathf.Max(s.x, Mathf.Max(s.y, s.z)) < SmallProp) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Init()
@@ -46,6 +75,7 @@ namespace BJKIT.BoardGame
                 // Anti-aliasing stays SMAA (sharper than FXAA; FXAA made the board look soft). The camera
                 // view is filled by the ground and rock wall, so no sky shows for SMAA's alpha to matter.
             }
+            NoShadowsFromSmallProps();
 #endif
         }
 
@@ -53,7 +83,9 @@ namespace BJKIT.BoardGame
         public void SetSwapInterval(int interval)
         {
             Application.targetFrameRate = -1;
-            QualitySettings.vSyncCount = Mathf.Clamp(interval, 1, 4);
+            activeInterval = Mathf.Clamp(interval, 1, 4);
+            stillFor = 0f;
+            QualitySettings.vSyncCount = activeInterval;
         }
 
         // Older page code may still call this: maps a frame rate to the nearest swap interval at 60 Hz.

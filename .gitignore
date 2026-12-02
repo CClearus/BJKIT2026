@@ -64,3 +64,6 @@ desktop.ini
 
 # the test fork, if start-test-fork.bat had to download it
 test-fork/
+
+# screenshots taken through the Unity MCP
+Game/*/Captures/

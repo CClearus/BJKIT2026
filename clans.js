@@ -109,6 +109,12 @@ function scoreOf(id, problems, firsts = firstClears(problems)) {
     }
     const pts = POINTS[p.difficulty] || 0;
     const best = s.progress[p.id];
+    // Co-op rule: a mission scores only if EACH player passed at least one of their own tests (best result so far).
+    // A player's test set that has no tests is never recorded, so it cannot block anything.
+    if (p.mode === 'coop' && p.engine !== 'maze') {
+      const mine = (s.suites && s.suites[p.id]) || {};
+      if ((mine.p1 && mine.p1.total > 0 && mine.p1.passed < 1) || (mine.p2 && mine.p2.total > 0 && mine.p2.passed < 1)) continue;
+    }
     if (s.solved[p.id]) total += pts;
     // multiply first, then divide: whole numbers, so 29% of 100 is 29 (not 28.999…)
     else if (best && best.total > 0) total += Math.floor((pts * best.passed) / best.total);
@@ -137,10 +143,16 @@ const better = (a, b) => !b || !b.total || a.passed / a.total >= b.passed / b.to
 // and the FIRST time the clan cleared the mission.
 function recordSubmit(id, pid, passed, total, accepted, sets = {}) {
   const s = clanState(id);
-  if (total > 0 && better({ passed, total }, s.progress[pid])) s.progress[pid] = { passed, total };
+  if (total > 0 && better({ passed, total }, s.progress[pid])) {
+    // progressAt = when the team FIRST reached its best score (the leaderboard's tiebreaker); only a strictly better result moves it
+    const cur = s.progress[pid];
+    if (!cur || !cur.total || passed / total > cur.passed / cur.total) (s.progressAt ||= {})[pid] = new Date().toISOString();
+    s.progress[pid] = { passed, total };
+  }
   const mine = ((s.suites ||= {})[pid] ||= {});
   for (const [suite, r] of Object.entries(sets)) {
-    if (r && r.total > 0 && better(r, mine[suite])) mine[suite] = { passed: r.passed, total: r.total };
+    // marks = one symbol per hidden test of that best result ("PPF-T"), shown on the mission's leaderboard
+    if (r && r.total > 0 && better(r, mine[suite])) mine[suite] = { passed: r.passed, total: r.total, ...(r.result ? { marks: String(r.result).slice(0, 300) } : {}) };
   }
   if (accepted && !s.solved[pid]) s.solved[pid] = new Date().toISOString();
   persist('state');
@@ -268,6 +280,35 @@ function stateFor(id, problems) {
   };
 }
 
+/* ---------- leaderboard of one mission ---------- */
+// All 12 teams ranked by the share of hidden tests passed in their best Submit (the co-op rule applies: a player with 0 own passes = 0),
+// ties broken by who reached that result first. Teams with nothing yet are listed at the bottom.
+function leaderboard(problem, problems) {
+  const firsts = firstClears(problems);
+  const rows = TEAMS.map((t, i) => {
+    const s = state[t.id] || blank();
+    const best = s.progress[problem.id];
+    const su = (s.suites && s.suites[problem.id]) || {};
+    let pct = best && best.total > 0 ? best.passed / best.total : 0;
+    if (problem.difficulty === 'special') pct = s.solved[problem.id] ? 1 : 0;
+    const blocked = problem.mode === 'coop' && problem.engine !== 'maze'
+      && ((su.p1 && su.p1.total > 0 && su.p1.passed < 1) || (su.p2 && su.p2.total > 0 && su.p2.passed < 1));
+    if (blocked) pct = 0;
+    const pts = problem.difficulty === 'special' ? (s.solved[problem.id] ? (firsts[problem.id] === t.id ? SPECIAL_FIRST : SPECIAL_LATER) : 0)
+      : s.solved[problem.id] ? (POINTS[problem.difficulty] || 0) : Math.floor(((POINTS[problem.difficulty] || 0) * (best ? best.passed : 0)) / ((best && best.total) || 1));
+    const at = pct > 0 ? ((s.progressAt && s.progressAt[problem.id]) || s.solved[problem.id] || null) : null;
+    return {
+      id: t.id, clan: t.clan, team: t.team, name: t.name, thai: t.thai, color: t.color,
+      pct, points: blocked ? 0 : pts, solved: !!s.solved[problem.id], at, blocked, order: i,
+      team_tests: su.team || best || null, p1: su.p1 || null, p2: su.p2 || null,
+      stages: problem.engine === 'maze' ? Object.keys(su).filter((k) => /^s\d+$/.test(k)).length : undefined,
+    };
+  });
+  rows.sort((a, b) => (b.pct - a.pct) || (a.at && b.at ? (a.at < b.at ? -1 : a.at > b.at ? 1 : 0) : a.at ? -1 : b.at ? 1 : 0) || (a.order - b.order));
+  rows.forEach((r, i) => { r.rank = r.pct > 0 ? i + 1 : null; delete r.order; });
+  return rows;
+}
+
 /* ---------- admin ---------- */
 function overview(problems) {
   const firsts = firstClears(problems);
@@ -309,6 +350,6 @@ function resetAll() {
 const resetAtOf = (id) => (state[id] && state[id].resetAt) || 0;
 
 module.exports = {
-  CLANS, TEAMS, CODE_SLOTS, load, clanOf, teamOf, recordSubmit, suitesOf, hintRevealed, useHint, hintsLeft, getCode, putCode, stateFor, overview, reset, resetAll, resetAtOf, addMoney,
+  CLANS, TEAMS, CODE_SLOTS, load, clanOf, teamOf, recordSubmit, suitesOf, hintRevealed, useHint, hintsLeft, getCode, putCode, stateFor, leaderboard, overview, reset, resetAll, resetAtOf, addMoney,
   roleOf, rolesFor, touchRole, takeRole, leaveRole, freeRole,
 };
