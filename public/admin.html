@@ -486,6 +486,7 @@
   <button id="vis-btn" title="Choose which problems players can see: all, a whole level, or ticked ones">&#128584; Visibility</button>
   <button id="watch-btn" title="Who left the tab, pressed PrintScreen, pasted big code... with a suspicion score per student">&#128065; Watch</button>
   <button id="reset-all" class="danger" title="Clear EVERY clan's progress, points, money, hints, saved code and Player 1 / Player 2 picks (logins, problems and the timer are kept)">⟲ Reset all players</button>
+  <a class="btn" href="board-control.html">Board control</a>
   <a class="btn" href="./" id="view-site">View site ↗</a>
   <button id="reset-progress" title="Clear solved marks, hints and saved code in this browser (for testing)">↺ Reset my progress</button>
   <button id="logout" hidden>Log out</button>
@@ -2273,7 +2274,7 @@ async function checkSuite(code, list) {
   const flush = async () => {
     if (!batch.length) return null;
     const res = await fetch('api/run', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
       body: JSON.stringify({ code, lang: 'c', inputs: batch.map((i) => list[i].input) }),
     });
     const r = await res.json().catch(() => ({ ok: false, message: 'Bad reply from the server.' }));
@@ -2519,7 +2520,7 @@ async function testSolution(n) {
   const otherLabel = other ? other.label : null;
   try {
     const res = await fetch('api/run', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
       body: JSON.stringify({ code, lang: 'c', inputs: [''] }),
     });
     const r = await res.json();

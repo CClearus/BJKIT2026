@@ -152,7 +152,7 @@ async function run() {
     const x = r.runs[0];
     const problem = x.timedOut ? `Time limit (${r.timeLimitMs / 1000} s)`
       : x.truncated ? 'Printed too much'
-      : x.exitCode !== 0 ? `Runtime error (exit code ${x.exitCode})` : null;
+      : x.exitCode !== 0 ? `Runtime error (${x.why || `exit code ${x.exitCode}`})` : null;
     verdict(problem || 'Finished', problem ? 'err' : 'ok', `${x.timeMs} ms`);
     if (r.compileOutput.trim()) section('Warnings', r.compileOutput, 'warn');
     section('Output', (x.stdout || '(no output)') + (x.truncated ? '\n[cut off: too long]' : ''), x.stdout ? '' : 'dim');

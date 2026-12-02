@@ -29,10 +29,11 @@ def build(src):
     row = [x for x in range(w) if im.getpixel((x, h - 25))[3] > 10]
     sl, sr = min(row), max(row)
     cx = (sl + sr) / 2
-    half = int(max(cx, w - cx)) + 4
+    # wide enough for the fan AND for the pennant sticking out of either side of the stick
+    half = int(max(cx, w - cx, (sr - sl) / 2 + int(h * 0.44) + 12)) + 4
     # fan colour (for the letter): the most common strongly-coloured opaque pixel of the top half
     small = im.crop((0, 0, w, h // 2)).resize((60, 30))
-    px = [p for p in small.getdata() if p[3] > 200 and max(p[:3]) - min(p[:3]) > 60]
+    px = [p for p in small.getdata() if p[3] > 200 and max(p[:3]) - min(p[:3]) > 25]
     fan = max(set(px), key=px.count)[:3] if px else (200, 70, 60)
     ink = tuple(int(c * 0.55) for c in fan)
 

@@ -986,7 +986,7 @@ async function runCases() {
       const who = coop && x.failedStage != null ? `${r.stageLabels[x.failedStage]}: ` : '';
       const problemText = x.timedOut ? `${who}Time limit exceeded`
         : x.truncated && x.failedStage != null ? `${who}Printed too much`
-        : x.exitCode !== 0 ? `${who}Runtime error (exit code ${x.exitCode})` : null;
+        : x.exitCode !== 0 ? `${who}Runtime error (${x.why || `exit code ${x.exitCode}`})` : null;
       const ok = !problemText && hasExpected && outputMatches(x.stdout, c.output);
       if (hasExpected) { checked++; if (ok) passed++; }
       const card = document.createElement('div');

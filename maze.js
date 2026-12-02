@@ -25,6 +25,7 @@ const fsp = fs.promises;
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const guard = require('./guard');
 
 const EMPTY = 0, PLAYER = 1, WALL = 2, EXIT = 3;
 const isPlate = (v) => v >= 4 && v % 2 === 0;
@@ -147,7 +148,7 @@ function countLines(code) {
 class Runner {
   constructor(exe, cwd) {
     this.dead = false; this.buf = ''; this.waiter = null; this.stderr = ''; this.exit = null;
-    this.child = spawn(exe, [], { cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    this.child = spawn(...guard.command(exe, []), { cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     this.child.stdout.on('data', (d) => { this.buf += d.toString('utf8'); if (this.buf.length > 1e6) this.buf = ''; this._pump(); });
     this.child.stderr.on('data', (d) => { if (this.stderr.length < 4000) this.stderr += d.toString('utf8').slice(0, 4000); });
     this.child.stdin.on('error', () => {});
@@ -187,13 +188,15 @@ function createJudge(deps) {
   const tidy = deps.tidy || ((s) => s);
 
   async function compile(dir, part, code, H, W) {
+    const refused = guard.badSource(code);
+    if (refused) return { error: refused };
     const sub = path.join(dir, part);
     await fsp.mkdir(sub, { recursive: true });
     await fsp.writeFile(path.join(sub, 'main.c'), prelude(H, W) + '#line 1 "main.c"\n' + code + '\n#line 1 "judge"\n' + RUNNER);
     const exe = path.join(sub, IS_WIN ? 'prog.exe' : 'prog');
     // -fno-diagnostics-show-caret: gcc would quote the physical source line, which is the judge's hidden prelude
     // (e.g. "#include <stdlib.h>") instead of the student's line; the line numbers (#line) are already the student's.
-    const r = await deps.runProcess(deps.compilerPath('gcc'), [...deps.flags, '-fno-diagnostics-show-caret', 'main.c', '-o', exe, ...deps.libs],
+    const r = await deps.runProcess(deps.compilerPath(deps.compiler || 'gcc'), [...deps.flags, '-fno-diagnostics-show-caret', 'main.c', '-o', exe, ...deps.libs],
       { cwd: sub, timeoutMs: deps.compileTimeoutMs });
     if (r.error === 'not-found') return { setup: 'gcc was not found on the server.' };
     let text = r.timedOut ? 'Compilation timed out.' : tidy((r.stderr + r.stdout).split(sub + path.sep).join(''));
@@ -215,6 +218,8 @@ function createJudge(deps) {
       }
       return { error: msg.replace(/\bmain\.c\b/g, 'step.c') };
     }
+    const banned = await guard.badProgram(exe, deps.runProcess);
+    if (banned) return { error: banned };
     return { exe, cwd: sub, warnings: text.trim().replace(/\bmain\.c\b/g, 'step.c') };
   }
 

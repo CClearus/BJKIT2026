@@ -67,3 +67,6 @@ test-fork/
 
 # screenshots taken through the Unity MCP
 Game/*/Captures/
+
+# test logins for cboyfrontier.site: the repo is public, so this stays on the PC
+PASSWORDS.txt

@@ -12,10 +12,11 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const zlib = require('zlib');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const clans = require('./clans');
 const OutputMatch = require('./public/js/output-match.js');   // same checker the pages use
 const students = require('./students');
+const guard = require('./guard');   // memory / file / process limits for students' code
 const maze = require('./maze');   // the "4D matrix" mission type: two mazes on one 50 ms clock
 const proctor = require('./proctor');
 const boardTeams = require('./board-teams');   // Team A / Team B pawn positions on the board
@@ -23,7 +24,22 @@ const boardTeams = require('./board-teams');   // Team A / Team B pawn positions
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const DATA_DIR = path.join(__dirname, 'data');
+// Online hosting (deploy/README.md). DATA_DIR = folder outside the app, filled from data/ on the first start, so a
+// redeploy keeps logins and progress. SYNC_FILES=students.json,... = files in data/ that replace those on every start.
+let DATA_DIR = path.join(__dirname, 'data');
+if (process.env.DATA_DIR) {
+  const wanted = path.resolve(process.env.DATA_DIR);
+  if (!fs.existsSync(wanted)) fs.cpSync(DATA_DIR, wanted, { recursive: true });
+  for (const f of String(process.env.SYNC_FILES || '').split(',').map((x) => x.trim()).filter((x) => /^[\w-]+\.\w+$/.test(x))) {
+    if (fs.existsSync(path.join(DATA_DIR, f))) fs.copyFileSync(path.join(DATA_DIR, f), path.join(wanted, f));
+  }
+  DATA_DIR = wanted;
+}
+// JUDGE_TMP = where programs are compiled and run, for hosts whose /tmp may not run programs (os.tmpdir reads TMPDIR).
+if (process.env.JUDGE_TMP) {
+  process.env.TMPDIR = path.resolve(process.env.JUDGE_TMP);
+  fs.mkdirSync(process.env.TMPDIR, { recursive: true });
+}
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const PROBLEMS_DIR = path.join(DATA_DIR, 'problems');            // one <id>.json per problem
 const OLD_PROBLEMS_FILE = path.join(DATA_DIR, 'problems.json');  // old single-file store, migrated on start
@@ -66,6 +82,7 @@ if (!ADMIN_PASSWORD) {
   ADMIN_PASSWORD = crypto.randomBytes(6).toString('hex');
   fs.writeFileSync(ADMIN_FILE, ADMIN_PASSWORD + '\n');
 }
+delete process.env.ADMIN_PASSWORD;   // students' programs inherit the environment
 
 function isAdmin(req) {
   const given = Buffer.from(String(req.headers['x-admin-key'] || ''));
@@ -391,7 +408,8 @@ function runProcess(cmd, args, { cwd, input = '', timeoutMs, maxOutput = LIMITS.
     let stdout = '', stderr = '', truncated = false, timedOut = false, settled = false;
     let child;
     try {
-      child = spawn(cmd, args, { cwd, env: childEnv(), windowsHide: true });
+      const isCompiler = cmd === compilerPath(LANGS.c.compiler);
+      child = spawn(...guard.command(cmd, args, isCompiler), { cwd, env: childEnv(), windowsHide: true });
     } catch (err) {
       return resolve({ error: err.message, stdout: '', stderr: '', code: null, ms: 0 });
     }
@@ -429,6 +447,17 @@ async function withSlot(fn) {
   finally { running--; const next = waiting.shift(); if (next) next(); }
 }
 
+// Hosts with only g++ (Hostinger Cloud): compile the files as C with it; there is no static libc there either.
+{
+  const works = (c) => spawnSync(compilerPath(c), ['--version'], { timeout: 10000, env: childEnv() }).status === 0;
+  if (!works('gcc') && works('g++')) {
+    LANGS.c.compiler = 'g++';
+    LANGS.c.flags = ['-x', 'c', ...LANGS.c.flags.filter((f) => f !== '-static')];
+  }
+}
+
+if (!IS_WIN) LANGS.c.flags = LANGS.c.flags.filter((f) => f !== '-static');   // guard.badProgram reads the function names
+
 // Compiles each stage once, then runs every input through the stages in order
 // (stage 1's output is stage 2's input). A stage that crashes, times out or prints
 // too much stops the pipeline for that input.
@@ -444,6 +473,8 @@ async function compileAndRun({ stages, inputs, lang, timeLimitMs, maxOutputs = [
       await fsp.mkdir(sub);
       for (const f of [...(st.headers || []), ...st.sources]) await fsp.writeFile(path.join(sub, f.name), f.code);
       const exe = path.join(sub, IS_WIN ? 'prog.exe' : 'prog');
+      const refused = st.sources.map((f) => guard.badSource(f.code)).find(Boolean);
+      if (refused) { messages.push(refused); failed = true; continue; }
       const compile = await runProcess(
         compilerPath(cfg.compiler),
         [...cfg.flags, ...st.sources.map((f) => f.name), '-o', exe, ...cfg.libs],
@@ -455,6 +486,10 @@ async function compileAndRun({ stages, inputs, lang, timeLimitMs, maxOutputs = [
       const text = compile.timedOut ? 'Compilation timed out.' : tidyCompileOutput((compile.stderr + compile.stdout).split(sub + path.sep).join(''));
       if (text.trim()) messages.push(stages.length > 1 ? `[${st.label}]\n${text.trim()}` : text.trim());
       if (compile.code !== 0 || !fs.existsSync(exe)) failed = true;
+      else {
+        const banned = await guard.badProgram(exe, runProcess);
+        if (banned) { messages.push(banned); failed = true; }
+      }
       exes.push(exe);
     }
     const compileOutput = messages.join('\n\n');
@@ -482,7 +517,7 @@ async function compileAndRun({ stages, inputs, lang, timeLimitMs, maxOutputs = [
       runs.push({
         stdout: finished ? last.stdout : '',
         stderr: out.map((o) => o.stderr).filter(Boolean).join('\n'),
-        exitCode: last.code, signal: last.signal ?? null,
+        exitCode: last.code, signal: last.signal ?? null, why: guard.why(last.signal),
         timedOut: last.timedOut, truncated: last.truncated, timeMs,
         failedStage, stages: out,
       });
@@ -512,7 +547,7 @@ function sendJson(res, status, obj) {
 }
 // Pages and calls that need a logged-in student. The header tells the page to go to the login page
 // (e.g. after the same student logged in on another computer).
-const LOGIN_PAGES = new Set(['/', '/index.html', '/play.html', '/maze.html']);
+const LOGIN_PAGES = new Set(['/', '/index.html', '/play.html', '/maze.html', '/playground.html']);
 function needLogin(res) {
   res.writeHead(401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Login-Required': '1' });
   res.end(JSON.stringify({ error: 'Please log in again.', login: true }));
@@ -629,19 +664,21 @@ function videoType(buf) {
 
 let gccVersion = null;
 async function detectGcc() {
-  const r = await runProcess(compilerPath('gcc'), ['--version'], { timeoutMs: 10000 });
+  const r = await runProcess(compilerPath(LANGS.c.compiler), ['--version'], { timeoutMs: 10000 });
   gccVersion = r.code === 0 ? r.stdout.split('\n')[0].trim() : null;
   return gccVersion;
 }
 
 // 4D matrix judge (maze.js) uses the same compiler plumbing as everything else
 const mazeJudge = maze.createJudge({
-  runProcess, compilerPath, flags: LANGS.c.flags, libs: LANGS.c.libs,
+  runProcess, compilerPath, compiler: LANGS.c.compiler, flags: LANGS.c.flags, libs: LANGS.c.libs,
   compileTimeoutMs: LIMITS.compileTimeoutMs, tidy: tidyCompileOutput,
 });
 const mazeLastRun = new Map();   // username -> ms of their last run (one run every 1.2 s at most)
 
 // =============== routes ===============
+
+const busyStudents = new Set();
 
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -652,6 +689,16 @@ async function handle(req, res) {
   const hintMatch = pathname.match(/^\/api\/problems\/([\w-]+)\/hint$/);
   const clanCodeMatch = pathname.match(/^\/api\/clan\/code\/([\w-]+)$/);
   const clanResetMatch = pathname.match(/^\/api\/admin\/clans\/([\w-]+)\/reset$/);
+
+  // one compile/run per student at a time, so nobody can fill the judge's queue
+  if (method === 'POST' && /^\/api\/(run|submit|maze\/[\w-]+\/run)$/.test(pathname) && !isAdmin(req)) {
+    const who = students.userOf(req);
+    if (who) {
+      if (busyStudents.has(who.username)) return sendJson(res, 429, { ok: false, stage: 'request', message: 'Your last run is still going. Wait for it to finish.' });
+      busyStudents.add(who.username);
+      res.on('close', () => busyStudents.delete(who.username));
+    }
+  }
 
   if (pathname === '/api/info' && method === 'GET') {
     if (!gccVersion) await detectGcc();
@@ -921,6 +968,9 @@ async function handle(req, res) {
     || (pathname === '/api/problems' && method === 'POST') || (problemMatch && method !== 'GET') || testsMatch;
   if (adminRoute && !isAdmin(req)) return sendJson(res, 401, { error: 'Wrong admin password.' });
 
+  // the board controller page (board-control.html): where all 12 teams stand
+  if (pathname === '/api/admin/board/teams' && method === 'GET') return sendJson(res, 200, { start: boardTeams.startNode(), teams: boardTeams.all(), clans: clans.CLANS });
+
   // Show / hide problems for players. Body: { visible: true|false, ids?: [problem ids], difficulty?: '1'|'2'|...|'special' }
   // With neither ids nor difficulty it applies to every problem; with both, only the ids at that difficulty.
   if (pathname === '/api/admin/problems/visibility' && method === 'POST') {
@@ -1166,6 +1216,8 @@ async function handle(req, res) {
 
   // ---- compile & run ----
   if (pathname === '/api/run' && method === 'POST') {
+    // running code = running a program on this machine: students and the admin only
+    if (!students.userOf(req) && !isAdmin(req)) return needLogin(res);
     let body;
     try { body = await readJson(req, LIMITS.maxCodeBytes * 2 + LIMITS.maxStdinBytes * 2 + 4096); }
     catch (e) { return sendJson(res, e.message === 'too-large' ? 413 : 400, { ok: false, stage: 'request', message: e.message === 'too-large' ? 'Code or input is too large.' : 'Bad request.' }); }

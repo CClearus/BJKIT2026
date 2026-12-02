@@ -105,7 +105,8 @@ public static class WebBuild
     // WebGL2 (which goes through ANGLE to Direct3D 11). Unity shares the page's one thread, so less CPU per
     // frame = smoother page. Browsers without WebGPU get the WebGL2 version of the same build.
     // If the WebGPU board misbehaves, set this to false and rebuild (WebGL2 only, as before).
-    const bool UseWebGPU = true;
+    // false since 2026-12-02: the user wants Direct3D 11, not WebGPU (index.html also hides navigator.gpu).
+    static readonly bool UseWebGPU = false;
 
     static void UseGraphicsApis()
     {

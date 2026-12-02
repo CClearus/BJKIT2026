@@ -39,7 +39,8 @@ namespace BJKIT.BoardGame
             public BoardNode node, from;
             public Transform root, card, focus;
             public Vector3 basePos, offset;
-            public float phase, tilt;
+            public float phase, tilt, scale = 1f, cardScale = 1f;   // scale: smaller in a crowd
+            public Transform disc;
             public bool moving, art;
         }
 
@@ -54,6 +55,8 @@ namespace BJKIT.BoardGame
         public float baseSize = 1.5f;            // m, the disc under it
         [Tooltip("Gap between two teams standing on the same node (m).")]
         public float sharedSpacing = 2.6f;
+        [Tooltip("Three or more teams on one node stand in rows like a class photo: depth between the rows (m).")]
+        public float rowDepth = 6.5f;
 
         [Header("Walking")]
         public float stepTime = 0.5f;            // seconds per node
@@ -236,6 +239,8 @@ namespace BJKIT.BoardGame
             }
             sr.sortingOrder = 100;
             t.card = cardGo.transform;
+            t.cardScale = cardGo.transform.localScale.x;
+            t.disc = disc.transform;
 
             var focusGo = new GameObject("Focus");
             focusGo.transform.SetParent(root, false);
@@ -254,19 +259,34 @@ namespace BJKIT.BoardGame
                 face = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
             }
 
-            // teams standing on the same node stand side by side instead of inside each other
+            // teams on the same node never stand inside each other: one or two side by side; three or more in rows like a
+            // class photo (up to 3 rows, the middle row shifted into the gaps, everyone smaller), up to all 12 on one node
             foreach (var group in teams.Values.Where(x => !x.moving && x.node).GroupBy(x => x.node))
             {
                 var list = group.OrderBy(x => x.id, StringComparer.Ordinal).ToList();
-                for (int i = 0; i < list.Count; i++)
+                int n = list.Count, rows = n <= 2 ? 1 : n <= 6 ? 2 : 3, cols = Mathf.CeilToInt(n / (float)rows);
+                float scale = n <= 2 ? 1f : n <= 6 ? 0.75f : 0.6f, ease = 1f - Mathf.Exp(-6f * Time.deltaTime);
+                for (int i = 0; i < n; i++)
                 {
-                    Vector3 want = right * ((i - (list.Count - 1) * 0.5f) * (list[i].art ? artSpacing : sharedSpacing));   // first one on the left of the screen
-                    list[i].offset = Vector3.Lerp(list[i].offset, want, 1f - Mathf.Exp(-6f * Time.deltaTime));
+                    int row = i / cols, inRow = Mathf.Min(cols, n - row * cols);   // row 0 is the back row (top of the screen)
+                    float gap = (list[i].art ? artSpacing : sharedSpacing) * (n <= 2 ? 1f : scale * 1.15f);
+                    float x = (i % cols - (inRow - 1) * 0.5f) * gap + (rows > 1 && row % 2 == 1 ? gap * 0.5f : 0f);   // first one on the left of the screen
+                    Vector3 want = right * x + face * (((rows - 1) * 0.5f - row) * rowDepth);
+                    list[i].offset = Vector3.Lerp(list[i].offset, want, ease);
+                    list[i].scale = Mathf.Lerp(list[i].scale, scale, ease);
                 }
             }
             foreach (var t in teams.Values)
             {
-                if (!t.moving) t.root.position = t.basePos + t.offset;
+                if (!t.moving)
+                {
+                    var p = t.basePos + t.offset;
+                    if (t.offset.sqrMagnitude > 0.01f) p.y = GroundY(p) + 0.7f;   // a back row may stand on a different dune
+                    t.root.position = p;
+                }
+                float s = t.moving ? 1f : t.scale;
+                t.card.localScale = Vector3.one * (t.cardScale * s);
+                if (t.art && t.disc) t.disc.localScale = new Vector3(s, 0.1f, s);
                 float bob = t.art ? 0f : 0.12f * Mathf.Sin(Time.time * 2f + t.phase);          // the planted stick doesn't bob, it sways
                 t.card.localPosition = new Vector3(0f, (t.art ? 0.1f : 0.3f) + bob, 0f);
                 float roll = t.art ? t.tilt * leanDegrees + 1.8f * Mathf.Sin(Time.time * 1.5f + t.phase) : 0f;
