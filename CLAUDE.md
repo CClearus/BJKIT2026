@@ -213,7 +213,7 @@ Update it when a decision changes.
 ## Camp site online: https://cboyfrontier.site (2026-12-02)
 
 **Since 2026-12-03 cboyfrontier.site runs the TEST FORK, not the main project** (the user's choice). The notes below about test1-6 describe the earlier main-project deploy.
-- Redeploy: `node deploy/stage-camp.js` in `test-fork/`, then Hostinger MCP `hosting_deploy` with `..\BJKIT2026-backupsork-deploy.zip` (nodejs, other, server.js, Node 22). Env `DATA_DIR` = `.../cboyfrontier.site/forkdata` (the main project's old `campdata` is still there, untouched), `JUDGE_TMP` = `.../judgetmp`.
+- Redeploy: `node deploy/stage-camp.js` in `test-fork/`, then Hostinger MCP `hosting_deploy` with `..\BJKIT2026-backups\fork-deploy.zip` (nodejs, other, server.js, Node 22). Env `DATA_DIR` = `.../cboyfrontier.site/forkdata` (the main project's old `campdata` is still there, untouched), `JUDGE_TMP` = `.../judgetmp`.
 - Online accounts: the 36 M.4 students plus 9 named test accounts (grade `Test`). Test accounts and the online admin password: `test-fork/TEST-ACCOUNTS.txt` (git-ignored). All progress was reset at deploy.
 - The fork now needs a login (or admin key) for `/api/run` and has `guard.js`; checked live (all accounts log in, both missions clear, `system()`/`fopen` refused).
 - Account, session and progress files of the fork are NOT committed to GitHub (the permission check refused it as student data); GitHub alone cannot rebuild the roster.
