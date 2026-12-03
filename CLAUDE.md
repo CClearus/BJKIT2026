@@ -56,6 +56,8 @@ Update it when a decision changes.
 
 ## Test fork (separate copy for trying the system online)
 
+- **bjkit.cpird2026.com is CLOSED (2026-12-03, user's request)**: replaced by a tiny app that answers 410 to everything (its old data folder was not touched). The notes below about that deployment are history. camp.cpird2026.com is still up (login required).
+
 - Folder `..\BJKIT2026-test`, branch `test-fork` of CClearus/BJKIT2026: login + example problems + one simple solo problem, no Unity map (background only), points and money hidden. It has its own older `clans.js` (per clan, not per team) and extra server code for Vercel (Sandbox gcc) and Hostinger Cloud.
 - **Silent board download (2026-12-03, not deployed yet)**: the fork never shows or runs Unity, but its `index.html` quietly fetches the files in its `public/game/` (a copy of the main build) so students' browsers have them cached. Only the two example missions are visible. The cache counts only for the same address (bjkit.cpird2026.com) and the same build (copy `public/game/Build` + `build.json` again after a Unity rebuild).
 - `start-test-fork.bat` runs it on port 3001. `push-all.bat` commits and pushes both repos (the fork's `data/students.json` is never committed). Passwords and fork details are in the fork's local, git-ignored `FORK-DETAILS.md` / `PLAYER-PASSWORDS.csv`: never copy them into this file or any other service.
