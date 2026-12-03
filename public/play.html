@@ -269,7 +269,7 @@
     <article class="paper" id="paper" hidden></article>
     <div class="empty" id="empty" hidden>
       <h2>No problems yet</h2>
-      <p>Open the <a href="admin.html">Admin page</a> to add your first problem.</p>
+      <p>Please tell a staff member.</p>
     </div>
   </section>
 
@@ -278,8 +278,9 @@
   <section class="code-pane">
     <div class="code-toolbar">
       <span class="file" id="filename">main.c</span>
-      <span class="sync" id="sync" title="Everyone in your clan sees and edits this code live"><img class="logo" alt=""><span class="dot"></span><span class="tx"></span></span>
+      <span class="sync" id="sync" title="Your code is saved to your account"><img class="logo" alt=""><span class="dot"></span><span class="tx"></span></span>
       <span class="spacer"></span>
+      <button id="tutorial-btn" title="ดูวิธีทำอีกครั้ง" hidden>Tutorial</button>
       <button id="keys-btn" aria-expanded="false" aria-controls="shortcuts" title="Keyboard shortcuts">⌨</button>
       <button id="reset" title="Replace the code with the starter code">Reset</button>
       <button id="run-samples" class="primary" title="Set up test cases and run them (Ctrl+Enter runs them straight away)">Run examples ▶</button>
@@ -379,6 +380,7 @@
 <script src="js/problem-view.js"></script>
 <script src="js/code-editor.js"></script>
 <script src="js/clan.js"></script>
+<script src="js/tutorial.js"></script>
 <script>
 const STARTER = `#include <stdio.h>
 
@@ -554,7 +556,7 @@ function partChanged() {
   if (!roleMode()) return;
   for (const slot of [1, 2]) {
     const box = $(`box-p${slot}`);
-    box.classList.toggle('min', !!myPart && myPart !== `p${slot}`);
+    box.classList.remove('min');   // test fork: both stay open, the other box is filled in for you
   }
   requestAnimationFrame(() => { editor.refresh(); editor2.refresh(); });
 }
@@ -585,7 +587,7 @@ function renderParts() {
     if (rolesKnown && (mine || (holder && holder.away))) {
       const b = document.createElement('button');
       b.type = 'button';
-      if (mine) { b.textContent = 'Leave'; b.className = 'danger'; b.title = `Give up ${PART_NAME[part]} (its code is wiped for your team)`; }
+      if (mine) { b.textContent = 'Leave'; b.className = 'danger'; b.title = 'Leave this part (both players\' code is wiped)'; }
       else { b.textContent = 'Free'; b.title = `${holder.name} hasn't had this problem open for ${holder.awayMin} min. Free the part (the code is kept).`; }
       b.addEventListener('click', (e) => { e.stopPropagation(); partAction(part, mine ? 'leave' : 'free'); });
       act.appendChild(b);
@@ -604,13 +606,12 @@ function renderParts() {
 }
 async function partAction(part, action) {
   if (!problem) return;
-  if (action === 'leave' && !confirm(`Give up ${PART_NAME[part]}?\n\n${PART_NAME[part]}'s code will be wiped back to the starter code for your whole team.`)) return;
+  if (action === 'leave' && !confirm(`Leave ${PART_NAME[part]}?\n\nBoth Player 1's and Player 2's code will be wiped back to the starter code.`)) return;
   if (action === 'take' && myPart && !confirm(`Switch to ${PART_NAME[part]}?\n\nYou give up ${PART_NAME[myPart]}, and its code will be wiped back to the starter code for your whole team.`)) return;
   if (action === 'free' && !confirm(`Free ${PART_NAME[part]}?\n\n${roles[part] ? roles[part].name : 'The player'} will lose the part. The code is kept, so whoever takes it can carry on.`)) return;
   // the part being given up: drop unsent typing so it isn't sent after the wipe
   if (myPart && (action === 'leave' || action === 'take')) {
-    clearTimeout(sync.timers[myPart]);
-    sync.pending[myPart] = false;
+    for (const p of ['p1', 'p2']) { clearTimeout(sync.timers[p]); sync.pending[p] = false; }
   }
   try {
     const r = await fetch('api/clan/role/' + encodeURIComponent(problem.id), {
@@ -711,7 +712,7 @@ async function setupClanBadge() {
   const c = await Clan.info();
   if (!c) return;
   const el = $('sync');
-  el.dataset.label = `Shared with ${c.name}`;
+  el.dataset.label = 'Saved to your account';
   el.style.setProperty('--clan', c.color);
   el.querySelector('.logo').src = Clan.logo(c.id);
   el.classList.add('on');
@@ -766,7 +767,7 @@ async function loadProblemList() {
   } catch { problems = []; $('status').textContent = 'Server offline. Start it with start.bat'; $('status').className = 'status err'; }
   // Missions are chosen on the map; this page only shows the one in the link.
   const wanted = new URLSearchParams(location.hash.slice(1)).get('problem') || store.get('problem');
-  const first = problems.find((p) => p.id === wanted) || problems[0];
+  const first = problems.find((p) => p.id === wanted && !p.locked) || problems.find((p) => !p.locked);
   $('empty').hidden = !!first;
   $('paper').hidden = !first;
   if (first) await openProblem(first.id);
@@ -785,10 +786,20 @@ const viewNames = () => {
   for (const p of ['p1', 'p2']) if (roles[p]) out[p] = `${PART_NAME[p]} · ${roles[p].name}`;
   return out;
 };
+let previewing = false;   // the tutorial shows the sheet as Player 1 would see it
 function renderPaper() {
-  ProblemView.renderProblem($('paper'), problem, { hint: hintOptions(problem), clan: myClan, hideViews: hiddenViews(), viewNames: viewNames() });
+  const views = previewing ? { hideViews: ['p2'], viewNames: { p1: `${PART_NAME.p1} · ${Clan.me().name}` } } : { hideViews: hiddenViews(), viewNames: viewNames() };
+  ProblemView.renderProblem($('paper'), problem, { hint: hintOptions(problem), clan: myClan, ...views });
+}
+function previewPlayer(on) {
+  if (on === previewing) return;
+  previewing = on;
+  $('paper').dataset.view = on ? 'p1' : 'global';
+  renderPaper();
+  $('problem-pane').scrollTop = 0;
 }
 
+let account = null;   // username + last reset: what the tutorials remember
 async function openProblem(id) {
   saveCode();
   const res = await fetch('api/problems/' + encodeURIComponent(id));
@@ -808,10 +819,17 @@ async function openProblem(id) {
   loadCode();
   closeCases();
   verdict('');
+  // the first mission, the first time this account opens it
+  const firstExample = problems.find((p) => p.difficulty === '0');
+  const isFirst = !!firstExample && firstExample.id === id && !!Clan.me();
+  $('tutorial-btn').hidden = !isFirst;
+  account = Clan.me() ? `${Clan.me().username}:${(clanState && clanState.resetAt) || 0}` : null;
+  if (isFirst) Tutorial.maybeShow(account, previewPlayer);
   out.innerHTML = '<span class="placeholder">Press Run examples (or Ctrl+Enter) to test your code. Results show up here.</span>';
 }
 
 
+$('tutorial-btn').addEventListener('click', () => Tutorial.start(previewPlayer));
 $('reset').addEventListener('click', () => {
   // co-op in a clan: a player can only reset their own part
   if (roleMode()) {
@@ -984,7 +1002,7 @@ async function runCases() {
       const who = coop && x.failedStage != null ? `${r.stageLabels[x.failedStage]}: ` : '';
       const problemText = x.timedOut ? `${who}Time limit exceeded`
         : x.truncated && x.failedStage != null ? `${who}Printed too much`
-        : x.exitCode !== 0 ? `${who}Runtime error (exit code ${x.exitCode})` : null;
+        : x.exitCode !== 0 ? `${who}Runtime error (${x.why || `exit code ${x.exitCode}`})` : null;
       const ok = !problemText && hasExpected && outputMatches(x.stdout, c.output);
       if (hasExpected) { checked++; if (ok) passed++; }
       const card = document.createElement('div');
@@ -1110,11 +1128,13 @@ async function submit() {
       legend.appendChild(item);
     }
     out.append(score, marks, legend);
+    if (account) Tutorial.maybeMarks(account);   // the first Submit: what the boxes mean
     recordProgress(r);
     verdict(r.result || (accepted ? 'Accepted' : 'Not yet'), accepted ? 'ok' : 'err');
     if (accepted) {
       store.set('solved:' + problem.id, '1');
-      toast(CLAN ? 'Accepted! 🎉 Cleared for your clan' : 'Accepted! 🎉');
+      toast('Accepted! 🎉 คะแนนนี้จะมีค่าตอน ');
+      $('toast').insertAdjacentHTML('beforeend', '<span class="cens" role="img" aria-label="ถูกเซ็นเซอร์"></span>');
     }
   } catch {
     verdict('Error', 'err');
@@ -1123,12 +1143,6 @@ async function submit() {
 }
 $('submit').addEventListener('click', submit);
 
-// ` (outside text boxes) opens the Admin page, which asks for the admin password
-document.addEventListener('keydown', (e) => {
-  if (e.key === '`' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input, textarea, select, [contenteditable]')) {
-    e.preventDefault(); TAB.location.href = 'admin.html';
-  }
-});
 document.addEventListener('keydown', (e) => {
   if (((e.ctrlKey || e.metaKey) && e.key === 'Enter') || e.key === 'F5') {
     e.preventDefault();
@@ -1188,7 +1202,7 @@ function updateHintCount(bump) {
   const el = $('hint-count');
   el.innerHTML = `<img class="vb" src="icons/verity.png" alt=""> <span>${n}</span>`;
   el.classList.toggle('empty', n === 0);
-  el.title = `Verity has ${n} hint${n === 1 ? '' : 's'} left for you`;
+  el.title = `Verity has ${n} hint${n === 1 ? '' : 's'} left for you · หาเพิ่มได้จาก ▇▇▇▇▇`;
   if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 }
 // Each view of the sheet has its own hint (Global, Player 1, Player 2). Using one only opens that one.

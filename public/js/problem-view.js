@@ -474,7 +474,7 @@
     if (left <= 0) {
       btn.disabled = true;
       btn.classList.add('none');
-      label('Verity has no hints left for you');
+      label('Verity has no hints left for you · หาเพิ่มได้จาก ▇▇▇▇▇');
       return;
     }
     idle();

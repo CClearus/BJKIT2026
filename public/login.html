@@ -26,7 +26,7 @@
   .field label { font-weight: 600; font-size: .9rem; }
   .field small { color: var(--muted); font-size: .8rem; }
   .field input { padding: 10px 12px; font-size: 1rem; border-radius: 10px; }
-  #username { font: 600 1.05rem var(--font-mono); letter-spacing: .04em; }
+  #username { font-weight: 600; font-size: 1.05rem; }
   .pw { position: relative; display: flex; }
   .pw input { flex: 1; padding-right: 64px; }
   .pw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); padding: 3px 9px; font-size: .78rem; border-radius: 7px; }
@@ -38,8 +38,6 @@
   .welcome { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 6px 0; }
   .welcome b { font-size: 1.15rem; }
   .welcome span { color: color-mix(in srgb, var(--clan, var(--accent)) 75%, var(--text)); font-weight: 700; }
-  .foot { text-align: center; font-size: .85rem; color: var(--muted); }
-  .foot a { color: var(--muted); }
 </style>
 </head>
 <body>
@@ -51,8 +49,8 @@
     <form id="form" novalidate>
       <div class="field">
         <label for="username">Username</label>
-        <input id="username" name="username" autocomplete="username" inputmode="numeric" autocapitalize="off" spellcheck="false" required>
-        <small>Your student number, e.g. 7</small>
+        <input id="username" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+        <small>Your first name in Thai, without the surname</small>
       </div>
       <div class="field">
         <label for="password">Password</label>
@@ -66,7 +64,6 @@
     </form>
     <div class="welcome" id="welcome" hidden><small class="muted">Welcome</small><b id="w-name"></b><span id="w-clan"></span></div>
   </div>
-  <p class="foot"><a href="guide.html">GCC guide</a> · <a href="admin.html">Admin</a></p>
 </main>
 
 <script src="js/clan.js"></script>
@@ -110,7 +107,7 @@ function fail(text, field) {
 $('form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const username = $('username').value.trim(), password = $('password').value;
-  if (!username) return fail('Type your username (your student number).', 'username');
+  if (!username) return fail('Type your username (your first name).', 'username');
   if (!password) return fail('Type your password.', 'password');
   $('err').hidden = true;
   $('go').disabled = true;

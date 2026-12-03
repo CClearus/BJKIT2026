@@ -17,6 +17,7 @@ const clans = require('./clans');
 const OutputMatch = require('./public/js/output-match.js');   // same checker the pages use
 const students = require('./students');
 const proctor = require('./proctor');
+const guard = require('./guard');   // memory / file / process limits for students' code (same as the main project)
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -215,7 +216,14 @@ const hasHint = (p, scope = 'global') => hasText(p[HINT_FIELDS[scope]]);
 const summary = (p) => ({ id: p.id, number: p.number, name: p.name, difficulty: p.difficulty, mode: p.mode === 'coop' ? 'coop' : 'solo', visible: p.visible !== false });
 // Hidden problems (p.visible === false): players get nothing about them, the admin sees everything.
 const isVisible = (p) => !!p && p.visible !== false;
-const canSee = (req, p) => !!p && (p.visible !== false || isAdmin(req));
+// Example missions (level 0) open one after another: each stays locked until the student's clan has cleared the one before it.
+function isLocked(req, p) {
+  if (p.difficulty !== '0') return false;
+  const examples = problems.filter((x) => x.difficulty === '0' && isVisible(x)).sort(byNumber);
+  const before = examples[examples.indexOf(p) - 1];
+  return !!before && !clans.hasSolved(clans.keyOf(req), before.id);
+}
+const canSee = (req, p) => !!p && (isAdmin(req) || (isVisible(p) && !isLocked(req, p)));
 
 const playerSamples = (list) => (Array.isArray(list) ? list : []).slice(0, 20)
   .map((s) => ({ input: String((s && s.input) ?? '').slice(0, 1e5), output: String((s && s.output) ?? '').slice(0, 1e5) }));
@@ -326,6 +334,17 @@ async function testCount(id, suite = 'team') {
 // Same comparison as most judges: ignore trailing spaces and trailing blank lines.
 // "Custom script" problems also accept placeholders like {string} and {clan} (public/js/output-match.js).
 // {clan} is the submitting student's clan; with no clan (e.g. not a student) any clan counts.
+// TEST FORK, example missions only: the working code for the part the tester did not pick, marked with a comment.
+function testFill(problem, clanId) {
+  if (problem.difficulty !== '0' || !problem.p1Solution || !problem.p2Solution) return null;
+  const note = '// ★ โค้ดนี้ระบบใส่ให้อัตโนมัติ ไว้สำหรับทดลอง\n// ลองสลับตำแหน่งทีหลังได้: กด Leave แล้วเลือกอีกส่วน\n';
+  const house = (clans.CLANS.find((c) => c.id === clanId) || {}).name;
+  const own = (code) => (house ? code.replace(/Erawan/g, house) : code);
+  return {
+    p1: own(problem.p1Solution).replace(/^((?:#include[^\n]*\n)*\n?)/, (m) => m + note),
+    p2: note + own(problem.p2Solution),
+  };
+}
 function clanNamesFor(clanId) {
   const list = clanId ? clans.CLANS.filter((c) => c.id === clanId) : clans.CLANS;
   return list.flatMap((c) => [c.name, c.thai]);
@@ -418,7 +437,7 @@ function runProcess(cmd, args, { cwd, input = '', timeoutMs, maxOutput = LIMITS.
     let stdout = '', stderr = '', truncated = false, timedOut = false, settled = false;
     let child;
     try {
-      child = spawn(cmd, args, { cwd, env: childEnv(), windowsHide: true });
+      child = spawn(...guard.command(cmd, args, cmd === compilerPath(GCC.cmd)), { cwd, env: childEnv(), windowsHide: true });
     } catch (err) {
       return resolve({ error: err.message, stdout: '', stderr: '', code: null, ms: 0 });
     }
@@ -629,9 +648,12 @@ async function localCompileAndRun({ stages, inputs, lang, timeLimitMs, maxOutput
       await fsp.mkdir(sub);
       for (const f of [...(st.headers || []), ...st.sources]) await fsp.writeFile(path.join(sub, f.name), f.code);
       const exe = path.join(sub, IS_WIN ? 'prog.exe' : 'prog');
+      const refused = st.sources.map((f) => guard.badSource(f.code)).find(Boolean);
+      if (refused) { messages.push(refused); failed = true; continue; }
       const compile = await runProcess(
         compilerPath(GCC.cmd),
-        [...cfg.flags.filter((f) => !(GCC.noStatic && f === '-static')), ...GCC.pre, ...st.sources.map((f) => f.name), '-o', exe, ...cfg.libs],
+        // Linux: no -static, so guard.badProgram can read which outside functions the program uses
+        [...cfg.flags.filter((f) => !((GCC.noStatic || !IS_WIN) && f === '-static')), ...GCC.pre, ...st.sources.map((f) => f.name), '-o', exe, ...cfg.libs],
         { cwd: sub, timeoutMs: LIMITS.compileTimeoutMs },
       );
       if (compile.error === 'not-found') {
@@ -640,6 +662,10 @@ async function localCompileAndRun({ stages, inputs, lang, timeLimitMs, maxOutput
       const text = compile.timedOut ? 'Compilation timed out.' : tidyCompileOutput((compile.stderr + compile.stdout).split(sub + path.sep).join(''));
       if (text.trim()) messages.push(stages.length > 1 ? `[${st.label}]\n${text.trim()}` : text.trim());
       if (compile.code !== 0 || !fs.existsSync(exe)) failed = true;
+      else {
+        const banned = await guard.badProgram(exe, runProcess);
+        if (banned) { messages.push(banned); failed = true; }
+      }
       exes.push(exe);
     }
     const compileOutput = messages.join('\n\n');
@@ -667,7 +693,7 @@ async function localCompileAndRun({ stages, inputs, lang, timeLimitMs, maxOutput
       runs.push({
         stdout: finished ? last.stdout : '',
         stderr: out.map((o) => o.stderr).filter(Boolean).join('\n'),
-        exitCode: last.code, signal: last.signal ?? null,
+        exitCode: last.code, signal: last.signal ?? null, why: guard.why(last.signal),
         timedOut: last.timedOut, truncated: last.truncated, timeMs,
         failedStage, stages: out,
       });
@@ -823,6 +849,7 @@ async function detectGcc() {
 
 // =============== routes ===============
 
+const busyStudents = new Set();
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const { pathname } = url;
@@ -838,13 +865,24 @@ async function handle(req, res) {
     return sendJson(res, 200, { gcc: gccVersion });
   }
 
+  // one compile/run per student at a time, so nobody can fill the judge's queue
+  if (method === 'POST' && (pathname === '/api/run' || pathname === '/api/submit') && !isAdmin(req)) {
+    const who = students.userOf(req);
+    if (who) {
+      if (busyStudents.has(who.username)) return sendJson(res, 429, { ok: false, stage: 'request', message: 'Your last run is still going. Wait for it to finish.' });
+      busyStudents.add(who.username);
+      res.on('close', () => busyStudents.delete(who.username));
+    }
+  }
+
   // ---- student login ----
   if (pathname === '/api/login' && method === 'POST') {
-    const ip = req.socket.remoteAddress || '';
-    const wait = students.blockedFor(ip);
-    if (wait) return sendJson(res, 429, { error: `Too many wrong tries. Wait ${wait} seconds and try again.` });
     let body;
     try { body = await readJson(req, 4096); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    // counted per address AND name: behind the host's proxy everyone can share one address
+    const ip = (req.socket.remoteAddress || '') + '|' + String(body.username || '').trim().toLowerCase();
+    const wait = students.blockedFor(ip);
+    if (wait) return sendJson(res, 429, { error: `Too many wrong tries. Wait ${wait} seconds and try again.` });
     const r = students.login(body.username, body.password);
     if (!r) { students.noteFail(ip); return sendJson(res, 401, { error: 'Wrong name or password.' }); }
     students.noteOk(ip);
@@ -874,10 +912,10 @@ async function handle(req, res) {
     // suites: which test sets the mission has (only sets with at least one test), for the map's [T][1][2] boxes
     const list = [];
     for (const p of [...problems].sort(byNumber)) {
-      if (!canSee(req, p)) continue;
+      if (!isVisible(p) && !isAdmin(req)) continue;
       const suites = [];
       for (const s of p.mode === 'coop' ? SUITES : ['team']) if (await testCount(p.id, s)) suites.push(s);
-      list.push({ ...summary(p), suites });
+      list.push({ ...summary(p), suites, locked: !canSee(req, p) });
     }
     return sendJson(res, 200, list);
   }
@@ -908,7 +946,7 @@ async function handle(req, res) {
     const scope = HINT_FIELDS[url.searchParams.get('for')] ? url.searchParams.get('for') : 'global';
     if (!canSee(req, p) || !hasHint(p, scope)) return sendJson(res, 404, { error: 'This problem has no hint here.' });
     // In a clan: hints come from the clan's shared pool, and a revealed hint stays open for the whole clan.
-    const clan = clans.clanOf(req);
+    const clan = clans.keyOf(req);
     if (clan && !clans.useHint(clan, p.id, scope)) return sendJson(res, 403, { error: 'Your clan has no hints left.', hintsLeft: 0 });
     return sendJson(res, 200, { hint: p[HINT_FIELDS[scope]], for: scope, ...(clan ? { hintsLeft: clans.hintsLeft(clan) } : {}) });
   }
@@ -917,12 +955,12 @@ async function handle(req, res) {
   if (pathname === '/api/clans' && method === 'GET') return sendJson(res, 200, clans.CLANS);
   if (pathname === '/api/clan/state' && method === 'GET') {
     if (!students.userOf(req)) return needLogin(res);
-    return sendJson(res, 200, clans.stateFor(clans.clanOf(req), problems));
+    return sendJson(res, 200, clans.stateFor(clans.keyOf(req), problems, clans.clanOf(req)));
   }
   if (clanCodeMatch) {
     const user = students.userOf(req);
     if (!user) return needLogin(res);
-    const clan = clans.clanOf(req);
+    const clan = clans.keyOf(req);
     if (!clan) return sendJson(res, 400, { error: 'Not playing for a clan.' });
     const pid = clanCodeMatch[1];
     const problem = problems.find((x) => x.id === pid);
@@ -956,14 +994,14 @@ async function handle(req, res) {
   if (roleMatch && method === 'POST') {
     const user = students.userOf(req);
     if (!user) return needLogin(res);
-    const clan = clans.clanOf(req);
+    const clan = clans.keyOf(req);
     if (!clan) return sendJson(res, 400, { error: 'Not playing for a clan.' });
     const problem = problems.find((x) => x.id === roleMatch[1]);
     if (!canSee(req, problem) || problem.mode !== 'coop') return sendJson(res, 404, { error: 'Not a co-op problem.' });
     let body;
     try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
     const starters = { p1: problem.p1Starter || COOP_STARTERS.p1, p2: problem.p2Starter || COOP_STARTERS.p2 };
-    const err = body.action === 'take' ? clans.takeRole(clan, problem.id, user, String(body.part), starters)
+    const err = body.action === 'take' ? clans.takeRole(clan, problem.id, user, String(body.part), starters, testFill(problem, clans.clanOf(req)))
       : body.action === 'leave' ? clans.leaveRole(clan, problem.id, user, starters)
       : body.action === 'free' ? clans.freeRole(clan, problem.id, String(body.part))
       : 'Unknown action.';
@@ -1043,6 +1081,11 @@ async function handle(req, res) {
 
   // every clan's score, cleared missions and hints; reset one clan (testing)
   if (pathname === '/api/admin/clans' && method === 'GET') return sendJson(res, 200, { ...clans.overview(problems), members: students.membersByClan() });
+  // test fork: which student has finished which mission
+  if (pathname === '/api/admin/progress' && method === 'GET') {
+    const shown = problems.filter(isVisible).sort((a, b) => String(a.difficulty).localeCompare(String(b.difficulty)) || String(a.number).localeCompare(String(b.number), undefined, { numeric: true }));
+    return sendJson(res, 200, { problems: shown.map(summary), students: clans.progressBoard(shown), clans: clans.CLANS });
+  }
   // add or take away a clan's money by hand: { amount } (negative takes away)
   const moneyMatch = pathname.match(/^\/api\/admin\/clans\/([\w-]+)\/money$/);
   if (moneyMatch && method === 'POST') {
@@ -1155,7 +1198,7 @@ async function handle(req, res) {
     if (!canSee(req, problem)) return sendJson(res, 404, { ok: false, stage: 'request', message: 'Problem not found.' });
     const coop = problem.mode === 'coop';
     // co-op in a clan: only the clan's Player 1 and Player 2 of this problem can submit
-    if (coop && clans.clanOf(req) && !clans.roleOf(clans.clanOf(req), problem.id, students.userOf(req).username)) {
+    if (coop && clans.keyOf(req) && !clans.roleOf(clans.keyOf(req), problem.id, students.userOf(req).username)) {
       return sendJson(res, 403, { ok: false, stage: 'request', message: 'Take Player 1 or Player 2 to submit. Only the two players can submit.' });
     }
     const part = coop && ['p1', 'p2'].includes(body.part) ? body.part : null;
@@ -1216,7 +1259,7 @@ async function handle(req, res) {
       else (reply.parts ||= {})[suite] = summary;
     }
     // A full Submit by a clan member counts for the whole clan (a "Check my part" doesn't).
-    const clan = clans.clanOf(req);
+    const clan = clans.keyOf(req);
     if (clan && !part) {
       const sets = [reply.total != null ? reply : null, ...Object.values(reply.parts || {})].filter(Boolean);
       const passed = sets.reduce((n, x) => n + x.passed, 0), total = sets.reduce((n, x) => n + x.total, 0);
@@ -1230,6 +1273,8 @@ async function handle(req, res) {
 
   // ---- compile & run ----
   if (pathname === '/api/run' && method === 'POST') {
+    // running code runs a program on the server: logged-in students and the admin only
+    if (!students.userOf(req) && !isAdmin(req)) return needLogin(res);
     let body;
     try { body = await readJson(req, LIMITS.maxCodeBytes * 2 + LIMITS.maxStdinBytes * 2 + 4096); }
     catch (e) { return sendJson(res, e.message === 'too-large' ? 413 : 400, { ok: false, stage: 'request', message: e.message === 'too-large' ? 'Code or input is too large.' : 'Bad request.' }); }
@@ -1301,7 +1346,7 @@ if (ON_VERCEL) {
   module.exports = onRequest;   // api/index.js re-exports this: Vercel calls it for every request
 } else http.createServer(onRequest).listen(PORT, HOST, async () => {
   console.log(`Practice site:  http://localhost:${PORT}`);
-  console.log(`Admin page:     http://localhost:${PORT}/admin.html`);
+  console.log(`Admin page:     http://localhost:${PORT}/diddy.html`);
   console.log(`Admin password: ${ADMIN_PASSWORD}   (change it in data/admin-password.txt)`);
   const v = await detectGcc();
   console.log(v ? `Compiler:       ${v}` : 'WARNING: GCC not found. Run setup-gcc.bat first (or install GCC on this server).');

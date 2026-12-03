@@ -68,6 +68,10 @@ function clanOf(req) {
   return u && CLAN_IDS.has(u.clan) ? u.clan : null;
 }
 
+// TEST FORK: there is no team play yet, so code, parts, progress and hints are saved per ACCOUNT, not per clan.
+// (clanOf is still the student's house: its name, colour and the {clan} text.)
+const keyOf = (req) => (clanOf(req) ? 'u:' + students.userOf(req).username : null);
+
 /* ---------- score ---------- */
 // Special missions: which clan cleared each one first.
 function firstClears(problems) {
@@ -186,6 +190,7 @@ function rolesFor(id, pid) {
   const out = {};
   for (const p of PARTS) {
     if (!r[p]) { out[p] = null; continue; }
+    if (r[p].auto) { out[p] = { username: null, name: r[p].name, away: false, awayMin: 0, auto: true }; continue; }
     const idle = Date.now() - (lastSeen.get(seenKey(id, pid, p)) || startedAt);
     out[p] = { username: r[p].u, name: r[p].name, away: idle >= AWAY_MS, awayMin: Math.floor(idle / 60000) };
   }
@@ -202,7 +207,8 @@ function wipePart(id, pid, part, starter) {
 }
 // Take a free part. Taking the other part gives up (and wipes) the one you had.
 // Returns null, or an error message.
-function takeRole(id, pid, user, part, starters) {
+// fill = working code for the other part, so one tester can play alone (null = normal co-op)
+function takeRole(id, pid, user, part, starters, fill) {
   if (!PARTS.includes(part)) return 'Unknown part.';
   const r = rolesOf(id, pid);
   if (r[part] && r[part].u !== user.username) return `${part === 'p1' ? 'Player 1' : 'Player 2'} is already taken by ${r[part].name}.`;
@@ -211,14 +217,19 @@ function takeRole(id, pid, user, part, starters) {
   if (had) { delete r[had]; wipePart(id, pid, had, starters[had]); }
   r[part] = { u: user.username, name: user.name };
   lastSeen.set(seenKey(id, pid, part), Date.now());
+  const other = part === 'p1' ? 'p2' : 'p1';
+  if (fill && !r[other]) { r[other] = { auto: true, name: 'ตัวช่วยทดลอง' }; putCode(id, pid, other, fill[other]); }
   persist('state');
   return null;
 }
 function leaveRole(id, pid, user, starters) {
   const had = roleOf(id, pid, user.username);
   if (!had) return 'You have no part on this problem.';
-  delete rolesOf(id, pid)[had];
-  wipePart(id, pid, had, starters[had]);
+  // leaving wipes BOTH boxes (the auto-filled one goes with it)
+  const r = rolesOf(id, pid);
+  for (const p of PARTS) {
+    if (p === had || (r[p] && r[p].auto)) { delete r[p]; wipePart(id, pid, p, starters[p]); }
+  }
   persist('state');
   return null;
 }
@@ -234,19 +245,19 @@ function freeRole(id, pid, part) {
 }
 
 /* ---------- what a clan member's browser needs ---------- */
-function stateFor(id, problems) {
+function stateFor(id, problems, clanId) {
   const firsts = firstClears(problems);
   if (!id) return { clan: null, firsts };
   const s = clanState(id);
   const ids = new Set(problems.map((p) => p.id));
   return {
-    clan: id,
+    clan: clanId,
     score: scoreOf(id, problems, firsts),
     money: moneyOf(id, problems, firsts),
     solved: Object.keys(s.solved).filter((pid) => ids.has(pid)),
     progress: s.progress,
     suites: s.suites || {},
-    resetAt: s.resetAt || 0,
+    resetAt: resetAtOf(id),
     started: Object.keys(code[id] || {}).filter((pid) => ids.has(pid)),
     hintsLeft: hintsLeft(id),
     revealed: Object.keys(s.revealed),
@@ -255,6 +266,7 @@ function stateFor(id, problems) {
 }
 
 /* ---------- admin ---------- */
+const membersOf = (clanId) => students.all().filter((s) => s.clan === clanId).map((s) => 'u:' + s.username);
 function overview(problems) {
   const firsts = firstClears(problems);
   const ids = new Set(problems.map((p) => p.id));
@@ -263,11 +275,12 @@ function overview(problems) {
     hintsPerClan: HINTS_PER_CLAN,
     clans: CLANS.map((c) => {
       const s = state[c.id] || blank();
+      const solved = new Set(membersOf(c.id).flatMap((k) => Object.keys((state[k] || blank()).solved)));
       return {
         ...c,
         score: scoreOf(c.id, problems, firsts),
         money: moneyOf(c.id, problems, firsts),
-        cleared: Object.keys(s.solved).filter((pid) => ids.has(pid)).length,
+        cleared: [...solved].filter((pid) => ids.has(pid)).length,
         hintsLeft: Math.max(0, HINTS_PER_CLAN - (s.hintsUsed || 0)),
         firsts: Object.keys(firsts).filter((pid) => firsts[pid] === c.id),
       };
@@ -275,26 +288,44 @@ function overview(problems) {
     missions: problems.length,
   };
 }
+// TEST FORK: where every account stands on each mission (Admin → Progress).
+function progressBoard(problems) {
+  return students.all().map((u) => {
+    const k = 'u:' + u.username, s = state[k] || blank();
+    const missions = {};
+    for (const p of problems) {
+      missions[p.id] = {
+        solved: s.solved[p.id] || null,
+        best: s.progress[p.id] || null,
+        started: !!(code[k] && code[k][p.id]),
+      };
+    }
+    return { username: u.username, name: u.name, clan: u.clan, test: u.grade === 'Test', missions };
+  });
+}
 // resetAt tells the students' browsers that a reset happened, so they drop their own saved copy of
 // the code too (otherwise the editor would send it straight back to the server).
 function reset(id) {
-  state[id] = { ...blank(), resetAt: Date.now() };
-  delete code[id];
+  for (const k of [id, ...membersOf(id)]) {
+    state[k] = { ...blank(), resetAt: Date.now() };
+    delete code[k];
+  }
   persist('state');
   persist('code');
 }
 // Every clan back to the start: cleared missions, scores, hints and all saved code.
 function resetAll() {
   const now = Date.now();
-  state = {};
-  for (const c of CLANS) state[c.id] = { ...blank(), resetAt: now };
+  state = { all: { ...blank(), resetAt: now } };   // 'all' = the last reset of everybody
   code = {};
   persist('state');
   persist('code');
 }
-const resetAtOf = (id) => (state[id] && state[id].resetAt) || 0;
+const resetAtOf = (id) => Math.max((state[id] && state[id].resetAt) || 0, (state.all && state.all.resetAt) || 0);
+
+const hasSolved = (id, pid) => !!(state[id] && state[id].solved[pid]);
 
 module.exports = {
-  CLANS, CODE_SLOTS, load, clanOf, recordSubmit, useHint, hintsLeft, getCode, putCode, stateFor, overview, reset, resetAll, resetAtOf, addMoney,
+  keyOf, hasSolved, progressBoard, CLANS, CODE_SLOTS, load, clanOf, recordSubmit, useHint, hintsLeft, getCode, putCode, stateFor, overview, reset, resetAll, resetAtOf, addMoney,
   roleOf, rolesFor, touchRole, takeRole, leaveRole, freeRole,
 };

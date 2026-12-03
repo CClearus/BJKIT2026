@@ -5,7 +5,7 @@ A stripped-down copy of the ICTP coding-camp site for testing. It contains only:
 - the website and server (`node server.js` or `start.bat`, port 3000; needs `gcc` on the PATH or `setup-gcc.bat`)
 - the **login system** with 12 fake accounts (`t1` ... `t12`, password `test1234`, spread over the 6 clans)
 - the **example problems** (level 0): `แนะนำตัว` and `พิกัดลับ`, plus a 1-person test problem (level 1): `บวกเลขสองจำนวน (Simple Plus)` (read A and B, print A+B; 10 hidden tests)
-- the admin page at `/admin.html`, password in `data/admin-password.txt` (`admin-test`)
+- the admin page at `/diddy.html`, password in `data/admin-password.txt` (`admin-test`)
 
 Left out on purpose: the Unity board game (the map area shows only its grid background), every real problem, the real student list and all progress.
 The clan **points and money are hidden** on the pages (CSS rule at the end of `public/index.html`'s style block).

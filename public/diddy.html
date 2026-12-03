@@ -482,6 +482,7 @@
   <a class="btn" href="playground.html" target="_blank" rel="noopener" title="A free C editor and compiler for trying code yourself (opens in a new tab)">&lt;/&gt; Code playground ↗</a>
   <a class="btn" href="how-it-works.html" target="_blank" rel="noopener" title="How co-op problems are built and judged, and how to teach it (opens in a new tab)">? How it works ↗</a>
   <button id="timer-btn" title="The countdown on the map. When it reaches 0, students can no longer Submit">&#9201; Timer <span id="timer-btn-left"></span></button>
+  <button id="prog-btn" title="Which student has finished which mission">&#128202; Progress</button>
   <button id="clans-btn" title="Every clan's points, money and progress; play as a clan to test">&#127984; Clans</button>
   <button id="vis-btn" title="Choose which problems players can see: all, a whole level, or ticked ones">&#128584; Visibility</button>
   <button id="watch-btn" title="Who left the tab, pressed PrintScreen, pasted big code... with a suspicion score per student">&#128065; Watch</button>
@@ -819,6 +820,25 @@
         <button type="button" data-act="sel-clear">Clear</button></span>
     </div>
     <div id="vis-list"></div>
+  </div>
+</div>
+
+<!-- progress: which student has finished which mission -->
+<div class="clans-back" id="prog-back" hidden>
+  <div class="clans-modal" role="dialog" aria-modal="true" aria-labelledby="prog-title">
+    <div class="cm-head">
+      <h2 id="prog-title">Progress</h2>
+      <span class="spacer"></span>
+      <button type="button" class="icon-btn" id="prog-close" aria-label="Close">✕</button>
+    </div>
+    <p class="cm-sub" id="prog-sum"></p>
+    <div class="w-tools">
+      <select id="prog-clan" aria-label="House"><option value="">All houses</option></select>
+      <select id="prog-show" aria-label="Show"><option value="">Everyone</option><option value="todo">Not finished</option><option value="done">Finished all</option><option value="none">Not started</option></select>
+      <input id="prog-search" type="search" placeholder="Search name">
+      <label><input type="checkbox" id="prog-notest"> hide test accounts</label>
+    </div>
+    <table class="w-table"><thead id="prog-head"></thead><tbody id="prog-body"></tbody></table>
   </div>
 </div>
 
@@ -2217,7 +2237,7 @@ async function checkSuite(code, list) {
   const flush = async () => {
     if (!batch.length) return null;
     const res = await fetch('api/run', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
       body: JSON.stringify({ code, lang: 'c', inputs: batch.map((i) => list[i].input) }),
     });
     const r = await res.json().catch(() => ({ ok: false, message: 'Bad reply from the server.' }));
@@ -2463,7 +2483,7 @@ async function testSolution(n) {
   const otherLabel = other ? other.label : null;
   try {
     const res = await fetch('api/run', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
       body: JSON.stringify({ code, lang: 'c', inputs: [''] }),
     });
     const r = await res.json();
@@ -2700,12 +2720,62 @@ $('watch-btn').addEventListener('click', openWatch);
 $('watch-close').addEventListener('click', closeWatch);
 $('watch-back').addEventListener('mousedown', (e) => { if (e.target === $('watch-back')) closeWatch(); });
 for (const id of ['watch-clan', 'watch-search', 'watch-online']) $(id).addEventListener('input', drawWatch);
-for (const th of document.querySelectorAll('.w-table th')) th.addEventListener('click', () => { watchSort = th.dataset.k; drawWatch(); });
+for (const th of document.querySelectorAll('#watch-back .w-table th')) th.addEventListener('click', () => { watchSort = th.dataset.k; drawWatch(); });
 $('watch-clear-all').addEventListener('click', async () => {
   if (prompt('Delete ALL recorded activity for every student?\nType CLEAR to confirm.') !== 'CLEAR') return;
   await api('POST', 'api/admin/proctor/clear'); watchOpen = null; renderWatch();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('watch-back').hidden) closeWatch(); });
+
+/* ---------- progress: one row per student, one column per mission ---------- */
+let progTimer = null, progData = { problems: [], students: [], clans: [] };
+async function renderProg() {
+  try { progData = await api('GET', 'api/admin/progress'); } catch (e) { if (e.message !== 'auth') toast(e.message === 'Request failed.' ? 'The server is out of date: restart it (start-test-fork.bat).' : e.message); return; }
+  const sel = $('prog-clan');
+  if (sel.options.length === 1) for (const c of progData.clans) sel.add(new Option(c.name, c.id));
+  drawProg();
+}
+function drawProg() {
+  const { problems, students, clans } = progData;
+  const q = $('prog-search').value.trim().toLowerCase(), clan = $('prog-clan').value, show = $('prog-show').value;
+  const cell = (tag, text, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
+  const cleared = (s) => problems.filter((p) => s.missions[p.id].solved).length;
+  const touched = (s) => problems.some((p) => { const m = s.missions[p.id]; return m.solved || m.best || m.started; });
+  // the totals follow the house and test-account filters, not the status filter or the search
+  const group = students.filter((s) => (!clan || s.clan === clan) && !($('prog-notest').checked && s.test));
+  $('prog-sum').textContent = problems.map((p) => `Nº${p.number} ${p.name}: ${group.filter((s) => s.missions[p.id].solved).length}/${group.length} cleared`).join(' · ')
+    + ` · not started: ${group.filter((s) => !touched(s)).length}`;
+  const head = document.createElement('tr');
+  head.append(cell('th', 'Student'), cell('th', 'House'), ...problems.map((p) => cell('th', `Nº${p.number} ${p.name}`)), cell('th', 'Cleared'));
+  $('prog-head').replaceChildren(head);
+  const rows = group.filter((s) => (!q || (s.name + ' ' + s.username).toLowerCase().includes(q))
+    && (!show || (show === 'done' ? cleared(s) === problems.length : show === 'todo' ? cleared(s) < problems.length : !touched(s))));
+  $('prog-body').replaceChildren(...rows.map((s) => {
+    const tr = document.createElement('tr'), house = document.createElement('td'), c = clans.find((x) => x.id === s.clan);
+    if (c) { const tag = cell('span', c.name, 'w-clan'); tag.style.background = c.color; house.appendChild(tag); }
+    tr.append(cell('td', s.name), house);
+    for (const p of problems) {
+      const m = s.missions[p.id], td = document.createElement('td');
+      if (m.solved) td.appendChild(cell('span', '✓ ' + fmtClock(m.solved), 'w-score'));
+      else if (m.best) td.appendChild(cell('span', `${m.best.passed}/${m.best.total} passed`, 'w-score watch'));
+      else td.appendChild(cell('span', m.started ? 'started' : '–'));
+      tr.appendChild(td);
+    }
+    tr.appendChild(cell('td', `${cleared(s)}/${problems.length}`));
+    return tr;
+  }));
+}
+function closeProg() { $('prog-back').hidden = true; clearInterval(progTimer); }
+$('prog-btn').addEventListener('click', async () => {
+  $('prog-back').hidden = false;
+  await renderProg();
+  clearInterval(progTimer);
+  progTimer = setInterval(() => { if (!$('prog-back').hidden) renderProg(); }, 5000);
+});
+$('prog-close').addEventListener('click', closeProg);
+$('prog-back').addEventListener('mousedown', (e) => { if (e.target === $('prog-back')) closeProg(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('prog-back').hidden) closeProg(); });
+for (const id of ['prog-clan', 'prog-show', 'prog-search', 'prog-notest']) $(id).addEventListener('input', drawProg);
 
 /* ---------- reset all players ---------- */
 $('reset-all').addEventListener('click', async () => {
@@ -2716,6 +2786,7 @@ $('reset-all').addEventListener('click', async () => {
     await api('POST', 'api/admin/clans/reset-all');
     toast('All players reset');
     if (!$('clans-back').hidden) renderClans();
+    if (!$('prog-back').hidden) renderProg();
   } catch (e) {
     if (e.message !== 'auth') toast(e.message === 'Request failed.' ? 'The server is out of date: restart it (start.bat) and try again.' : e.message);
   }

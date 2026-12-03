@@ -1,34 +1,25 @@
-// Loading screen: the page background colour with a random GIF in the middle.
-// The GIFs come from data/gif on the server; drop more .gif files in there and they are
-// picked up automatically (never the same one twice in a row).
+// Loading screen: one still picture (wagyu.jpg, black background) and one line. Nothing moves.
 // Include it in <head>, right after css/theme.css:  <script src="js/loader.js"></script>
 (function () {
-  const MIN_SHOW_MS = 1200;  // long enough to actually see the GIF
-  const GIF_WAIT_MS = 2500;  // don't hold the page back for a slow GIF
+  const MIN_SHOW_MS = 1200;  // long enough to actually see it
+  const PIC_WAIT_MS = 2500;  // don't hold the page back for a slow picture
   const MAX_SHOW_MS = 8000;  // hard cap, whatever happens
   const FADE_MS = 280;
-  const LAST_KEY = 'loader:last';
 
   const style = document.createElement('style');
   style.textContent = `
     .page-loader {
       position: fixed; inset: 0; z-index: 2147483647;
-      display: grid; place-items: center;
-      background: var(--bg, #f4f4f1);
+      display: grid; place-content: center; justify-items: center; gap: 12px;
+      background: #000; color: #ddd; font: 600 1.15rem Sarabun, sans-serif;
       transition: opacity ${FADE_MS}ms ease, visibility 0s linear ${FADE_MS}ms;
     }
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) .page-loader { background: var(--bg, #111113); }
-    }
     .page-loader.out { opacity: 0; visibility: hidden; }
-    .page-loader img {
-      width: min(280px, 70vw); height: min(280px, 50vh); object-fit: contain;
-      opacity: 0; transition: opacity 200ms ease;
-    }
-    .page-loader img.in { opacity: 1; }
-    .page-loader img.pixel { image-rendering: pixelated; }
+    .page-loader img { width: min(300px, 80vw); height: auto; }
+    .page-loader p { position: relative; margin: 0; padding: 10px 20px; border-radius: 18px; background: #fff; color: #111; }
+    .page-loader p::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -10px; border: 10px solid transparent; border-top: 12px solid #fff; border-bottom: 0; }
     @media (prefers-reduced-motion: reduce) {
-      .page-loader, .page-loader img { transition: none; }
+      .page-loader { transition: none; }
     }`;
   document.head.appendChild(style);
 
@@ -38,31 +29,16 @@
   el.setAttribute('aria-label', 'Loading');
   const img = document.createElement('img');
   img.alt = '';
-  el.appendChild(img);
+  const line = document.createElement('p');
+  line.textContent = 'ฉันชอบภาษา C';
+  el.append(line, img);   // speech bubble above the cow
   document.documentElement.appendChild(el);
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  const gifSettled = new Promise((settle) => {
-    fetch('api/loading-gifs', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((list) => {
-        if (!Array.isArray(list) || !list.length) return settle();
-        let last = null;
-        try { last = sessionStorage.getItem(LAST_KEY); } catch {}
-        const pool = list.length > 1 ? list.filter((u) => u !== last) : list;
-        const pick = pool[Math.floor(Math.random() * pool.length)];
-        try { sessionStorage.setItem(LAST_KEY, pick); } catch {}
-        img.onload = () => {
-          // small pixel-art GIFs get scaled up, so keep their edges sharp
-          if (img.naturalWidth < 140 && img.naturalHeight < 140) img.classList.add('pixel');
-          img.classList.add('in');
-          settle();
-        };
-        img.onerror = settle;
-        img.src = pick;
-      })
-      .catch(settle);
+  const picSettled = new Promise((settle) => {
+    img.onload = img.onerror = settle;
+    img.src = 'wagyu.jpg';
   });
 
   const pageLoaded = new Promise((r) => {
@@ -80,7 +56,7 @@
 
   // A page can keep the loader up for something slow of its own (the main page: the Unity board):
   //   PageLoader.holdUntil(promise, maxMs)  -> stays until the promise settles (or maxMs from the start)
-  //   PageLoader.progress(0..1)              -> thin bar under the GIF
+  //   PageLoader.progress(0..1)              -> thin bar under the picture
   const startedAt = Date.now();
   const holds = [];
   let holdCapMs = MAX_SHOW_MS;
@@ -94,7 +70,6 @@
     if (!bar) {
       const s = document.createElement('style');
       s.textContent = `
-        .page-loader { grid-template-rows: auto auto; align-content: center; gap: 18px; }
         .page-loader .pl-bar { width: min(240px, 60vw); height: 5px; border-radius: 99px; overflow: hidden;
           background: color-mix(in srgb, currentColor 14%, transparent); color: var(--muted, #888); }
         .page-loader .pl-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: currentColor; transition: width .25s ease; }`;
@@ -108,7 +83,7 @@
   }
 
   Promise.race([
-    Promise.all([pageLoaded, Promise.race([gifSettled, wait(GIF_WAIT_MS)]), wait(MIN_SHOW_MS)]),
+    Promise.all([pageLoaded, Promise.race([picSettled, wait(PIC_WAIT_MS)]), wait(MIN_SHOW_MS)]),
     wait(MAX_SHOW_MS),
   ])
     .then(() => Promise.race([Promise.all(holds), wait(Math.max(0, holdCapMs - (Date.now() - startedAt)))]))

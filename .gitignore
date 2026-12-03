@@ -67,3 +67,7 @@ node_modules/
 .env*.local
 PLAYER-PASSWORDS.csv
 FORK-DETAILS.md
+PLAYER-PASSWORDS.xlsx
+tutorial-preview/
+# test accounts and the online admin password: stays on this PC
+TEST-ACCOUNTS.txt

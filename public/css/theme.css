@@ -189,3 +189,6 @@ kbd {
   transition: opacity .2s, transform .2s; pointer-events: none; z-index: 100;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* censor: a black bar with nothing underneath */
+.cens { display: inline-block; width: 5.5em; height: 1em; background: #000; vertical-align: -.12em; }
