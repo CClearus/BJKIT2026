@@ -796,82 +796,19 @@ window.SubPage = (function () {
 </script>
 
 <script>
-/* ---------- the board game in #map-canvas ----------
-   Unity web build of Game/BJKIT, made in Unity with Tools > Board > Build Web (into website).
-   game/build.json lists the build's file names; without it (not built yet) the map just stays empty.
-   The GIF loading screen (js/loader.js) stays up until the board is really on screen, with a progress bar
-   under the GIF (at most 90 s; after that the map shows its own bar). "Really on screen" = after Unity's
-   "Made with Unity" splash has faded out: the game calls window.BoardPage.ready() then
-   (Game/BJKIT/Assets/Plugins/WebGL/BoardBridge.jslib + Scripts/Board/BoardPageSignal.cs). */
-(async function loadBoard() {
-  let boardSettled;
-  const boardReady = new Promise((r) => (boardSettled = r));
-  if (window.PageLoader && PageLoader.holdUntil) PageLoader.holdUntil(boardReady, 90000);
-  window.BoardPage = { ready: () => boardSettled() };
-
-  let build;
+/* TEST FORK: the board is not shown or run. Its files are only downloaded, quietly and one at a time, into the browser
+   cache (served as immutable), so the real site on this same address starts fast later. */
+window.addEventListener('load', async () => {
   try {
     const r = await fetch('game/build.json', { cache: 'no-store' });
-    if (!r.ok) return boardSettled();
-    build = await r.json();
-  } catch { return boardSettled(); }
-
-  const host = document.getElementById('map-canvas');
-  host.innerHTML = '<canvas id="board-canvas" tabindex="-1" aria-label="Board"></canvas>'
-    + '<div class="board-fade" id="board-fade"></div>'
-    + '<div class="board-load" id="board-load"><span>Loading the board…</span><div class="bar"><i></i></div></div>';
-  const canvas = document.getElementById('board-canvas');
-  const loading = document.getElementById('board-load');
-  const fade = document.getElementById('board-fade');
-  // fade in from black once the GIF loading screen has gone (its own fade is ~0.3 s)
-  boardReady.then(() => setTimeout(() => {
-    fade.classList.add('out');
-    setTimeout(() => fade.remove(), 1600);
-  }, 350));
-  const fail = (e) => {
-    console.error('Board failed to load:', e);
-    fade.remove();
-    boardSettled();
-    loading.classList.add('failed');
-    loading.querySelector('span').textContent = 'The board could not load. Refresh the page to try again.';
-  };
-
-  const script = document.createElement('script');
-  script.src = 'game/Build/' + build.loader;
-  script.onerror = fail;
-  script.onload = () => {
-    createUnityInstance(canvas, {
-      dataUrl: 'game/Build/' + build.data,
-      frameworkUrl: 'game/Build/' + build.framework,
-      codeUrl: 'game/Build/' + build.code,
-      streamingAssetsUrl: 'game/StreamingAssets',
-      companyName: 'BJKIT', productName: build.productName || 'Board', productVersion: build.productVersion || '1',
-      devicePixelRatio: 1,   // full sharpness on high-DPI screens costs 2-4x the GPU work; 1 keeps the page smooth
-    }, (p) => {
-      loading.querySelector('i').style.width = Math.round(p * 100) + '%';
-      if (window.PageLoader && PageLoader.progress) PageLoader.progress(p);
-    })
-      .then((instance) => {
-        window.boardGame = instance;   // later: instance.SendMessage(...) to move clan pawns
-        if (window.BoardPause) BoardPause.apply();   // a pause asked for while it was still loading
-        // Which graphics API the build ended up on (WebGPU first, WebGL2 fallback: see WebBuild.UseGraphicsApis).
-        // A canvas that already holds a WebGPU context returns null for getContext('webgl2').
-        instance.graphicsApi = canvas.getContext('webgl2') ? 'WebGL2' : 'WebGPU';
-        console.info('[board] graphics API:', instance.graphicsApi);
-        loading.remove();
-        host.closest('.map').classList.add('has-board');
-        // The loader fades when the game says the splash is over (BoardPage.ready). Safety net for a build
-        // without that signal: the Unity splash lasts a few seconds, so give up waiting after 12 s.
-        setTimeout(boardSettled, 12000);
-      })
-      .catch(fail);
-  };
-  document.body.appendChild(script);
-})();
-
-// The automatic resolution drop that used to be here (adaptBoardResolution) was removed: the user wants the
-// board at 100%. Lag is handled by a lighter web-only renderer instead (Game/BJKIT/Assets/Editor/WebBuild.cs).
-try { localStorage.removeItem('board:scale'); } catch {}
+    if (!r.ok) return;
+    const build = await r.json();
+    for (const key of ['loader', 'framework', 'data', 'code']) {
+      const file = await fetch('game/Build/' + build[key], { priority: 'low' });
+      if (file.ok) await file.arrayBuffer();   // only a fully read response is cached
+    }
+  } catch {}   // offline or page closed: it tries again on the next visit
+});
 </script>
 </body>
 </html>
