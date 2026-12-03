@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.png">
+<title>Board</title>
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  body { margin: 0; height: 100vh; overflow: hidden; background: #1b130d; }
+  #board-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: grab; touch-action: none; }
+  #board-canvas:active { cursor: grabbing; }
+  .note { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; color: #f4e9dc; pointer-events: none; }
+  .note:empty { display: none; }
+  .turn { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: 700 1.1rem var(--font-ui); white-space: nowrap; }
+  .bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: .85rem var(--font-ui); color: var(--muted); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="board-canvas" tabindex="-1" aria-label="Board. Drag or use the arrow keys to move, scroll or + and - to zoom, 0 for the whole board."></canvas>
+<div class="note" id="note" role="status">Loading the board…</div>
+<div class="turn" id="turn" role="status" hidden></div>
+<div class="bar"><span>Drag to move · scroll to zoom</span><button id="all">Whole board</button></div>
+<script src="js/dice.js"></script>
+<script>
+// The board alone, for its own window or the projector. board-control.html drives it over the 'bjkit-board' channel.
+const $ = (id) => document.getElementById(id);
+const canvas = $('board-canvas');
+let unity = null, teamsReady = false, data = null, drag = null;
+let moving = null, problem = '';   // the team whose roll is being walked: { id, label, choices, left }
+let key = ''; try { key = sessionStorage.getItem('adminKey') || ''; } catch {}
+
+const send = (object, method, value) => { if (unity && teamsReady) unity.SendMessage(object, method, value); };
+const pan = (dx, dy) => send('Main Camera', 'Pan', `${dx / canvas.clientHeight},${dy / canvas.clientHeight}`);
+const zoom = (factor) => send('Main Camera', 'Zoom', factor);
+const showAll = () => send('BoardTeams', 'ShowAll', '');
+
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, far: 0 }; canvas.setPointerCapture(e.pointerId); canvas.focus(); });
+canvas.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; pan(dx, dy); drag = { x: e.clientX, y: e.clientY, far: drag.far + Math.abs(dx) + Math.abs(dy) }; });
+canvas.addEventListener('pointerup', (e) => {
+  // a click (not a drag) picks a highlighted node
+  if (drag && drag.far < 6 && moving) { const r = canvas.getBoundingClientRect(); send('BoardTeams', 'Click', `${(e.clientX - r.left) / r.width},${(e.clientY - r.top) / r.height}`); }
+  drag = null;
+});
+canvas.addEventListener('pointercancel', () => { drag = null; });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(Math.max(-100, Math.min(100, e.deltaY)) * 0.0015)); }, { passive: false });
+canvas.addEventListener('dblclick', () => { if (!moving) showAll(); });
+$('all').onclick = showAll;
+addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  const step = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
+  if (step) pan(...step); else if (e.key === '+' || e.key === '=') zoom(0.85); else if (e.key === '-') zoom(1.18); else if (e.key === '0') showAll(); else return;
+  e.preventDefault();
+});
+const channel = new BroadcastChannel('bjkit-board');
+// tell the control panel this window is here and what it is doing (it also sends the choices there)
+function report() {
+  if (teamsReady && data) channel.postMessage({ board: true, moving, problem });
+  const turn = $('turn');
+  turn.hidden = !moving && !problem;
+  turn.textContent = problem || (!moving ? '' : moving.choices.length ? `${moving.label}: pick a highlighted space (${moving.left} to go)` : `${moving.label} is moving`);
+}
+setInterval(report, 1000);
+async function walk(m) {
+  if (moving || !teamsReady) return;
+  moving = { id: m.team, label: m.label, choices: [], left: m.roll }; problem = '';
+  report();
+  await Dice.show(m.roll, m.label, m.seed);
+  send('BoardTeams', 'Move', JSON.stringify({ id: m.team, steps: m.roll }));
+}
+channel.onmessage = (e) => {
+  const m = e.data || {};
+  if (m.board) return;
+  if (m.roll) walk(m);
+  else if (m.choose) send('BoardTeams', 'Choose', m.choose);
+  else if (m.follow) { if (!moving) send('BoardTeams', 'FocusTeam', m.follow); } else if (!moving) showAll();
+};
+async function save(id, node, from) {
+  const r = await fetch('api/admin/board/teams/move', { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, node, from }) }).catch(() => null);
+  problem = r && r.ok ? '' : 'The new place was NOT saved. Restart the server, then reload this window and roll again.';
+  if (r && r.ok) await load();
+  moving = null;
+  report();
+}
+
+function sendTeams() {
+  if (!unity || !teamsReady || !data) return;
+  const color = Object.fromEntries(data.clans.map((c) => [c.id, c.color]));
+  send('BoardTeams', 'SetTeams', JSON.stringify({ focus: '', teams: data.teams.map((t) => ({ id: t.id, label: t.team, color: color[t.clan], node: t.node, from: t.from })) }));
+}
+async function load() {
+  let r;
+  try { r = await fetch('api/admin/board/teams', { headers: { 'X-Admin-Key': key }, cache: 'no-store' }); } catch { return; }
+  if (r.status === 401) { $('note').textContent = 'Log in on the Admin page first, then open the board from Board control.'; return; }
+  if (!r.ok) return;
+  const next = await r.json();
+  if (JSON.stringify(next) === JSON.stringify(data)) return;
+  const first = !data;
+  data = next; sendTeams();
+  if (first) focusChosen();
+}
+window.BoardPage = { ready() { $('note').textContent = ''; }, teamsReady() { teamsReady = true; sendTeams(); focusChosen(); }, teamMoved(id, node, from) { save(id, node, from); },
+  teamChoices(id, list, left) { if (moving) { moving.left = left; moving.choices = list ? list.split(',').map((c) => { const [n, arrow] = c.split(':'); return { node: n, arrow }; }) : []; report(); } } };
+// a team picked in the control panel before this window finished loading
+function focusChosen() { let id = ''; try { id = localStorage.getItem('bjkitFocus') || ''; } catch {} if (id && data) send('BoardTeams', 'FocusTeam', id); }
+
+load(); setInterval(() => { if (!document.hidden) load(); }, 3000);
+
+(async () => {
+  let build;
+  try { const r = await fetch('game/build.json', { cache: 'no-store' }); if (!r.ok) throw 0; build = await r.json(); }
+  catch { $('note').textContent = 'No web build of the board yet (Unity: Tools → Board → Build Web).'; return; }
+  // WebGL2 (Direct3D 11 on Windows), not WebGPU, as on the main page
+  try { Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true }); } catch {}
+  const s = document.createElement('script');
+  s.src = 'game/Build/' + build.loader;
+  s.onerror = () => { $('note').textContent = 'The board could not load. Refresh the page.'; };
+  s.onload = () => createUnityInstance(canvas, {
+    dataUrl: 'game/Build/' + build.data, frameworkUrl: 'game/Build/' + build.framework, codeUrl: 'game/Build/' + build.code,
+    streamingAssetsUrl: 'game/StreamingAssets', companyName: 'BJKIT', productName: build.productName || 'Board',
+    productVersion: build.productVersion || '1', devicePixelRatio: 1,
+  }, (p) => { $('note').textContent = `Loading the board… ${Math.round(p * 100)}%`; })
+    .then((u) => { unity = u; sendTeams(); setTimeout(() => { $('note').textContent = ''; }, 12000); })
+    .catch(s.onerror);
+  document.body.append(s);
+})();
+</script>
+</body>
+</html>

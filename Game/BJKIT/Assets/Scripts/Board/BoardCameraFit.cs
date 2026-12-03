@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace BJKIT.BoardGame
@@ -31,14 +32,60 @@ namespace BJKIT.BoardGame
         Vector3 fitPos;                  // where the camera sits to show the whole board
         Vector3 vel;
         bool placed;
+        bool free;                       // the page moved the camera by hand (board-view.html)
+        Vector3 freePos;
+        Bounds lastBounds;
 
         public bool Following => focus != null;
 
         /// Camera follows this transform (smoothly, keeping tilt and heading).
-        public void Follow(Transform target) { focus = target; }
+        public void Follow(Transform target) { focus = target; free = false; }
 
         /// Back to showing the whole board.
-        public void ShowAll() { focus = null; }
+        public void ShowAll() { focus = null; free = false; }
+
+        /// Drag, from the page: SendMessage('Main Camera', 'Pan', 'dx,dy'), both as a share of the view HEIGHT
+        /// (x to the right, y down). The ground follows the cursor.
+        [UnityEngine.Scripting.Preserve]
+        public void Pan(string delta)
+        {
+            var parts = delta.Split(',');
+            if (parts.Length != 2 || !float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float dx)
+                || !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float dy)) return;
+            Free(out var aim, out float dist);
+            var rot = Quaternion.Euler(pitch, yaw, 0f);
+            Vector3 right = rot * Vector3.right, up = Vector3.ProjectOnPlane(rot * Vector3.up, Vector3.up).normalized;
+            float h = 2f * dist * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            Place(aim - right * (dx * h) + up * (dy * h / Mathf.Sin(pitch * Mathf.Deg2Rad)), dist);
+        }
+
+        /// Wheel, from the page: SendMessage('Main Camera', 'Zoom', factor); below 1 = closer.
+        [UnityEngine.Scripting.Preserve]
+        public void Zoom(float factor)
+        {
+            if (!(factor > 0f)) return;
+            Free(out var aim, out float dist);
+            Place(aim, dist * factor);
+        }
+
+        // switch to hand control and say what the camera is looking at (a point at board height) and from how far
+        void Free(out Vector3 aim, out float dist)
+        {
+            if (!free) { freePos = transform.position; free = true; focus = null; vel = Vector3.zero; }
+            Vector3 fwd = Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward;
+            dist = (freePos.y - lastBounds.center.y) / -fwd.y;
+            aim = freePos + fwd * dist;
+        }
+
+        // keep the aim over the board and the distance sensible, so nobody can get lost
+        void Place(Vector3 aim, float dist)
+        {
+            Vector3 fwd = Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward;
+            float fitDist = (fitPos.y - lastBounds.center.y) / -fwd.y;
+            aim.x = Mathf.Clamp(aim.x, lastBounds.min.x, lastBounds.max.x);
+            aim.z = Mathf.Clamp(aim.z, lastBounds.min.z, lastBounds.max.z);
+            freePos = aim - fwd * Mathf.Clamp(dist, 25f, Mathf.Max(25f, fitDist));
+        }
 
         void OnEnable() { cam = GetComponent<Camera>(); lastW = 0; }
         void OnValidate() { lastW = 0; }
@@ -64,6 +111,7 @@ namespace BJKIT.BoardGame
             if (!board) board = FindAnyObjectByType<Board>();
             if (!board || !cam) return;
             var b = BoardBounds();
+            lastBounds = b;
             bool changed = !(cam.pixelWidth == lastW && cam.pixelHeight == lastH && b.center == lastBoardCentre && b.size == lastBoardSize);
             if (changed)
             {
@@ -73,11 +121,12 @@ namespace BJKIT.BoardGame
                 if (placed) transform.position = keep;
             }
             if (!Application.isPlaying || !placed) { placed = true; transform.position = Target(); vel = Vector3.zero; return; }
-            transform.position = Vector3.SmoothDamp(transform.position, Target(), ref vel, followSmooth);
+            transform.position = Vector3.SmoothDamp(transform.position, Target(), ref vel, free ? 0.08f : followSmooth);
         }
 
         Vector3 Target()
         {
+            if (free) return freePos;
             if (!focus) return fitPos;
             Vector3 fwd = Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward;
             return focus.position - fwd * followDistance;

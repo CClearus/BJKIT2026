@@ -1,8 +1,8 @@
 {
   "id": "p874013436b",
-  "number": "69",
+  "number": "1",
   "name": "TIKI TIKI",
-  "difficulty": "3",
+  "difficulty": "2",
   "madeBy": [
     {
       "name": "วิศวกานต์",
@@ -34,7 +34,7 @@
   "p2Solution": "",
   "samples": [],
   "createdAt": "2026-11-20T23:43:31.336Z",
-  "updatedAt": "2026-12-01T07:04:52.599Z",
+  "updatedAt": "2026-12-03T05:03:07.320Z",
   "customScript": false,
   "reviewedBy": [
     {

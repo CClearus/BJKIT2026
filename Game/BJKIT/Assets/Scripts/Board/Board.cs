@@ -112,8 +112,7 @@ namespace BJKIT.BoardGame
                 result.Add(new List<BoardNode>(path));
                 return;
             }
-            var next = at.links.Where(n => n && n != prev).ToList();
-            if (next.Count == 0 && bounceAtDeadEnd && prev) next.Add(prev);
+            var next = NextSteps(at, prev);
             if (next.Count == 0)
             {
                 result.Add(new List<BoardNode>(path));
@@ -125,6 +124,14 @@ namespace BJKIT.BoardGame
                 Walk(n, at, left - 1, path, result);
                 path.RemoveAt(path.Count - 1);
             }
+        }
+
+        /// The nodes a pawn may step to next: anywhere but back where it came from (back only at a dead end).
+        public List<BoardNode> NextSteps(BoardNode at, BoardNode prev)
+        {
+            var next = at.links.Where(n => n && n != prev).ToList();
+            if (next.Count == 0 && bounceAtDeadEnd && prev) next.Add(prev);
+            return next;
         }
 
         /// Fewest steps between two nodes (-1 if not connected).

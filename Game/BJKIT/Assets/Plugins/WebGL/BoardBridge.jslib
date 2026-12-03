@@ -8,6 +8,11 @@ mergeInto(LibraryManager.library, {
   BoardTeamsReady: function () {
     if (typeof window !== 'undefined' && window.BoardPage && window.BoardPage.teamsReady) window.BoardPage.teamsReady();
   },
+  // A walking team is at a junction: choices = "n12:↖,n31:→" ('' once one has been picked).
+  BoardTeamChoices: function (id, choices, left) {
+    if (typeof window !== 'undefined' && window.BoardPage && window.BoardPage.teamChoices)
+      window.BoardPage.teamChoices(UTF8ToString(id), UTF8ToString(choices), left);
+  },
   // A team card finished its walk: tell the page so it saves the new place on the server.
   BoardTeamMoved: function (id, node, from, roll) {
     if (typeof window !== 'undefined' && window.BoardPage && window.BoardPage.teamMoved)

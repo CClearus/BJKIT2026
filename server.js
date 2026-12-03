@@ -971,6 +971,16 @@ async function handle(req, res) {
   // the board controller page (board-control.html): where all 12 teams stand
   if (pathname === '/api/admin/board/teams' && method === 'GET') return sendJson(res, 200, { start: boardTeams.startNode(), teams: boardTeams.all(), clans: clans.CLANS });
 
+  // the controller moved a team after a roll: { id: '<clan>-a', node, from }
+  if (pathname === '/api/admin/board/teams/move' && method === 'POST') {
+    let body;
+    try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    const id = String(body.id);
+    const clan = clans.CLANS.find((c) => id.startsWith(c.id + '-'));
+    const r = clan ? boardTeams.move(clan.id, id, String(body.node), body.from ? String(body.from) : '') : { error: 'No such team.' };
+    return sendJson(res, r.error ? 400 : 200, r.error ? r : { ok: true });
+  }
+
   // Show / hide problems for players. Body: { visible: true|false, ids?: [problem ids], difficulty?: '1'|'2'|...|'special' }
   // With neither ids nor difficulty it applies to every problem; with both, only the ids at that difficulty.
   if (pathname === '/api/admin/problems/visibility' && method === 'POST') {

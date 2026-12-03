@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using UnityEngine;
@@ -17,6 +18,12 @@ namespace BJKIT.BoardGame
     ///   boardGame.SendMessage('BoardTeams', 'FocusTeam', 'khrutha-b');   // camera follows this team
     ///   boardGame.SendMessage('BoardTeams', 'ShowAll', '');              // camera back to the whole board
     ///
+    /// The controller's board window (public/board-view.html) walks a rolled number and lets a person pick at junctions:
+    ///   boardGame.SendMessage('BoardTeams', 'Move', JSON.stringify({ id: 'khrutha-a', steps: 4 }));
+    ///   boardGame.SendMessage('BoardTeams', 'Click', '0.42,0.61');   // click, as a share of the view (y from the top)
+    ///   boardGame.SendMessage('BoardTeams', 'Choose', 'n12');        // or pick by node id
+    ///   → teamChoices(id, 'n12:↖,n31:→', stepsLeft) while it waits ('' once picked), then teamMoved(...)
+    ///
     /// Unity tells the page back (Plugins/WebGL/BoardBridge.jslib → window.BoardPage):
     ///   teamsReady()                          the component is ready to get SetTeams
     ///   teamMoved(id, node, from, roll)       a walk has finished: the page saves it on the server
@@ -25,12 +32,15 @@ namespace BJKIT.BoardGame
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void BoardTeamsReady();
         [DllImport("__Internal")] static extern void BoardTeamMoved(string id, string node, string from, int roll);
+        [DllImport("__Internal")] static extern void BoardTeamChoices(string id, string choices, int left);
 #else
         static void BoardTeamsReady() { }
+        static void BoardTeamChoices(string id, string choices, int left) { if (choices != "") Debug.Log($"[BoardTeams] {id}: pick {choices} ({left} left)"); }
         static void BoardTeamMoved(string id, string node, string from, int roll) { Debug.Log($"[BoardTeams] {id} -> {node} (from {from}, rolled {roll})"); }
 #endif
 
         [Serializable] class TeamData { public string id, label, color, node, from; }
+        [Serializable] class MoveData { public string id; public int steps; }
         [Serializable] class TeamList { public string focus; public TeamData[] teams; }
 
         class Team
@@ -66,6 +76,9 @@ namespace BJKIT.BoardGame
         BoardCameraFit cameraFit;
         readonly Dictionary<string, Team> teams = new Dictionary<string, Team>();
         bool busy;
+        List<BoardNode> options;          // junction: the nodes waiting to be picked
+        BoardNode picked;
+        readonly List<Transform> highlights = new List<Transform>();
         public static bool Walking { get; private set; }     // a team is walking: the web build keeps the full frame rate
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -143,6 +156,128 @@ namespace BJKIT.BoardGame
             StartCoroutine(Walk(t, path, roll));
         }
 
+        /// Walk `steps` nodes. Wherever there is more than one way, highlight them and wait for Choose / Click.
+        [Preserve]
+        public void Move(string json)
+        {
+            MoveData move;
+            try { move = JsonUtility.FromJson<MoveData>(json); }
+            catch (Exception e) { Debug.LogWarning("[BoardTeams] bad Move json: " + e.Message); return; }
+            if (busy || !board || move == null || move.steps < 1 || !teams.TryGetValue(move.id ?? "", out var t) || !t.node) return;
+            StartCoroutine(MoveSteps(t, move.steps));
+        }
+
+        [Preserve]
+        public void Choose(string nodeId)
+        {
+            if (options != null) picked = options.FirstOrDefault(n => n.id == nodeId);
+        }
+
+        [Preserve]
+        public void Click(string xy)
+        {
+            var cam = Camera.main;
+            var parts = (xy ?? "").Split(',');
+            if (options == null || !cam || parts.Length != 2
+                || !float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float x)
+                || !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float y)) return;
+            var click = new Vector2(x * cam.aspect, 1f - y);          // both in view heights
+            float best = 0.09f;                                       // how near a node or its marker a click must be
+            for (int i = 0; i < options.Count; i++)
+                foreach (var at in new[] { Ground(options[i]), highlights[i * 2 + 1].position })
+                {
+                    var v = cam.WorldToViewportPoint(at);
+                    float d = Vector2.Distance(click, new Vector2(v.x * cam.aspect, v.y));
+                    if (v.z > 0f && d < best) { best = d; picked = options[i]; }
+                }
+        }
+
+        IEnumerator MoveSteps(Team t, int steps)
+        {
+            busy = true;
+            Walking = true;
+            t.moving = true;
+            t.offset = Vector3.zero;
+            FocusTeam(t.id);
+            for (int left = steps; left > 0; left--)
+            {
+                var next = board.NextSteps(t.node, t.from);
+                if (next.Count == 0) break;
+                var to = next[0];
+                if (next.Count > 1)
+                {
+                    FocusTeam(t.id);
+                    options = next;
+                    picked = null;
+                    Highlight(next);
+                    BoardTeamChoices(t.id, string.Join(",", next.Select(n => n.id + ":" + Arrow(t.node, n))), left);
+                    while (!picked) yield return null;
+                    to = picked;
+                    options = null;
+                    ClearHighlights();
+                    BoardTeamChoices(t.id, "", left);
+                    FocusTeam(t.id);
+                }
+                yield return Hop(t, to);
+                if (board.stopOnSpecial && to.type == NodeType.Special) break;
+            }
+            Arrive(t, steps);
+        }
+
+        // which way a node lies on screen, for the buttons on the control panel
+        static string Arrow(BoardNode from, BoardNode to)
+        {
+            var cam = Camera.main;
+            if (!cam) return "•";
+            Vector3 d = to.transform.position - from.transform.position;
+            float x = Vector3.Dot(d, Vector3.ProjectOnPlane(cam.transform.right, Vector3.up).normalized);
+            float y = Vector3.Dot(d, Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized);
+            int eighth = Mathf.RoundToInt(Mathf.Atan2(y, x) / (Mathf.PI / 4f));
+            return new[] { "→", "↗", "↑", "↖", "←", "↙", "↓", "↘" }[(eighth + 8) % 8];
+        }
+
+        // per option: a gold disc on the node and a gold diamond bobbing above it
+        void Highlight(List<BoardNode> nodes)
+        {
+            ClearHighlights();
+            foreach (var n in nodes)
+                foreach (var shape in new[] { PrimitiveType.Cylinder, PrimitiveType.Cube })
+                {
+                    var go = GameObject.CreatePrimitive(shape);
+                    Destroy(go.GetComponent<Collider>());
+                    go.transform.SetParent(transform, false);
+                    go.transform.position = n.transform.position;
+                    var mr = go.GetComponent<MeshRenderer>();
+                    if (board.specialMat) mr.sharedMaterial = board.specialMat;
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    highlights.Add(go.transform);
+                }
+        }
+
+        void ClearHighlights()
+        {
+            foreach (var h in highlights) Destroy(h.gameObject);
+            highlights.Clear();
+        }
+
+        void PulseHighlights()
+        {
+            if (options == null) return;
+            float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * 6f);
+            for (int i = 0; i < options.Count; i++)
+            {
+                var at = options[i].transform.position;
+                var disc = highlights[i * 2];
+                float wide = board.nodeDiameter * (1.05f + 0.35f * wave);
+                disc.position = at + Vector3.up * (board.tokenHeight + 0.15f);
+                disc.localScale = new Vector3(wide, 0.06f, wide);
+                var diamond = highlights[i * 2 + 1];
+                diamond.position = at + Vector3.up * (4f + 0.8f * wave);
+                diamond.rotation = Quaternion.Euler(45f, Time.time * 90f, 45f);
+                diamond.localScale = Vector3.one * 1.5f;
+            }
+        }
+
         // ---------------- walking ----------------
 
         IEnumerator Walk(Team t, List<BoardNode> path, int roll)
@@ -151,25 +286,30 @@ namespace BJKIT.BoardGame
             Walking = true;
             t.moving = true;
             t.offset = Vector3.zero;
-            var previous = t.node;
-            foreach (var next in path)
+            foreach (var next in path) yield return Hop(t, next);
+            Arrive(t, roll);
+        }
+
+        IEnumerator Hop(Team t, BoardNode next)
+        {
+            Vector3 a = t.basePos, b = Ground(next);
+            for (float k = 0f; k < 1f; k += Time.deltaTime / stepTime)
             {
-                Vector3 a = t.basePos, b = Ground(next);
-                for (float k = 0f; k < 1f; k += Time.deltaTime / stepTime)
-                {
-                    float e = k * k * (3f - 2f * k);
-                    Vector3 p = Vector3.Lerp(a, b, e);
-                    p.y = Mathf.Max(p.y, GroundY(p) + 0.7f) + Mathf.Sin(k * Mathf.PI) * hop;
-                    t.basePos = p;
-                    t.root.position = p;
-                    yield return null;
-                }
-                t.basePos = b;
-                t.root.position = b;
-                t.from = previous;
-                t.node = next;
-                previous = next;
+                float e = k * k * (3f - 2f * k);
+                Vector3 p = Vector3.Lerp(a, b, e);
+                p.y = Mathf.Max(p.y, GroundY(p) + 0.7f) + Mathf.Sin(k * Mathf.PI) * hop;
+                t.basePos = p;
+                t.root.position = p;
+                yield return null;
             }
+            t.basePos = b;
+            t.root.position = b;
+            t.from = t.node;
+            t.node = next;
+        }
+
+        void Arrive(Team t, int roll)
+        {
             t.moving = false;
             busy = false;
             Walking = false;
@@ -251,6 +391,7 @@ namespace BJKIT.BoardGame
 
         void LateUpdate()
         {
+            PulseHighlights();
             var cam = Camera.main;
             Vector3 right = Vector3.right, face = Vector3.forward;
             if (cam)
