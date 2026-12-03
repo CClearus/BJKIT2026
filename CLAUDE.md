@@ -217,6 +217,7 @@ Update it when a decision changes.
 **Since 2026-12-03 cboyfrontier.site runs the TEST FORK, not the main project** (the user's choice). The notes below about test1-6 describe the earlier main-project deploy.
 - Redeploy: `node deploy/stage-camp.js` in `test-fork/`, then Hostinger MCP `hosting_deploy` with `..\BJKIT2026-backups\fork-deploy.zip` (nodejs, other, server.js, Node 22). Env `DATA_DIR` = `.../cboyfrontier.site/forkdata` (the main project's old `campdata` is still there, untouched), `JUDGE_TMP` = `.../judgetmp`.
 - Online accounts: the 36 M.4 students plus 9 named test accounts (grade `Test`). Test accounts and the online admin password: `test-fork/TEST-ACCOUNTS.txt` (git-ignored). All progress was reset at deploy.
+- Test account passwords are 12 random characters in groups of 4 (2026-12-03); the M.4 ones are still 6 digits. To change the online roster: stage + deploy, then set env `SYNC_FILES=students.json` once and remove it again (done that way, progress is kept).
 - The fork now needs a login (or admin key) for `/api/run` and has `guard.js`; checked live (all accounts log in, both missions clear, `system()`/`fopen` refused).
 - Account, session and progress files of the fork are NOT committed to GitHub (the permission check refused it as student data); GitHub alone cannot rebuild the roster.
 - A separate Hostinger website (own folder, Node 22), not part of cpird2026.com. **Never write to cpird2026.com's files.**
