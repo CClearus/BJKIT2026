@@ -1,0 +1,10 @@
+{
+  "khrutha-a": {
+    "node": "n19",
+    "from": "n32"
+  },
+  "khrutha-b": {
+    "node": "n31",
+    "from": "n32"
+  }
+}
