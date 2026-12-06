@@ -12,9 +12,9 @@
   :root { --bg: #0e1b26; --panel: #1a2c38; --panel2: #213743; --line: #2f4553; --mute: #8aa2b2; --txt: #e8f0f6; --green: #1fff20; --green2: #00c74d; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { background: var(--bg); color: var(--txt); font: 600 14px 'Outfit', sans-serif; cursor: var(--cur-default, default); display: flex; flex-direction: column; overflow: hidden; }
+  body { background: var(--bg); color: var(--txt); font: 600 14px 'Outfit', sans-serif; cursor: var(--cur-arrow); display: flex; flex-direction: column; overflow: hidden; }
   button { font: inherit; color: inherit; cursor: var(--cur-pointer, pointer); border: 0; }
-  button:disabled { cursor: var(--cur-default, default); opacity: .5; }
+  button:disabled { cursor: var(--cur-arrow); opacity: .5; }
 
   header { height: 60px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 18px; background: var(--panel); box-shadow: 0 4px 12px rgba(0,0,0,.35); position: relative; z-index: 2; }
   .brand { font-weight: 800; font-size: 20px; letter-spacing: .5px; display: flex; align-items: center; gap: 8px; }
