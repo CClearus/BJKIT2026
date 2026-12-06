@@ -29,10 +29,16 @@ const clanIdOf = (teamId) => String(teamId || '').replace(/-[ab]$/, '');
 // Points for a mission (never shown per mission, only the clan's total).
 // Normal missions: points × the share of hidden tests passed in the clan's best Submit, rounded down
 // (every test counts the same: team tests and each player's own tests). 100% = full points + cleared.
-// Special missions are all-or-nothing: the first clan to clear one gets SPECIAL_FIRST, every later clan SPECIAL_LATER.
+// Special missions are all-or-nothing. The first team to clear one gets SPECIAL_FIRST and that starts the mission's clock:
+// what a later clear is worth falls in a straight line to SPECIAL_FLOOR after SPECIAL_DECAY_MS and stays there.
+// A team's points are fixed by WHEN it cleared; they never shrink afterwards.
 const POINTS = { 0: 0, 1: 5, 2: 20, 3: 30, 4: 60, 5: 120, 6: 200 };   // level 0 = example missions, no points
 const SPECIAL_FIRST = 50;
-const SPECIAL_LATER = 20;
+const SPECIAL_FLOOR = 25;
+const SPECIAL_DECAY_MS = 30 * 60 * 1000;
+// firstAt / at = ISO times of the first team's clear and this team's clear
+const specialPoints = (firstAt, at) => Math.round(SPECIAL_FIRST - (SPECIAL_FIRST - SPECIAL_FLOOR)
+  * Math.min(1, Math.max(0, Date.parse(at) - Date.parse(firstAt)) / SPECIAL_DECAY_MS));
 const HINTS_PER_CLAN = 3;
 // co-op: Player 1 / Player 2 boxes; solo: the one box. The 4D matrix mission (maze.js) keeps one box per player
 // per stage: p1s1 ... p2s9 (a player's own code only; the server never sends the partner's).
@@ -84,7 +90,7 @@ function teamOf(req) {
 }
 
 /* ---------- score ---------- */
-// Special missions: which clan cleared each one first.
+// Special missions: which team cleared each one first, and when.
 function firstClears(problems) {
   const out = {};
   for (const p of problems) {
@@ -94,7 +100,7 @@ function firstClears(problems) {
       const at = state[c.id] && state[c.id].solved[p.id];
       if (at && (!best || at < best.at)) best = { id: c.id, at };
     }
-    if (best) out[p.id] = best.id;
+    if (best) out[p.id] = best;
   }
   return out;
 }
@@ -104,7 +110,7 @@ function scoreOf(id, problems, firsts = firstClears(problems)) {
   let total = 0;
   for (const p of problems) {
     if (p.difficulty === 'special') {
-      if (s.solved[p.id]) total += firsts[p.id] === id ? SPECIAL_FIRST : SPECIAL_LATER;
+      if (s.solved[p.id]) total += specialPoints(firsts[p.id].at, s.solved[p.id]);
       continue;
     }
     const pts = POINTS[p.difficulty] || 0;
@@ -135,6 +141,67 @@ function addMoney(id, amount, problems) {
   s.moneyAdjust = (s.moneyAdjust || 0) + delta;
   persist('state');
   return moneyOf(id, problems);
+}
+
+/* ---------- inventory ---------- */
+// A team's bag: any number of entries { uid, name, kind: item|buff|debuff, desc, pic, qty, stats: [{name, value}],
+// expiresAt (ms, null = permanent) }. Only the admin puts things in (the item catalogue comes later); an entry whose time
+// has run out is dropped the next time anyone looks. The clock is wall time (it does not stop with the camp timer).
+const INV_KINDS = ['item', 'buff', 'debuff'];
+const INV_MAX = 60;
+const PIC_OK = /^uploads\/[0-9a-f]{32}\.(png|jpe?g|gif|webp)$/;
+function inventoryOf(id) {
+  const s = state[id];
+  if (!s || !s.inventory) return [];
+  const now = Date.now();
+  if (s.inventory.some((e) => e.expiresAt && e.expiresAt <= now)) { s.inventory = s.inventory.filter((e) => !e.expiresAt || e.expiresAt > now); persist('state'); }
+  return s.inventory;
+}
+// Checks one entry from the admin; returns { entry } or { error }. `minutes`: undefined = keep the time, '' / null = permanent.
+function cleanItem(raw, old) {
+  const r = raw || {}, str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  const name = str(r.name, 40);
+  if (!name) return { error: 'The item needs a name.' };
+  if (!INV_KINDS.includes(r.kind)) return { error: 'Kind must be item, buff or debuff.' };
+  const qty = Number(r.qty == null ? 1 : r.qty);
+  if (!Number.isInteger(qty) || qty < 1 || qty > 999) return { error: 'Quantity: a whole number from 1 to 999.' };
+  const pic = str(r.pic, 80);
+  if (pic && !PIC_OK.test(pic)) return { error: 'Picture: leave empty or use an uploaded picture path (uploads/…).' };
+  const stats = [];
+  for (const x of Array.isArray(r.stats) ? r.stats.slice(0, 10) : []) {
+    const n = str(x && x.name, 24), v = Number(x && x.value);
+    if (!n) continue;
+    if (!Number.isFinite(v) || Math.abs(v) > 1e6) return { error: `Stat “${n}” needs a number.` };
+    stats.push({ name: n, value: v });
+  }
+  let expiresAt = old ? old.expiresAt || null : null;
+  if (r.minutes !== undefined) {
+    if (r.minutes === '' || r.minutes === null) expiresAt = null;
+    else {
+      const m = Number(r.minutes);
+      if (!Number.isFinite(m) || m <= 0 || m > 1e5) return { error: 'Time: minutes above 0, or empty for no limit.' };
+      expiresAt = Date.now() + Math.round(m * 60000);
+    }
+  }
+  return { entry: { uid: old ? old.uid : Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, kind: r.kind, desc: str(r.desc, 400), pic, qty, stats, expiresAt } };
+}
+// Add (no uid) or change (uid) one entry. Returns { items } or { error }.
+function putItem(id, raw) {
+  const s = clanState(id), list = inventoryOf(id);
+  const old = raw && raw.uid ? list.find((e) => e.uid === raw.uid) : null;
+  if (raw && raw.uid && !old) return { error: 'That item is gone (it may have just run out).' };
+  if (!old && list.length >= INV_MAX) return { error: `The bag is full (${INV_MAX}).` };
+  const c = cleanItem(raw, old);
+  if (c.error) return c;
+  s.inventory = old ? list.map((e) => (e === old ? c.entry : e)) : [...list, c.entry];
+  persist('state');
+  return { items: s.inventory };
+}
+function removeItem(id, uid) {
+  const s = clanState(id), before = inventoryOf(id);
+  s.inventory = before.filter((e) => e.uid !== uid);
+  persist('state');
+  return { items: s.inventory, removed: before.length - s.inventory.length };
 }
 const better = (a, b) => !b || !b.total || a.passed / a.total >= b.passed / b.total;
 
@@ -261,7 +328,7 @@ function freeRole(id, pid, part) {
 /* ---------- what a clan member's browser needs ---------- */
 function stateFor(id, problems) {
   const firsts = firstClears(problems);
-  const firstClan = Object.fromEntries(Object.entries(firsts).map(([pid, t]) => [pid, clanIdOf(t)]));   // the pages show the first CLAN
+  const firstClan = Object.fromEntries(Object.entries(firsts).map(([pid, t]) => [pid, clanIdOf(t.id)]));   // the pages show the first CLAN
   if (!id) return { clan: null, firsts: firstClan };
   const s = clanState(id);
   const ids = new Set(problems.map((p) => p.id));
@@ -275,6 +342,7 @@ function stateFor(id, problems) {
     resetAt: s.resetAt || 0,
     started: Object.keys(code[id] || {}).filter((pid) => ids.has(pid)),
     hintsLeft: hintsLeft(id),
+    inventory: inventoryOf(id),
     revealed: Object.keys(s.revealed),
     firsts: firstClan,
   };
@@ -291,17 +359,17 @@ function leaderboard(problem, problems) {
     const su = (s.suites && s.suites[problem.id]) || {};
     let pct = best && best.total > 0 ? best.passed / best.total : 0;
     if (problem.difficulty === 'special') pct = s.solved[problem.id] ? 1 : 0;
-    const blocked = problem.mode === 'coop' && problem.engine !== 'maze'
+    const blocked = problem.mode === 'coop' && !problem.engine
       && ((su.p1 && su.p1.total > 0 && su.p1.passed < 1) || (su.p2 && su.p2.total > 0 && su.p2.passed < 1));
     if (blocked) pct = 0;
-    const pts = problem.difficulty === 'special' ? (s.solved[problem.id] ? (firsts[problem.id] === t.id ? SPECIAL_FIRST : SPECIAL_LATER) : 0)
+    const pts = problem.difficulty === 'special' ? (s.solved[problem.id] ? specialPoints(firsts[problem.id].at, s.solved[problem.id]) : 0)
       : s.solved[problem.id] ? (POINTS[problem.difficulty] || 0) : Math.floor(((POINTS[problem.difficulty] || 0) * (best ? best.passed : 0)) / ((best && best.total) || 1));
     const at = pct > 0 ? ((s.progressAt && s.progressAt[problem.id]) || s.solved[problem.id] || null) : null;
     return {
       id: t.id, clan: t.clan, team: t.team, name: t.name, thai: t.thai, color: t.color,
       pct, points: blocked ? 0 : pts, solved: !!s.solved[problem.id], at, blocked, order: i,
       team_tests: su.team || best || null, p1: su.p1 || null, p2: su.p2 || null,
-      stages: problem.engine === 'maze' ? Object.keys(su).filter((k) => /^s\d+$/.test(k)).length : undefined,
+      stages: problem.engine ? Object.keys(su).filter((k) => /^s\d+$/.test(k)).length : undefined,
     };
   });
   rows.sort((a, b) => (b.pct - a.pct) || (a.at && b.at ? (a.at < b.at ? -1 : a.at > b.at ? 1 : 0) : a.at ? -1 : b.at ? 1 : 0) || (a.order - b.order));
@@ -309,12 +377,24 @@ function leaderboard(problem, problems) {
   return rows;
 }
 
+// Cleared special missions, for the pop-up and the countdown above the mission's board node.
+function specialEvents(problems, now = Date.now()) {
+  const firsts = firstClears(problems);
+  return problems.filter((p) => firsts[p.id]).map((p) => ({
+    node: p.node || '',
+    seconds: Math.max(0, Math.ceil((Date.parse(firsts[p.id].at) + SPECIAL_DECAY_MS - now) / 1000)),
+    clears: TEAMS.filter((t) => state[t.id] && state[t.id].solved[p.id]).map((t) => ({
+      key: `${p.id}:${t.id}:${state[t.id].solved[p.id]}`, name: t.name, color: t.color, points: specialPoints(firsts[p.id].at, state[t.id].solved[p.id]),
+    })),
+  }));
+}
+
 /* ---------- admin ---------- */
 function overview(problems) {
   const firsts = firstClears(problems);
   const ids = new Set(problems.map((p) => p.id));
   return {
-    points: { ...POINTS, specialFirst: SPECIAL_FIRST, specialLater: SPECIAL_LATER },
+    points: { ...POINTS, specialFirst: SPECIAL_FIRST, specialFloor: SPECIAL_FLOOR, specialMinutes: SPECIAL_DECAY_MS / 60000 },
     hintsPerClan: HINTS_PER_CLAN,
     clans: TEAMS.map((c) => {
       const s = state[c.id] || blank();
@@ -324,7 +404,13 @@ function overview(problems) {
         money: moneyOf(c.id, problems, firsts),
         cleared: Object.keys(s.solved).filter((pid) => ids.has(pid)).length,
         hintsLeft: Math.max(0, HINTS_PER_CLAN - (s.hintsUsed || 0)),
-        firsts: Object.keys(firsts).filter((pid) => firsts[pid] === c.id),
+        inventory: inventoryOf(c.id),
+        // every mission the team has started or cleared: what the admin's team panel lists
+        missionList: problems.filter((p) => s.solved[p.id] || (s.progress[p.id] && s.progress[p.id].passed > 0)).map((p) => {
+          const g = s.progress[p.id] || {};
+          return { id: p.id, name: p.name, difficulty: p.difficulty, solved: !!s.solved[p.id], passed: g.passed || 0, total: g.total || 0 };
+        }),
+        firsts: Object.keys(firsts).filter((pid) => firsts[pid].id === c.id),
       };
     }),
     missions: problems.length,
@@ -350,6 +436,7 @@ function resetAll() {
 const resetAtOf = (id) => (state[id] && state[id].resetAt) || 0;
 
 module.exports = {
-  CLANS, TEAMS, CODE_SLOTS, load, clanOf, teamOf, recordSubmit, suitesOf, hintRevealed, useHint, hintsLeft, getCode, putCode, stateFor, leaderboard, overview, reset, resetAll, resetAtOf, addMoney,
+  specialPoints, specialEvents,
+  CLANS, TEAMS, CODE_SLOTS, load, clanOf, teamOf, recordSubmit, suitesOf, hintRevealed, useHint, hintsLeft, getCode, putCode, stateFor, leaderboard, overview, reset, resetAll, resetAtOf, addMoney, inventoryOf, putItem, removeItem,
   roleOf, rolesFor, touchRole, takeRole, leaveRole, freeRole,
 };

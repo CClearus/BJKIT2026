@@ -6,7 +6,9 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const FILE = path.join(__dirname, '..', 'data', 'problems', 'p4dmatrix.json');
+const FILE = (() => { const d = path.join(__dirname, '..', 'data', 'problems'), fs = require('fs');
+  const hit = fs.existsSync(d) && fs.readdirSync(d).find((n) => n.endsWith('.json') && fs.readFileSync(path.join(d, n), 'utf8').includes('"id": "p4dmatrix"'));
+  return path.join(d, hit || 'p4dmatrix.json'); })();
 
 const STORIES = [
   // 0 practice

@@ -1,0 +1,33 @@
+/* made by tools/make-cursors.py: edit that, not this file */
+:root {
+  --cur-arrow: url(/cursors/modest/arrow.png) 0 0, default;
+  --cur-pointer: url(/cursors/modest/pointer.png) 9 3, pointer;
+  --cur-text: url(/cursors/modest/text.png) 15 15, text;
+  --cur-no: url(/cursors/modest/no.png) 0 0, not-allowed;
+  --cur-help: url(/cursors/modest/help.png) 0 0, help;
+  --cur-move: url(/cursors/modest/move.png) 12 11, move;
+  --cur-col: url(/cursors/modest/col.png) 12 11, col-resize;
+  --cur-row: url(/cursors/modest/row.png) 12 11, row-resize;
+  --cur-nwse: url(/cursors/modest/nwse.png) 12 11, nwse-resize;
+  --cur-grab: url(/cursors/modest/grab.png) 12 11, grab;
+  --cur-grabbing: url(/cursors/modest/grabbing.png) 12 11, grabbing;
+}
+:root[data-cursor="lads"] {
+  --cur-arrow: url(/cursors/lads/arrow.png) 0 0, default;
+  --cur-pointer: url(/cursors/lads/pointer.png) 5 0, pointer;
+  --cur-text: url(/cursors/lads/text.png) 9 12, text;
+  --cur-no: url(/cursors/lads/no.png) 12 12, not-allowed;
+  --cur-help: url(/cursors/lads/help.png) 0 0, help;
+  --cur-move: url(/cursors/lads/move.png) 12 12, move;
+  --cur-col: url(/cursors/lads/col.png) 12 12, col-resize;
+  --cur-row: url(/cursors/lads/row.png) 12 12, row-resize;
+  --cur-nwse: url(/cursors/lads/nwse.png) 12 12, nwse-resize;
+  --cur-grab: url(/cursors/lads/grab.png) 12 12, grab;
+  --cur-grabbing: url(/cursors/lads/grabbing.png) 12 12, grabbing;
+}
+html { cursor: var(--cur-arrow); }
+a[href], button, select, summary, label[for], [role="button"],
+input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]) { cursor: var(--cur-pointer); }
+input, textarea, [contenteditable="true"], .CodeMirror .CodeMirror-lines { cursor: var(--cur-text); }
+.CodeMirror .CodeMirror-gutters, .CodeMirror .CodeMirror-scrollbar-filler { cursor: var(--cur-arrow); }
+button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: var(--cur-arrow); }

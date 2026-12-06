@@ -1,0 +1,65 @@
+{
+  "id": "p874013436b",
+  "number": "1",
+  "name": "TIKI TIKI",
+  "difficulty": "2",
+  "madeBy": [
+    {
+      "name": "วิศวกานต์",
+      "rank": ""
+    }
+  ],
+  "timeLimit": 1,
+  "memoryLimit": 256,
+  "statement": "<figure data-video=\"uploads/2e09f17746a16a40c96561e7ed290c8f.mp4\" data-sound=\"only\"></figure><p><br></p><p>เพ่วิศวกานต์กำลังหลงทางอยู่กลางทะเลทราย และต้องการส่งเสียงขอความช่วยเหลือจากลำโพงที่อยู่บนยอดสุดของต้นกระบองเพชร โดยจะเปิดเพลง Tiki Phonk ให้คนอื่นได้ยินและเข้ามาช่วยเหลือ</p><p>เพ่วิศวกานต์จะขึ้นไปบนยอดต้นกระบองเพชรที่สูง $h$ บล็อกด้วยบันไดลิง ซึ่งต้องขุด Deadbush เพื่อนำ Stick มาประกอบเป็นบันได</p><p>ในฐานะวิศวนิวเคลียร์วรินทร คุณต้องเขียนโค้ดหาว่าเพ่วิศวกานต์ต้องขุด Deadbush <b>อย่างน้อย</b>กี่ต้น จึงจะขึ้นไปเปิด Tiki Phonk ได้</p><p><b>โดย&nbsp;<br></b>- บันไดลิง 1 อัน ใช้ปีนได้สูง 1 บล็อก<br>- ประกอบบันไดได้ครั้งละ 3 อันเท่านั้น โดยใช้ Stick 7 แท่ง<br>- ถ้าคำนวณแล้วได้เป็นทศนิยม ให้ <b>ปัดขึ้น</b> เสมอ <b>คำตอบเป็นจำนวนเต็มเท่านั้น</b></p><div><table style=\"margin-left: auto; margin-right: auto\"><thead><tr><th>\n<b>ค่าความโชคดี</b>\n\n</th><th>Stick ที่ได้</th></tr></thead><tbody><tr><td>\n&nbsp;1 หน่วย\n\n</td><td>1 แท่ง</td></tr><tr><td>2&nbsp;\nหน่วย\n\n</td><td>2&nbsp;\nแท่ง\n\n</td></tr><tr><td>3&nbsp;\nหน่วย\n\n</td><td>3&nbsp;\nแท่ง\n\n</td></tr><tr><td>4&nbsp;\nหน่วย\n\n</td><td>4&nbsp;\nแท่ง\n\n</td></tr><tr><td>5&nbsp;\nหน่วย\n\n</td><td>5&nbsp;\nแท่ง</td></tr></tbody></table></div>",
+  "input": "<p><b>บรรทัดที่ 1:</b> จำนวนเต็ม h ความสูงของต้นกระบองเพชร<br><b>บรรทัดที่ 2:</b> จำนวนเต็ม l ค่าความโชคดีของเพ่วิศวกานต์</p>",
+  "output": "<p>จำนวนเต็ม 1 จำนวน คือจำนวน Deadbush ที่น้อยที่สุดที่ต้องขุด</p>",
+  "constraints": "<p>$1 \\le h \\le 500$&nbsp;<br>$1 \\le l \\le 5$</p>",
+  "hint": "",
+  "p1Hint": "",
+  "p2Hint": "",
+  "mode": "coop",
+  "shared": "",
+  "p1Task": "<p>รับค่า $h$ และ $l$ แล้วคำนวณว่าต้องใช้ <b>Stick ทั้งหมดกี่แท่ง</b> เพื่อประกอบบันไดให้พอปีนสูง $h$ บล็อก</p><br>",
+  "p2Task": "<p>ใช้ตัวแปร <code>sticks</code> และ <code>l</code> จาก Player 1<br>คำนวณว่าเพ่วิศวกานต์ต้องขุด Deadbush <b>อย่างน้อยกี่ต้น</b> จึงจะได้ Stick ครบ แล้วพิมพ์คำตอบ</p>",
+  "p1Starter": "#include <stdio.h>\n\nint main(void) {\n    // Player 1\n    \n",
+  "p2Starter": "    // Player 2\n    \n    return 0;\n}\n",
+  "p1Output": "<p><b>ไม่ต้องแสดงผล</b><br>เก็บค่าการคำนวณว่าต้อวใช้ stick ทั้งหมดไว้ในตัวแปร&nbsp;&nbsp;<code>sticks</code>\n\n</p>",
+  "p2Output": "<p><b>แสดงค่า</b>จำนวนเต็ม 1 จำนวน คือจำนวน Deadbush</p>",
+  "p1Samples": [
+    {
+      "input": "5\n2",
+      "output": "sticks = 14, l = 2"
+    }
+  ],
+  "p2Samples": [
+    {
+      "input": "sticks = 14, l = 2",
+      "output": "7"
+    }
+  ],
+  "p1TestHelper": "    printf(\"%d %d\\n\", sticks, l);\n    return 0;\n}\n",
+  "p2TestHelper": "#include <stdio.h>\n\nint main(void) {\n    int sticks, l;\n    scanf(\"%d %d\", &sticks, &l);\n",
+  "p1Solution": "#include <stdio.h>\n\nint main(void) {\n    int h, l;\n    scanf(\"%d %d\", &h, &l);\n    int sticks = (h + 2) / 3 * 7;\n",
+  "p2Solution": "    int bush = (sticks + l - 1) / l;\n    printf(\"%d\\n\", bush);\n    return 0;\n}\n",
+  "samples": [
+    {
+      "input": "5\n2",
+      "output": "7"
+    },
+    {
+      "input": "9\n5",
+      "output": "5"
+    }
+  ],
+  "createdAt": "2026-11-20T23:43:31.336Z",
+  "updatedAt": "2026-12-04T14:27:57.053Z",
+  "customScript": false,
+  "reviewedBy": [
+    {
+      "name": "นายอำเภอปูนปั้น",
+      "rank": ""
+    }
+  ],
+  "node": ""
+}

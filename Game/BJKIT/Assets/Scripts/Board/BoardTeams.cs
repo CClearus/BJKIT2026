@@ -41,6 +41,10 @@ namespace BJKIT.BoardGame
 
         [Serializable] class TeamData { public string id, label, color, node, from; }
         [Serializable] class MoveData { public string id; public int steps; }
+        [Serializable] class TimerData { public string node; public int seconds; }
+        [Serializable] class TimerList { public TimerData[] timers; }
+        readonly List<(BoardNode node, float end)> countdowns = new List<(BoardNode, float)>();
+        GUIStyle countdownStyle;
         [Serializable] class TeamList { public string focus; public TeamData[] teams; }
 
         class Team
@@ -129,6 +133,40 @@ namespace BJKIT.BoardGame
             if (!string.IsNullOrEmpty(list.focus)) FocusTeam(list.focus);
         }
 
+        /// Countdowns floating above nodes (a cleared Special mission): { timers: [{ node, seconds }] }, replaces all.
+        [Preserve]
+        public void SetTimers(string json)
+        {
+            TimerList list;
+            try { list = JsonUtility.FromJson<TimerList>(json); }
+            catch (Exception e) { Debug.LogWarning("[BoardTeams] bad SetTimers json: " + e.Message); return; }
+            if (!board) board = FindAnyObjectByType<Board>();
+            countdowns.Clear();
+            if (!board || list == null || list.timers == null) return;
+            foreach (var d in list.timers)
+            {
+                var node = board.Find(d.node);
+                if (node) countdowns.Add((node, Time.realtimeSinceStartup + d.seconds));
+            }
+        }
+
+        void DrawCountdowns()
+        {
+            var cam = Camera.main;
+            if (!cam || countdowns.Count == 0) return;
+            if (countdownStyle == null) countdownStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            countdownStyle.fontSize = Mathf.Max(14, Screen.height / 32);
+            countdownStyle.normal.textColor = new Color(1f, 0.82f, 0.25f);
+            foreach (var c in countdowns)
+            {
+                int left = Mathf.CeilToInt(c.end - Time.realtimeSinceStartup);
+                var at = cam.WorldToScreenPoint(c.node.transform.position + Vector3.up * 6f);
+                if (left <= 0 || at.z <= 0f) continue;
+                float w = countdownStyle.fontSize * 4.4f, h = countdownStyle.fontSize * 1.7f;
+                GUI.Box(new Rect(at.x - w * 0.5f, Screen.height - at.y - h, w, h), $"{left / 60:00}:{left % 60:00}", countdownStyle);
+            }
+        }
+
         [Preserve]
         public void FocusTeam(string id)
         {
@@ -184,7 +222,7 @@ namespace BJKIT.BoardGame
             var click = new Vector2(x * cam.aspect, 1f - y);          // both in view heights
             float best = 0.09f;                                       // how near a node or its marker a click must be
             for (int i = 0; i < options.Count; i++)
-                foreach (var at in new[] { Ground(options[i]), highlights[i * 2 + 1].position })
+                foreach (var at in new[] { Ground(options[i]), highlights[i].position })
                 {
                     var v = cam.WorldToViewportPoint(at);
                     float d = Vector2.Distance(click, new Vector2(v.x * cam.aspect, v.y));
@@ -236,22 +274,24 @@ namespace BJKIT.BoardGame
             return new[] { "→", "↗", "↑", "↖", "←", "↙", "↓", "↘" }[(eighth + 8) % 8];
         }
 
-        // per option: a gold disc on the node and a gold diamond bobbing above it
+        // per option: a spinning sight lying flat over the node (cream lines, dark outline, see-through middle)
+        static Sprite sight;
+
         void Highlight(List<BoardNode> nodes)
         {
             ClearHighlights();
+            if (!sight) sight = SightSprite();
             foreach (var n in nodes)
-                foreach (var shape in new[] { PrimitiveType.Cylinder, PrimitiveType.Cube })
-                {
-                    var go = GameObject.CreatePrimitive(shape);
-                    Destroy(go.GetComponent<Collider>());
-                    go.transform.SetParent(transform, false);
-                    go.transform.position = n.transform.position;
-                    var mr = go.GetComponent<MeshRenderer>();
-                    if (board.specialMat) mr.sharedMaterial = board.specialMat;
-                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    highlights.Add(go.transform);
-                }
+            {
+                var go = new GameObject("Sight " + n.id);
+                go.transform.SetParent(transform, false);
+                // above the tallest token (specials and the start are 1.3x)
+                go.transform.position = n.transform.position + Vector3.up * (board.tokenHeight * 1.3f + 0.35f);
+                var sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = sight;
+                sr.sortingOrder = 50;                  // under the team fans
+                highlights.Add(go.transform);
+            }
         }
 
         void ClearHighlights()
@@ -260,22 +300,43 @@ namespace BJKIT.BoardGame
             highlights.Clear();
         }
 
-        void PulseHighlights()
+        void SpinHighlights()
         {
             if (options == null) return;
-            float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * 6f);
             for (int i = 0; i < options.Count; i++)
             {
-                var at = options[i].transform.position;
-                var disc = highlights[i * 2];
-                float wide = board.nodeDiameter * (1.05f + 0.35f * wave);
-                disc.position = at + Vector3.up * (board.tokenHeight + 0.15f);
-                disc.localScale = new Vector3(wide, 0.06f, wide);
-                var diamond = highlights[i * 2 + 1];
-                diamond.position = at + Vector3.up * (4f + 0.8f * wave);
-                diamond.rotation = Quaternion.Euler(45f, Time.time * 90f, 45f);
-                diamond.localScale = Vector3.one * 1.5f;
+                var type = options[i].type;
+                float node = type == NodeType.Start ? board.specialDiameter * 1.25f
+                           : type == NodeType.Special ? board.specialDiameter : board.nodeDiameter;
+                highlights[i].rotation = Quaternion.Euler(90f, Time.time * 70f, 0f);
+                highlights[i].localScale = Vector3.one * (node * 1.55f);   // the sprite is 1 m wide
             }
+        }
+
+        // A ring broken at the diagonals + four points aiming inward: at a junction it is a choice of direction.
+        static Sprite SightSprite()
+        {
+            const int N = 256;
+            const float Edge = 0.045f, Pixel = 2f / N;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[N * N];
+            Color fill = new Color(1f, 0.95f, 0.82f), line = new Color(0.17f, 0.09f, 0.05f);
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float ax = Mathf.Abs((x + 0.5f) * Pixel - 1f), ay = Mathf.Abs((y + 0.5f) * Pixel - 1f);
+                    float u = Mathf.Max(ax, ay), v = Mathf.Min(ax, ay), r = Mathf.Sqrt(u * u + v * v);   // folded onto one arm
+                    float ring = Mathf.Max(Mathf.Abs(r - 0.7f) - 0.04f, (Mathf.Atan2(v, u) - 33f * Mathf.Deg2Rad) * r);
+                    float half = Mathf.Lerp(0.01f, 0.11f, Mathf.InverseLerp(0.42f, 0.95f, u));
+                    float point = Mathf.Max(v - half, 0.42f - u, u - 0.95f);
+                    float d = Mathf.Min(ring, point);
+                    Color c = Color.Lerp(line, fill, Mathf.Clamp01(0.5f - d / Pixel));
+                    c.a = Mathf.Clamp01(0.5f - (d - Edge) / Pixel);
+                    px[y * N + x] = c;
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N);
         }
 
         // ---------------- walking ----------------
@@ -391,7 +452,7 @@ namespace BJKIT.BoardGame
 
         void LateUpdate()
         {
-            PulseHighlights();
+            SpinHighlights();
             var cam = Camera.main;
             Vector3 right = Vector3.right, face = Vector3.forward;
             if (cam)
@@ -491,6 +552,14 @@ namespace BJKIT.BoardGame
             return Mathf.Min(Mathf.Max(qx, qy), 0f) + new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude - r;
         }
 
+        void OnGUI()
+        {
+            DrawCountdowns();
+#if UNITY_EDITOR
+            TestPanel();
+#endif
+        }
+
 #if UNITY_EDITOR
         // Editor Play mode has no website: a few buttons and a demo pair of teams so it can be tried there.
         IEnumerator DemoSetup()
@@ -504,17 +573,48 @@ namespace BJKIT.BoardGame
             }
         }
 
-        void OnGUI()
+        string testId = "khrutha-a";
+
+        // test panel (Play mode only): the same calls the website makes, so no web build is needed to try a change
+        void TestPanel()
         {
-            if (teams.Count == 0) return;
-            GUILayout.BeginArea(new Rect(10, 10, 160, 260));
-            foreach (var t in teams.Values)
+            if (!teams.TryGetValue(testId, out var t)) return;
+            GUILayout.BeginArea(new Rect(10, 10, 220, Screen.height - 20));
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label(testId + " on " + t.node.id + (options != null ? "  (pick a node)" : busy ? "  (walking)" : ""));
+            GUILayout.BeginHorizontal();
+            foreach (var id in teams.Keys) if (GUILayout.Button(id.EndsWith("-a") ? "Team A" : "Team B")) testId = id;
+            GUILayout.EndHorizontal();
+
+            GUI.enabled = !busy;
+            GUILayout.Label("Move this many steps:");
+            GUILayout.BeginHorizontal();
+            for (int n = 1; n <= 6; n++)
+                if (GUILayout.Button(n.ToString())) Move("{\"id\":\"" + testId + "\",\"steps\":" + n + "}");
+            GUILayout.EndHorizontal();
+            if (GUILayout.Button("Back to start") && board.startNode)
             {
-                if (GUILayout.Button("Roll " + t.id)) RollTeam(t.id);
-                if (GUILayout.Button("Follow " + t.id)) FocusTeam(t.id);
+                t.from = null;
+                t.node = board.startNode;
+                t.basePos = Ground(t.node);
+                t.offset = Vector3.zero;
             }
-            if (GUILayout.Button("Show all")) ShowAll("");
+            GUI.enabled = true;
+
+            if (options != null)
+                foreach (var n in options.ToList())
+                    if (GUILayout.Button(Arrow(t.node, n) + "  " + n.id)) Choose(n.id);
+            if (GUILayout.Button("Follow team")) FocusTeam(testId);
+            if (GUILayout.Button("Show whole board")) ShowAll("");
+            if (GUILayout.Button("Test 30:00 timer here")) SetTimers("{\"timers\":[{\"node\":\"" + t.node.id + "\",\"seconds\":1800}]}");
+            GUILayout.EndVertical();
             GUILayout.EndArea();
+
+            // clicking a sight in the Game view, like on the board window (the buttons above eat their own clicks)
+            var e = Event.current;
+            if (e.type == EventType.MouseDown && e.button == 0)
+                Click((e.mousePosition.x / Screen.width).ToString(CultureInfo.InvariantCulture) + "," +
+                      (e.mousePosition.y / Screen.height).ToString(CultureInfo.InvariantCulture));
         }
 #endif
     }

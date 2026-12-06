@@ -1,4 +1,5 @@
 /* Shared colors, fonts and base controls for every page. */
+@import url("cursor.css");   /* custom cursors */
 
 /* Formal Thai: TH SarabunPSK (SIPA national font). Used only for Thai characters,
    scaled up because its letters are drawn smaller than Latin fonts at the same size. */
@@ -136,10 +137,10 @@ select, button, input, .btn {
   font: inherit; border-radius: 8px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); padding: 6px 10px;
 }
-button, .btn, select { cursor: pointer; transition: border-color .15s, background-color .15s, transform .1s; }
+button, .btn, select { cursor: var(--cur-pointer); transition: border-color .15s, background-color .15s, transform .1s; }
 button:hover, .btn:hover, select:hover { border-color: var(--accent); }
 button:active, .btn:active { transform: scale(0.97); }
-button:disabled { opacity: .55; cursor: default; transform: none; }
+button:disabled { opacity: .55; cursor: var(--cur-arrow); transform: none; }
 .btn { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
 .btn.primary, button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
 .btn.danger, button.danger { color: var(--err); }

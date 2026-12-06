@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/js/cursor.js"></script>
+<script src="/js/click-fx.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.png">
+<title>Mission</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=Sarabun:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/theme.css">
+<script src="js/loader.js"></script>
+<link rel="stylesheet" href="css/paper.css">
+<style>
+  /* quest missions (quest.js): problem sheet | doodle + calculator + number answer */
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  [hidden] { display: none !important; }
+  .back-map { padding: 5px 11px; font-weight: 600; font-size: .88rem; }
+  .mission-name { margin: 0; min-width: 0; font: 700 1.05rem/1.3 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar .acc-out, .topbar .acc-clan { display: none; }
+  .clan-logo { flex: none; width: 44px; height: 44px; padding: 7px; border-radius: 11px; background: repeating-linear-gradient(135deg, rgba(255,255,255,.09) 0 2px, transparent 2px 7px), var(--clan); }
+  .stagenav { display: inline-flex; align-items: center; margin-left: 12px; }
+  .stagenav button { position: relative; width: 32px; height: 32px; margin-left: 22px; padding: 0; border-radius: 50%; border: 2px solid var(--text); background: transparent; font: 700 .9rem var(--font-mono); }
+  .stagenav button:first-child { margin-left: 0; }
+  .stagenav button ~ button::before { content: ""; position: absolute; right: 100%; top: 50%; width: 22px; height: 2px; background: var(--border); }
+  .stagenav button.done { border-color: var(--ok); color: var(--ok); }
+  .stagenav button.done + button::before { background: var(--ok); }
+  .stagenav button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .stagenav button.locked { opacity: .45; border-style: dashed; cursor: var(--cur-no); }
+
+  .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, var(--left, 46%)) 10px minmax(340px, 1fr); padding: 14px 16px 16px; }
+  .problem-pane { min-height: 0; overflow: auto; padding: 4px 6px 24px 0; }
+  .paper .p-meta { display: none; }   /* no time or memory limit: nothing is compiled */
+  .splitter { position: relative; touch-action: none; cursor: var(--cur-col); }
+  .splitter::after { content: ""; position: absolute; top: 30%; bottom: 30%; left: 3px; width: 4px; border-radius: 3px; background: var(--border); }
+  .splitter:hover::after { background: var(--accent); }
+
+  .side { min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: 12px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+  .box { --pc: var(--accent); flex: none; border: 1px solid var(--border); border-radius: 10px; background: var(--code-bg); overflow: hidden; }
+  .box.pl1 { --pc: var(--p1); } .box.pl2 { --pc: var(--p2); } .box.pl3 { --pc: var(--accent); }
+  .box-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 12px; background: color-mix(in srgb, var(--pc) 7%, var(--surface)); border-top: 3px solid var(--pc); font: 600 .84rem var(--font-ui); }
+  .box-head .name { color: var(--pc); }
+  .box-head .who { font-weight: 400; color: var(--muted); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .box-head .state { margin-left: auto; color: var(--muted); white-space: nowrap; }
+  .box-head .state.ok { color: var(--ok); }
+  .box-head button { padding: 2px 9px; font-size: .76rem; border-radius: 6px; background: transparent; }
+  .box-body { border-top: 1px solid var(--border); padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+
+  .tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+  .doodle { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .doodle-bar { display: flex; gap: 4px; }
+  .doodle-bar button { padding: 3px 10px; font-size: .8rem; }
+  .doodle-bar button[aria-pressed="true"] { border-color: var(--pc); color: var(--pc); }
+  .doodle canvas { display: block; width: 100%; aspect-ratio: 16 / 10; touch-action: none; color: var(--text); border: 1px dashed var(--border); border-radius: 8px; cursor: crosshair; }
+  .calc { flex: 0 0 196px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .calc input { grid-column: 1 / -1; width: 100%; padding: 8px 9px; text-align: right; font: 600 1rem var(--font-mono); color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; }
+  .calc button { padding: 8px 0; font: 600 .95rem var(--font-mono); }
+  .calc button.eq { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+  .answer { display: flex; gap: 8px; }
+  .answer input { flex: 1; min-width: 0; padding: 9px 12px; font: 600 1.15rem var(--font-mono); letter-spacing: .06em; color: var(--text); background: var(--surface-2); border: 2px solid var(--border); border-radius: 8px; }
+  .answer input:focus { outline: none; border-color: var(--pc); }
+  .answer button { background: var(--ok); border-color: var(--ok); color: var(--bg); font-weight: 600; white-space: nowrap; }
+  .answer button:disabled { background: var(--surface); color: var(--muted); border-color: var(--border); }
+  .note { margin: 0; font: .86rem/1.5 var(--font-ui); color: var(--muted); }
+  .note.err { color: var(--err); } .note.ok { color: var(--ok); font-weight: 600; }
+  #after { flex: none; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  #outro { width: 100%; padding: 12px 14px; border: 1px solid var(--ok); border-radius: 10px; }
+
+  /* choose Player 1 / Player 2: nothing else exists until both are taken */
+  .gate { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; text-align: center; }
+  .gate h2 { margin: 0; font: 700 1.5rem/1.3 var(--font-ui); }
+  .gate p { margin: 0; color: var(--muted); font-family: var(--font-ui); }
+  .seats { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 18px; }
+  .seat { --pc: var(--p1); width: min(300px, 80vw); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 18px; border: 2px solid color-mix(in srgb, var(--pc) 45%, var(--border)); border-radius: 16px; background: var(--surface); }
+  .seat.p2 { --pc: var(--p2); }
+  .seat.p3 { --pc: var(--accent); }
+  .seat.taken { border-color: var(--pc); }
+  .seat b { color: var(--pc); font: 700 1.35rem var(--font-ui); }
+  .seat span { font: .9rem var(--font-ui); color: var(--muted); }
+  .seat button { padding: 8px 26px; font-weight: 600; }
+  .seat button.take { background: var(--pc); border-color: var(--pc); color: var(--bg); }
+
+  /* debug: the admin playing alone (` opens the box) */
+  .debug-bar { display: flex; align-items: center; gap: 10px; padding: 6px 16px; font: 600 .84rem var(--font-ui); background: color-mix(in srgb, var(--warn) 18%, transparent); border-bottom: 1px solid var(--warn); }
+  .debug-bar button { padding: 3px 10px; font-size: .8rem; }
+  dialog { width: min(360px, 92vw); padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font-family: var(--font-ui); }
+  dialog::backdrop { background: rgba(0, 0, 0, .55); }
+  dialog h2 { margin: 0 0 4px; font-size: 1.05rem; }
+  dialog p { margin: 0 0 12px; font-size: .84rem; color: var(--muted); }
+  dialog label { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  dialog input[type="password"] { width: 100%; margin: 10px 0 4px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); }
+  dialog .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  dialog .row a { margin-right: auto; font-size: .84rem; }
+  #debug-err { margin: 0; min-height: 1.2em; color: var(--err); }
+
+  @media (max-width: 900px) {
+    html, body { height: auto; }
+    body { display: block; overflow: auto; }
+    .workspace { grid-template-columns: 1fr; gap: 14px; }
+    .splitter { display: none; }
+    .problem-pane { overflow: visible; padding: 0; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="btn back-map" id="back-map" href="./" title="Back to the problem map">← Map</a>
+  <h1 class="mission-name" id="mission-name"></h1>
+  <nav class="stagenav" id="stagenav" aria-label="Sub-problems"></nav>
+  <span class="spacer"></span>
+  <span id="account"></span>
+  <img class="clan-logo" id="clan-logo" alt="" hidden>
+</header>
+
+<div class="debug-bar" id="debug-bar" hidden><span id="debug-text"></span><span class="spacer"></span><button type="button" id="debug-switch">Switch</button><button type="button" id="debug-reset">Clear test answers</button><button type="button" id="debug-exit">Exit debug</button></div>
+<dialog id="debug-box">
+  <form id="debug-form">
+    <h2>Debug: play without a partner</h2>
+    <p>Every sub-problem is open and nothing counts for any team.</p>
+    <label><input type="radio" name="as" value="p1" checked> Player 1</label>
+    <label><input type="radio" name="as" value="p2"> Player 2</label>
+    <label><input type="radio" name="as" value="p3"> Player 3 (answers, no clues)</label>
+    <input type="password" id="debug-pass" placeholder="Admin password" autocomplete="current-password">
+    <p id="debug-err" aria-live="polite"></p>
+    <div class="row"><a id="debug-admin" href="admin.html">Edit in Admin</a><button type="button" id="debug-cancel">Cancel</button><button type="submit" class="primary">Start</button></div>
+  </form>
+</dialog>
+
+<section class="gate" id="gate" hidden>
+  <h2>เลือกว่าน้องจะเป็น Player ไหน</h2>
+  <p>โจทย์จะเปิดเมื่อมีคนครบทั้ง Player 1, Player 2 และ Player 3</p>
+  <div class="seats" id="seats"></div>
+  <p id="gate-note" aria-live="polite"></p>
+</section>
+
+<main class="workspace" id="workspace" hidden>
+  <section class="problem-pane" id="problem-pane">
+    <article class="paper" id="paper"></article>
+  </section>
+  <div class="splitter" id="split-v" role="separator" aria-orientation="vertical" aria-label="Resize panels"></div>
+  <section class="side" id="side">
+    <div class="box pl1" id="box-p1"></div>
+    <div class="box pl2" id="box-p2"></div>
+    <div class="box pl3" id="box-p3"></div>
+    <div id="after"><div id="outro" hidden></div><button type="button" class="primary" id="next" hidden>ข้อต่อไป →</button></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="js/output-match.js"></script>
+<script src="js/problem-view.js"></script>
+<script src="js/clan.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const PID = new URLSearchParams(location.hash.slice(1)).get('problem');
+const SEATS = ['p1', 'p2', 'p3'];
+const PART_NAME = { p1: 'Player 1', p2: 'Player 2', p3: 'Player 3' };
+const HOST = (() => { try { return window.parent !== window && window.parent.SubPage ? window.parent.SubPage : null; } catch { return null; } })();
+$('back-map').addEventListener('click', (e) => {
+  if (!HOST || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); HOST.close();
+});
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+const session = { get: (k) => { try { return sessionStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} } };
+let debug = SEATS.includes(session.get('questDebug')) ? session.get('questDebug') : '';   // '' | 'p1' | 'p2' | 'p3' (admin only: the server checks the password every time)
+const debugHeaders = () => (debug ? { 'X-Debug-Part': debug, 'X-Admin-Key': session.get('adminKey') } : {});
+const api = async (url, body) => {
+  const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', ...debugHeaders() }, body: JSON.stringify(body) } : { cache: 'no-store', headers: debugHeaders() });
+  let j = {}; try { j = await r.json(); } catch {}
+  return { r, j };
+};
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const button = (text, cls, onClick) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', onClick); return b; };
+
+Clan.requireLogin();
+Clan.mountAccount($('account'));
+let myClan = null;
+Clan.info().then((c) => {
+  myClan = c;
+  if (!c) return;
+  document.documentElement.style.setProperty('--clan', c.color);
+  const img = $('clan-logo'); img.src = Clan.logo(c.id); img.hidden = false;
+}).catch(() => {});
+Clan.onReset = () => location.reload();
+
+let view = null, cur = 1, sheetSig = '';
+const openAt = {};   // stage -> ms when my answer button opens again
+const stage = () => view && view.stages[cur - 1];
+
+/* ---------- doodle (kept per sub-problem, in this tab only) ---------- */
+function makeDoodle() {
+  const wrap = el('div', 'doodle'), bar = el('div', 'doodle-bar'), cv = el('canvas');
+  cv.width = 800; cv.height = 500; cv.setAttribute('aria-label', 'กระดาษวาดเขียน');
+  const g = cv.getContext('2d');
+  let erase = false, last = null, key = '';
+  const pen = button('✏️ ปากกา', '', () => setErase(false)), rubber = button('ยางลบ', '', () => setErase(true));
+  function setErase(v) { erase = v; pen.setAttribute('aria-pressed', String(!v)); rubber.setAttribute('aria-pressed', String(v)); }
+  const save = () => { if (key) try { sessionStorage.setItem(key, cv.toDataURL()); } catch {} };
+  bar.append(pen, rubber, button('ล้าง', '', () => { g.clearRect(0, 0, cv.width, cv.height); save(); }));
+  const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  function line(a, b) {
+    g.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+    g.strokeStyle = getComputedStyle(cv).color; g.lineWidth = erase ? 40 : 4; g.lineCap = g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0] + 0.01, b[1]); g.stroke();
+  }
+  cv.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); last = at(e); line(last, last); });
+  cv.addEventListener('pointermove', (e) => { if (!last) return; const p = at(e); line(last, p); last = p; });
+  for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { if (last) { last = null; save(); } });
+  setErase(false);
+  wrap.append(bar, cv);
+  wrap.load = (next) => {
+    if (next === key) return;
+    key = next;
+    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height);
+    const data = sessionStorage.getItem(key);
+    if (!data) return;
+    const img = new Image();
+    img.onload = () => { if (key === next) { g.globalCompositeOperation = 'source-over'; g.drawImage(img, 0, 0); } };
+    img.src = data;
+  };
+  return wrap;
+}
+
+/* ---------- calculator ---------- */
+function makeCalc() {
+  const wrap = el('div', 'calc'), screen = el('input');
+  screen.setAttribute('aria-label', 'เครื่องคิดเลข'); screen.autocomplete = 'off';
+  const equals = () => {
+    const text = screen.value.replace(/×/g, '*').replace(/÷/g, '/');
+    if (!text) return;
+    if (!/^[0-9+\-*/(). ]+$/.test(text) || /\/\/|\/\*|\*\*/.test(text)) { screen.value = 'Error'; return; }   // only plain arithmetic ever reaches Function
+    try { const v = Function(`"use strict";return (${text})`)(); screen.value = Number.isFinite(v) ? String(Math.round(v * 1e10) / 1e10) : 'Error'; }
+    catch { screen.value = 'Error'; }
+  };
+  screen.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); equals(); } });
+  wrap.appendChild(screen);
+  for (const k of ['C', '(', ')', '⌫', '7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', '0', '.', '=', '+']) {
+    wrap.appendChild(button(k, k === '=' ? 'eq' : '', () => {
+      if (screen.value === 'Error') screen.value = '';
+      if (k === 'C') screen.value = '';
+      else if (k === '⌫') screen.value = screen.value.slice(0, -1);
+      else if (k === '=') equals();
+      else screen.value += k;
+    }));
+  }
+  return wrap;
+}
+function makeTools() {
+  const tools = el('div', 'tools'), doodle = makeDoodle();
+  tools.append(doodle, makeCalc());
+  tools.load = (k) => doodle.load(k);
+  return tools;
+}
+
+/* ---------- the three player boxes ---------- */
+const box = {};
+for (const seat of SEATS) {
+  const root = $('box-' + seat), head = el('div', 'box-head'), body = el('div', 'box-body');
+  const who = el('span', 'who'), state = el('span', 'state');
+  const leave = button('Leave', '', () => { if (confirm('ออกจากที่นั่งนี้? โจทย์จะหยุดรอจนมีคนมาแทน')) takeSeat({ action: 'leave', seat }); });
+  const free = button('ปลดที่นั่ง', '', () => takeSeat({ action: 'free', seat }));
+  head.append(el('span', 'name', PART_NAME[seat]), who, state, free, leave);
+  const tools = makeTools(), note = el('p', 'note'); note.setAttribute('aria-live', 'polite');
+  body.append(tools);
+  root.append(head, body);
+  box[seat] = { root, who, state, leave, free, body, tools, note };
+}
+// only Player 3 has an answer box
+const answerRow = el('form', 'answer'), answerInput = el('input'), send = el('button', '', 'ส่งคำตอบ');
+answerInput.placeholder = 'คำตอบ (ตัวเลข)'; answerInput.inputMode = 'numeric'; answerInput.autocomplete = 'off'; answerInput.maxLength = 40;
+answerInput.setAttribute('aria-label', 'คำตอบ');
+answerRow.append(answerInput, send);
+answerRow.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+box.p3.body.append(answerRow, box.p3.note);
+
+async function takeSeat(body) {
+  const { r, j } = await api(`api/quest/${encodeURIComponent(PID)}/seat`, body);
+  if (!r.ok) toast(j.error || 'ทำไม่ได้');
+  await load();
+}
+function say(cls, text) { const n = box.p3.note; n.className = 'note ' + cls; n.textContent = text; }
+async function submit() {
+  if (send.disabled) return;
+  const n = cur, value = answerInput.value;
+  send.disabled = true;
+  let res;
+  try { res = await api(`api/quest/${encodeURIComponent(PID)}/answer`, { stage: n, answer: value }); }
+  catch { say('err', 'ติดต่อเซิร์ฟเวอร์ไม่ได้'); send.disabled = false; return; }
+  const { r, j } = res;
+  if (j.wait) openAt[n] = Date.now() + j.wait * 1000;
+  if (!r.ok) say('err', j.error || 'ส่งไม่ได้');
+  else if (!j.correct) say('err', 'ยังไม่ถูก ลองถามเพื่อนอีกรอบ ใครโกหกกันแน่');
+  else {
+    answerInput.value = ''; say('', '');
+    ClickFx.win(box.p3.root);
+    toast(j.cleared ? 'ผ่านครบทุกข้อแล้ว! 🎉' : `ผ่านข้อ ${n} แล้ว!`);
+  }
+  await load();
+}
+function tick() {
+  if (!view || !view.open || !view.mine.answerer) return;
+  const s = stage();
+  if (!s || s.locked) return;
+  const left = Math.ceil(((openAt[cur] || 0) - Date.now()) / 1000);
+  send.disabled = s.passed || view.timeUp || left > 0;
+  send.textContent = view.timeUp ? 'หมดเวลา' : left > 0 ? `รอ ${left} วิ` : 'ส่งคำตอบ';
+}
+setInterval(tick, 500);
+
+/* ---------- drawing the page ---------- */
+const iHold = (seat) => (seat === 'p3' ? view.mine.answerer : view.mine.part === seat);
+function renderGate() {
+  const seats = $('seats'); seats.textContent = '';
+  for (const seat of SEATS) {
+    const taken = view.seats[seat], mine = iHold(seat);
+    const card = el('div', `seat ${seat}${taken ? ' taken' : ''}`);
+    card.append(el('b', '', PART_NAME[seat]));
+    card.append(el('span', '', seat === 'p3' ? 'คนตอบ: ไม่เห็นคำใบ้ แต่ส่งคำตอบได้คนเดียว' : 'ฟังคำใบ้จาก' + (view.guards[seat] || 'ยาม')));
+    card.append(el('span', '', taken ? (mine ? 'น้องนั่งที่นี่แล้ว' : taken.name) : 'ยังว่าง'));
+    if (!taken) {
+      card.append(button('เลือก ' + PART_NAME[seat], 'take', () => takeSeat({ action: 'take', seat })));
+      if (seat === 'p3' && view.mine.part) {
+        card.append(button('ทีมมาแค่ 2 คน: รับเพิ่มอีกที่', '', () => {
+          if (confirm('ใช้เมื่อทีมมาแค่ 2 คนเท่านั้น น้องจะเห็นคำใบ้ของตัวเองและเป็นคนตอบด้วย ยืนยัน?')) takeSeat({ action: 'take', seat, double: true });
+        }));
+      }
+    } else if (mine) card.append(button('ลุกออก', '', () => takeSeat({ action: 'leave', seat })));
+    else if (taken.away) card.append(button(`ปลดที่นั่ง (หายไป ${taken.awayMin} นาที)`, '', () => takeSeat({ action: 'free', seat })));
+    seats.appendChild(card);
+  }
+  const seated = view.mine.part || view.mine.answerer;
+  $('gate-note').textContent = seated ? 'รอเพื่อนเลือกที่นั่งให้ครบ…' : '';
+}
+function renderNav() {
+  const nav = $('stagenav'); nav.textContent = '';
+  for (const s of view.stages) {
+    const b = button(String(s.n), (s.n === cur ? 'on ' : '') + (s.passed ? 'done ' : '') + (s.locked ? 'locked' : ''), () => {
+      if (s.locked) return toast(`ผ่านข้อ ${s.n - 1} ก่อน`);
+      go(s.n);
+    });
+    b.title = s.locked ? `ข้อ ${s.n}: ล็อกอยู่` : `ข้อ ${s.n}: ${s.title}`;
+    nav.appendChild(b);
+  }
+}
+function renderSheet() {
+  const s = stage(), part = view.mine.part;
+  const sig = JSON.stringify([cur, part, s.task]);
+  if (sig === sheetSig) return;
+  sheetSig = sig;
+  // the same Global / Player pill tabs as the other co-op problems; a player only gets their own
+  ProblemView.renderProblem($('paper'), {
+    id: PID, number: `${view.number}-${cur}`, name: view.name, difficulty: view.difficulty, mode: 'coop', customScript: true,
+    statement: (cur === 1 ? view.story + view.rules : '') + (s.title ? `<h3>${s.title}</h3>` : '') + s.story,
+    ...(part ? { [part + 'Task']: s.task } : {}),
+  }, { clan: myClan, hideViews: ['p1', 'p2'].filter((p) => p !== part) });
+}
+function renderBoxes() {
+  const s = stage(), { part, answerer } = view.mine;
+  Cursors.part(part);
+  const toolsIn = part || (answerer ? 'p3' : null);   // doodle and calculator sit in my own box
+  for (const seat of SEATS) {
+    const b = box[seat], mine = iHold(seat), taken = view.seats[seat];
+    b.who.textContent = taken ? '· ' + taken.name + (mine ? ' (น้อง)' : '') : '';
+    b.state.textContent = seat !== 'p3' ? '' : s.passed ? '✓ ตอบถูกแล้ว' : 'ยังไม่ได้ตอบ';
+    b.state.classList.toggle('ok', seat === 'p3' && s.passed);
+    b.leave.hidden = !mine || !!debug;
+    b.free.hidden = !!debug || mine || !(taken && taken.away);
+    b.tools.hidden = seat !== toolsIn;
+    if (seat === toolsIn) b.tools.load(`quest:${PID}:${view.me}:${cur}`);
+    b.body.hidden = !mine && !(seat === 'p3' && s.passed);
+  }
+  answerRow.hidden = !answerer || s.passed;
+  if (s.passed) say('ok', `คำตอบ: ${s.answer}`);
+  else if (box.p3.note.classList.contains('ok')) say('', '');
+  $('next').hidden = !(s.passed && cur < view.stageCount);
+  $('outro').hidden = !view.cleared;
+  if (view.cleared) $('outro').innerHTML = ProblemView.sanitize(view.outro);
+  tick();
+}
+function render() {
+  $('debug-bar').hidden = !debug;
+  $('debug-text').textContent = debug ? `DEBUG · ${PART_NAME[debug]} · nothing is recorded` : '';
+  $('mission-name').textContent = view.name;
+  document.title = view.name + ' · C Practice';
+  $('gate').hidden = view.open;
+  $('workspace').hidden = !view.open;
+  if (!view.open) { $('stagenav').textContent = ''; Cursors.part(view.mine.part); renderGate(); return; }
+  if (!stage() || stage().locked) cur = (view.stages.find((s) => !s.locked && !s.passed) || view.stages[0]).n;
+  renderNav(); renderSheet(); renderBoxes();
+}
+function go(n) {
+  cur = n;
+  answerInput.value = ''; say('', '');
+  render();
+}
+$('next').addEventListener('click', () => go(cur + 1));
+
+let seq = 0, shown = '';
+async function load() {
+  const mine = ++seq;
+  const { r, j } = await api('api/quest/' + encodeURIComponent(PID));
+  if (mine !== seq) return;
+  if (r.status === 401 && debug) { setDebug(''); return; }   // the password changed
+  if (!r.ok) { $('gate').hidden = false; $('seats').textContent = ''; $('gate-note').textContent = 'เปิดภารกิจนี้ไม่ได้ (' + (j.error || r.status) + ')'; return; }
+  for (const [n, s] of Object.entries(j.waits)) if (s) openAt[n] = Date.now() + s * 1000;
+  const first = !view || !view.open;
+  const { waits, ...rest } = j;
+  view = rest;
+  if (first && view.open) cur = (view.stages.find((s) => !s.locked && !s.passed) || view.stages[0]).n;
+  const sig = JSON.stringify(view);
+  if (sig === shown) return;
+  shown = sig;
+  render();
+}
+
+/* ---------- debug box: ` (outside text boxes) ---------- */
+function setDebug(as) {
+  debug = as; session.set('questDebug', as);
+  view = null; shown = ''; sheetSig = ''; cur = 1;
+  for (const k of Object.keys(openAt)) delete openAt[k];
+  answerInput.value = ''; say('', '');
+  $('debug-bar').hidden = !as;
+  $('workspace').hidden = $('gate').hidden = true;
+  return load();
+}
+function openDebug() {
+  $('debug-err').textContent = '';
+  $('debug-pass').value = session.get('adminKey');
+  $('debug-admin').href = 'admin.html' + (PID ? '#problem=' + encodeURIComponent(PID) : '');
+  $('debug-admin').target = HOST ? '_top' : '_self';
+  $('debug-box').showModal();
+}
+$('debug-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const as = new FormData(e.target).get('as'), pass = $('debug-pass').value;
+  let r;
+  try { r = await fetch('api/admin/check', { headers: { 'X-Admin-Key': pass } }); }
+  catch { $('debug-err').textContent = 'Server offline.'; return; }
+  if (!r.ok) { $('debug-err').textContent = 'Wrong admin password.'; return; }
+  session.set('adminKey', pass);
+  $('debug-box').close();
+  setDebug(as);
+});
+$('debug-cancel').addEventListener('click', () => $('debug-box').close());
+$('debug-switch').addEventListener('click', openDebug);
+$('debug-exit').addEventListener('click', () => setDebug(''));
+$('debug-reset').addEventListener('click', async () => {
+  await api(`api/quest/${encodeURIComponent(PID)}/answer`, { reset: true });
+  setDebug(debug);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === '`' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input[type="text"], input:not([type]), input[type="password"], textarea') && !$('debug-box').open) {
+    e.preventDefault(); openDebug();
+  }
+});
+$('split-v').addEventListener('pointerdown', (e) => {
+  const handle = $('split-v'), target = $('workspace'), r = target.getBoundingClientRect();
+  e.preventDefault(); handle.setPointerCapture(e.pointerId);
+  const move = (ev) => target.style.setProperty('--left', Math.min(68, Math.max(25, ((ev.clientX - r.left) / r.width) * 100)).toFixed(1) + '%');
+  const up = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); };
+  handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up);
+});
+
+if (PID) {
+  load();
+  setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 2500);
+}
+</script>
+<script src="js/leaderboard.js"></script>
+<script>Leaderboard.init({ getId: () => PID, title: () => (document.getElementById('mission-name') || {}).textContent || '' });</script>
+<script src="js/anti-copy.js"></script>
+<script src="js/proctor.js"></script>
+</body>
+</html>

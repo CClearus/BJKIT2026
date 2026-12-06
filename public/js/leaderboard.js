@@ -18,12 +18,13 @@ window.Leaderboard = (() => {
   .problem-pane.has-lb > .paper { margin-left: 0; }
   /* only the label inside is turned (180deg, so it reads bottom-to-top): the button itself is never transformed,
      so the site-wide button:active { transform: scale() } can't flip it while it is pressed */
-  .lb-tab { padding: 16px 0; width: 36px; border: 1px solid var(--border); border-right: 0; border-radius: 10px 0 0 10px; background: var(--surface-2);
-    color: var(--muted); font: 600 .84rem var(--font-ui, system-ui); letter-spacing: .04em; cursor: pointer; transition: background .15s, color .15s; }
-  .lb-tab span { display: block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; margin: 0 auto; }
+  .lb-tab { position: relative; display: flex; justify-content: center; padding: 16px 0; width: 36px; border: 1px solid var(--border); border-right: 0; border-radius: 10px 0 0 10px; background: var(--surface-2);
+    color: var(--muted); font: 600 .84rem var(--font-ui, system-ui); letter-spacing: .04em; cursor: var(--cur-pointer); transition: background .15s, color .15s; }
+  .lb-tab span { display: block; width: max-content; line-height: 1.2; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }   /* centred by the button's flex: Firefox ignored margin: 0 auto here */
   .lb-tab:hover { color: var(--text); border-color: var(--border); border-right: 0; }
   .lb-tab:active { transform: none; }
-  .lb-tab[aria-selected="true"] { background: var(--paper); color: var(--paper-text); margin-right: -1px; box-shadow: inset 3px 0 0 var(--accent); }
+  .lb-tab[aria-selected="true"] { background: var(--paper); color: var(--paper-text); width: 37px; margin-right: -1px; }   /* 1px wider: covers the sheet's border and keeps both left edges in line */
+  .lb-tab[aria-selected="true"]::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
   .lb-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 
   .lb-panel { background: var(--paper); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow);
@@ -51,7 +52,7 @@ window.Leaderboard = (() => {
   .lb-set em { font-style: normal; color: var(--paper-muted); font-size: .76rem; }
   /* the same symbol boxes as the Output panel */
   .lb-marks { display: inline-flex; flex-wrap: wrap; gap: 3px; font: 700 .74rem/1 var(--font-mono, monospace); }
-  .lb-marks span { --c: var(--muted); position: relative; cursor: help; display: inline-flex; align-items: center; justify-content: center;
+  .lb-marks span { --c: var(--muted); position: relative; cursor: var(--cur-help); display: inline-flex; align-items: center; justify-content: center;
     width: 1.45em; height: 1.6em; border-radius: 5px; color: var(--c);
     background: color-mix(in srgb, var(--c) 18%, transparent); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); }
   .lb-marks span:hover { box-shadow: 0 0 0 2px var(--c); }

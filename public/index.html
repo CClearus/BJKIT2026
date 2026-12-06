@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="/js/cursor.js"></script>
+<script src="/js/click-fx.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.png">
 <title>C Practice</title>
@@ -55,17 +57,66 @@
   :root[data-theme="dark"] .stat.score { --stat-c: #f6c445; }
   :root[data-theme="dark"] .stat.money { --stat-c: #86c96b; }
   .stat b.bump { animation: scoreBump .7s cubic-bezier(.2, .8, .2, 1); }
+
+  /* ---------- inventory: button in the top bar + a panel (grid left, picture and info right) ---------- */
+  .inv-btn { position: relative; width: 48px; height: 48px; display: grid; place-content: center; padding: 0; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: var(--cur-pointer); }
+  .inv-btn svg { width: 26px; height: 26px; }
+  .inv-btn b { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 1px 5px; border-radius: 99px; background: var(--accent, #2e7cf6); color: #fff; font: 700 .72rem var(--font-ui); text-align: center; }
+  .inv-back { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(0, 0, 0, .55); opacity: 0; transition: opacity .25s; }
+  .inv-back.show { opacity: 1; }
+  .inv-back[hidden] { display: none; }
+  .inv { width: min(960px, 94vw); height: min(540px, 88vh); display: grid; grid-template-columns: 1.35fr 1fr; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
+    /* grows out of the bag button it was opened from (--ox / --oy are set by the script) */
+    transform-origin: var(--ox, 100%) var(--oy, 0); transform: translate(0, -10px) scale(.2); clip-path: inset(0 0 70% 0 round 14px); opacity: 0;
+    transition: transform .42s cubic-bezier(.2, .85, .2, 1), clip-path .42s cubic-bezier(.2, .85, .2, 1), opacity .18s; }
+  .inv-back.show .inv { transform: none; clip-path: inset(0 round 14px); opacity: 1; }
+  .inv-grid { display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: min-content; gap: 8px; padding: 16px; overflow-y: auto; border-right: 1px solid var(--border); align-content: start; }
+  .slot { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border-radius: 8px; border: 2px solid var(--border); background: var(--surface-2); color: var(--text); font: 700 1.5rem var(--font-ui); cursor: var(--cur-pointer); overflow: hidden; }
+  .slot.empty { cursor: default; opacity: .35; border-style: dashed; }
+  .slot img { width: 100%; height: 100%; object-fit: contain; }
+  .slot { transition: border-color .15s, background-color .15s, transform .15s; }
+  .slot:not(.empty):hover { transform: translateY(-2px); }
+  .slot[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft, var(--surface-2)); }
+  .slot.buff { border-color: #2f855a; } .slot.debuff { border-color: #c53030; }
+  .slot .q { position: absolute; right: 4px; bottom: 2px; font: 700 .8rem var(--font-mono); text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface); }
+  .slot .t { position: absolute; left: 4px; top: 2px; font: 700 .68rem var(--font-mono); padding: 0 4px; border-radius: 4px; background: var(--surface); }
+  .inv-info { display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow-y: auto; }
+  .inv-pic { align-self: center; width: 45%; aspect-ratio: 3 / 4; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); font: 700 3rem var(--font-ui); overflow: hidden; }
+  .inv-pic img { width: 100%; height: 100%; object-fit: contain; }
+  .inv-info h2 { margin: 0; font: 700 1.3rem var(--font-ui); }
+  .inv-info .tag { align-self: flex-start; padding: 1px 10px; border-radius: 99px; font: 700 .75rem var(--font-ui); text-transform: uppercase; letter-spacing: .1em; border: 1px solid var(--border); }
+  .tag.buff { color: #2f855a; border-color: #2f855a; } .tag.debuff { color: #c53030; border-color: #c53030; }
+  .inv-info dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; font-variant-numeric: tabular-nums; }
+  .inv-info dd { margin: 0; font-weight: 700; text-align: right; }
+  .inv-info p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .inv-none { color: var(--muted); margin: auto; text-align: center; }
+  /* items land in their slots one after another (only while the panel opens), the info slides in when another item is picked */
+  .inv-grid.enter .slot { animation: slotIn .38s cubic-bezier(.2, .9, .3, 1.2) backwards; animation-delay: calc(var(--i) * 22ms + 160ms); }
+  @keyframes slotIn { from { opacity: 0; transform: translateY(-16px) scale(.6); } }
+  .inv-info.swap > * { animation: infoIn .3s cubic-bezier(.2, .85, .2, 1) backwards; }
+  .inv-info.swap > :nth-child(2) { animation-delay: 40ms; } .inv-info.swap > :nth-child(n+3) { animation-delay: 80ms; }
+  @keyframes infoIn { from { opacity: 0; transform: translateY(8px); } }
+  .inv-info.swap .inv-pic { animation-name: picIn; }
+  @keyframes picIn { from { opacity: 0; transform: scale(.88) rotate(-2deg); } }
+  @media (prefers-reduced-motion: reduce) { .inv, .inv-back { transition: none; } .inv-grid.enter .slot, .inv-info.swap > * { animation: none; } }
+  @media (max-width: 700px) { .inv { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } .inv-grid { border-right: 0; border-bottom: 1px solid var(--border); } }
   .tn-right { justify-self: end; display: flex; align-items: center; gap: 16px; min-width: 0; }
   /* the clan chip already shows the clan, so the account only needs the student's name */
   .tn-right:has(.clan-chip:not([hidden])) .acc-clan { display: none; }
-  /* the picture is the only thing shown: hover it for the name, click it for Log out */
+  /* the picture is the only thing shown: hover it for the name, click it for the menu (cursor, Log out) */
   .tn-right { position: relative; }
-  .tn-right .clan-chip { cursor: pointer; padding: 0; border: 0; background: none; border-radius: 0; }
+  .tn-right .clan-chip { cursor: var(--cur-pointer); padding: 0; border: 0; background: none; border-radius: 0; }
   .tn-right .acc-who { white-space: nowrap; }
-  .tn-right .acc-out {
-    position: absolute; top: 100%; right: 0; margin-top: 8px; z-index: 20; white-space: nowrap; display: none;
+  .tn-right .acc-out { display: none; }   /* Log out lives in the menu */
+  .me-menu {
+    position: absolute; top: 100%; right: 0; margin-top: 8px; z-index: 20; width: 220px; padding: 12px; display: none; gap: 10px;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
   }
-  .tn-right.open .acc-out { display: block; }
+  .tn-right.open .me-menu { display: grid; }
+  .me-menu fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; padding: 0; border: 0; }
+  .me-menu legend { padding: 0 0 6px; font: 600 .75rem var(--font-ui); color: var(--muted); }
+  .me-menu fieldset button { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; font-size: .8rem; }
+  .me-menu fieldset button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
   .clan-chip { padding: 5px; }
 
   /* the big countdown */
@@ -102,7 +153,8 @@
 
   /* the board game (Unity web build from Game/BJKIT, files in public/game/) */
   .map.has-board::after { display: none; }
-  #board-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  /* !important: Unity writes cursor: default onto its canvas */
+  #board-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: var(--cur-arrow) !important; }
   .board-load {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     width: min(320px, 70%); display: grid; gap: 8px; text-align: center;
@@ -346,9 +398,21 @@
     <b id="timer-left">--:--</b>
   </div>
   <div class="tn-right">
+    <button type="button" class="inv-btn" id="inv-btn" title="Inventory" aria-label="Inventory" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M8 7V5a4 4 0 0 1 8 0v2M5 7h14l1 13H4L5 7zM9 12h6v3H9z"/></svg>
+      <b id="inv-count" hidden>0</b>
+    </button>
     <div id="account" aria-label="Logged in as"></div>
     <div class="clan-chip" id="clan-chip" hidden>
       <img class="clan-logo" id="clan-logo" alt="">
+    </div>
+    <div class="me-menu" id="me-menu">
+      <fieldset>
+        <legend>Cursor</legend>
+        <button type="button" data-pack="modest"><img src="cursors/modest/arrow.png" alt="">Modest Dark</button>
+        <button type="button" data-pack="lads"><img src="cursors/lads/arrow.png" alt="">Lads Black</button>
+      </fieldset>
+      <button type="button" id="me-logout">Log out</button>
     </div>
   </div>
 </header>
@@ -377,8 +441,15 @@
   </aside>
 </div>
 
+<div class="inv-back" id="inv-back" hidden>
+  <div class="inv" id="inv-box" role="dialog" aria-modal="true" aria-label="Inventory">
+    <div class="inv-grid" id="inv-grid"></div>
+    <div class="inv-info" id="inv-info"></div>
+  </div>
+</div>
 <script src="js/problem-view.js"></script>
 <script src="js/clan.js"></script>
+<script src="js/special-watch.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -403,7 +474,13 @@ document.addEventListener('keydown', (e) => {
 {
   const box = document.querySelector('.tn-right');
   $('clan-chip').addEventListener('click', (e) => { e.stopPropagation(); box.classList.toggle('open'); });
-  document.addEventListener('click', (e) => { if (!box.contains(e.target) || e.target.closest('.acc-out')) box.classList.remove('open'); });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target)) box.classList.remove('open'); });
+  const picks = [...document.querySelectorAll('#me-menu [data-pack]')];
+  const mark = () => picks.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pack === Cursors.pack())));
+  picks.forEach((b) => b.addEventListener('click', () => { Cursors.use(b.dataset.pack); mark(); }));
+  addEventListener('storage', mark);
+  mark();
+  $('me-logout').addEventListener('click', () => Clan.logout());
 }
 const CLAN = Clan.id();
 let clan = null;    // { score, solved: Set, progress, started: Set }
@@ -449,7 +526,85 @@ async function loadClan() {
     firsts = s.firsts || {};
     clan = s.clan ? { ...s, solved: new Set(s.solved), started: new Set(s.started) } : null;
   } catch { clan = null; }
+  if (window.Inv) Inv.set(clan && clan.inventory);
 }
+
+/* ---------- inventory (the admin hands items out; timed ones count down and vanish) ---------- */
+window.Inv = (() => {
+  const back = $('inv-back'), grid = $('inv-grid'), info = $('inv-info'), btn = $('inv-btn');
+  let items = [], sel = null, tick = null, shown = null;
+  const left = (e) => (e.expiresAt ? Math.max(0, Math.ceil((e.expiresAt - Date.now()) / 1000)) : null);
+  const clock = (sec) => (sec == null ? 'No limit' : sec >= 3600 ? `${Math.floor(sec / 3600)}h ${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')}m` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
+  const mk = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+  const live = () => items.filter((e) => !e.expiresAt || e.expiresAt > Date.now());
+  function paint() {
+    const list = live();
+    if (sel && !list.some((e) => e.uid === sel)) sel = null;
+    sel = sel || (list[0] && list[0].uid) || null;
+    btn.hidden = !clan;
+    $('inv-count').hidden = !list.length; $('inv-count').textContent = list.length;
+    if (back.hidden) return;
+    grid.replaceChildren();
+    for (let i = 0; i < Math.max(20, list.length); i++) {
+      const e = list[i], b = mk('button', 'slot' + (e ? ' ' + e.kind : ' empty'));
+      b.type = 'button'; b.style.setProperty('--i', i);
+      if (e) {
+        b.setAttribute('aria-pressed', e.uid === sel); b.title = e.name;
+        if (e.pic) { const im = mk('img'); im.src = e.pic; im.alt = e.name; b.append(im); } else b.textContent = e.name.slice(0, 1).toUpperCase();
+        if (e.qty > 1) b.append(mk('span', 'q', '×' + e.qty));
+        if (e.expiresAt) { const t = mk('span', 't', clock(left(e))); t.dataset.uid = e.uid; b.append(t); }
+        b.onclick = () => { sel = e.uid; paint(); };
+      } else b.disabled = true;
+      grid.append(b);
+    }
+    info.replaceChildren();
+    info.classList.toggle('swap', shown !== sel); shown = sel;
+    const e = list.find((x) => x.uid === sel);
+    if (!e) { info.append(mk('p', 'inv-none', 'Nothing here yet.')); return; }
+    const pic = mk('div', 'inv-pic');
+    if (e.pic) { const im = mk('img'); im.src = e.pic; im.alt = ''; pic.append(im); } else pic.textContent = e.name.slice(0, 1).toUpperCase();
+    const dl = mk('dl');
+    for (const s of e.stats) dl.append(mk('dt', '', s.name), mk('dd', '', (s.value > 0 && e.kind !== 'item' ? '+' : '') + s.value));
+    const rest = mk('dd', '', clock(left(e))); rest.id = 'inv-left';
+    if (e.expiresAt) dl.append(mk('dt', '', 'Time left'), rest);
+    info.append(pic, mk('h2', '', e.name + (e.qty > 1 ? ` ×${e.qty}` : '')), mk('span', 'tag ' + e.kind, e.kind));
+    if (dl.children.length) info.append(dl);
+    if (e.desc) info.append(mk('p', '', e.desc));
+  }
+  function ticking() {   // only the clocks; a timed item that ran out drops off the grid
+    if (live().length !== items.length) { items = live(); paint(); return; }
+    for (const t of grid.querySelectorAll('.t')) { const e = items.find((x) => x.uid === t.dataset.uid); if (e) t.textContent = clock(left(e)); }
+    const e = items.find((x) => x.uid === sel), r = $('inv-left');
+    if (e && r) r.textContent = clock(left(e));
+  }
+  async function refresh() {   // repaint only when something changed: a repaint would replay the landing animation
+    const was = JSON.stringify(items);
+    try { items = (await Clan.state()).inventory || []; } catch {}
+    if (JSON.stringify(items) !== was) paint();
+  }
+  let hideTimer = null;
+  function open() {
+    clearTimeout(hideTimer);
+    const r = btn.getBoundingClientRect(), box = $('inv-box');   // the panel grows from the bag button
+    back.hidden = false; shown = null;
+    const b = box.getBoundingClientRect();
+    box.style.setProperty('--ox', Math.round(r.left + r.width / 2 - b.left) + 'px'); box.style.setProperty('--oy', Math.round(r.top + r.height / 2 - b.top) + 'px');
+    grid.classList.add('enter'); paint(); refresh();
+    void back.offsetWidth; back.classList.add('show');
+    setTimeout(() => grid.classList.remove('enter'), 1400);
+    tick = setInterval(ticking, 1000);
+  }
+  function close() {
+    clearInterval(tick); back.classList.remove('show');
+    hideTimer = setTimeout(() => { back.hidden = true; }, 450);
+  }
+  btn.onclick = open;
+  back.onclick = (e) => { if (e.target === back) close(); };
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && back.classList.contains('show')) close(); });
+  setInterval(() => { if (!document.hidden && (!back.hidden || !btn.hidden)) refresh(); }, 5000);
+  return { set(list) { items = list || []; paint(); } };
+})();
+
 // Top-right of the map: the clan's logo, name and score (the only place a score is shown).
 // Top-left: the clan's score and money (a number bumps when it changes).
 const shownStats = {};
@@ -905,6 +1060,9 @@ try { localStorage.removeItem('board:scale'); } catch {}
     } catch (e) { console.warn('team cards', e); }
   })();
 })();
+</script>
+<script>
+SpecialWatch.start({ timers: (json) => { try { window.boardGame?.SendMessage('BoardTeams', 'SetTimers', json); } catch {} } });
 </script>
 </body>
 </html>

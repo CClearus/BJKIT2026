@@ -16,7 +16,7 @@ namespace BJKIT.BoardGame
                  "but no 1s or 6s, so lucky/unlucky streaks matter about half as much. Use 1..6 for a normal d6.")]
         public int[] diceFaces = { 2, 3, 3, 4, 4, 5 };
         [Tooltip("Money one dice roll costs (camp money = clan score + admin adjustments).")]
-        [Min(0)] public int rollCost = 20;
+        [Min(0)] public int rollCost = 30;
         [Tooltip("Walking onto a yellow node ends the move there, so a special can never be skipped by the dice.")]
         public bool stopOnSpecial = true;
         [Tooltip("With steps left at a dead end, the pawn turns around and keeps walking.")]

@@ -6,5 +6,9 @@
   "khrutha-b": {
     "node": "n31",
     "from": "n32"
+  },
+  "erawan-a": {
+    "node": "n25",
+    "from": "n46"
   }
 }

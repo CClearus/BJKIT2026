@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/js/cursor.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.png">
+<title>Leaderboard</title>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/paper.css">
+<style>
+  /* the problem leaderboard's sheet and full-width bars, in the site's theme; team fans from leaderboard/ */
+  body { margin: 0; padding: 16px; box-sizing: border-box; min-height: 100vh; display: flex; background: var(--bg); }
+  main { --name: clamp(150px, 21vw, 280px); --pts: 4.5ch; --gap: 14px; --fan: 74px; flex: 1; display: flex; flex-direction: column; padding: 18px 24px;
+    background: var(--paper); color: var(--paper-text); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); font-family: var(--font-ui); }
+  .line { display: grid; grid-template-columns: var(--name) minmax(0, 1fr) var(--pts); gap: var(--gap); align-items: center; }
+  #axis { height: 24px; font: 700 .8rem var(--font-mono); color: var(--paper-muted); }
+  #axis div { grid-column: 2; position: relative; align-self: stretch; margin-right: var(--fan); }
+  #axis span { position: absolute; transform: translateX(-50%); }
+  #chart { position: relative; flex: 1; display: flex; flex-direction: column; }
+  #grid { position: absolute; top: 0; bottom: 0; left: calc(var(--name) + var(--gap)); right: calc(var(--pts) + var(--gap) + var(--fan)); }
+  #grid i { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--paper-rule); }
+  #rows { flex: 1; display: flex; flex-direction: column; gap: 6px; padding-top: 14px; }
+  #rows .line { flex: 1; min-height: 40px; }
+  .name { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-weight: 700; }
+  .side { padding: 0 7px; border-radius: 5px; font-size: .75rem; white-space: nowrap; background: var(--c); color: #111; }
+  .track { position: relative; align-self: stretch; }
+  .plot { position: absolute; inset: 0 var(--fan) 0 0; }
+  /* a smooth bar in the clan's colour with a faint pinstripe */
+  .fill { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 0 7px 7px 0; transition: width .6s cubic-bezier(.2,.7,.2,1);
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 2px, transparent 2px 8px),
+      linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, transparent), color-mix(in srgb, var(--c) 75%, transparent)); }
+  /* the team's own fan, as planted on the board, stands where its bar ends */
+  .fan { position: absolute; left: calc(100% - 6px); bottom: -3px; height: calc(100% + 20px); max-width: var(--fan); object-fit: contain; object-position: left bottom;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .35)); }
+  b.pts { text-align: right; font: 700 1.2rem var(--font-mono); font-variant-numeric: tabular-nums; }
+  @media (max-width: 560px) { main { --fan: 44px; --name: 120px; padding: 12px; } }
+  @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+</style>
+</head>
+<body>
+<main aria-label="Leaderboard">
+  <div class="line" id="axis" aria-hidden="true"><div></div></div>
+  <div id="chart"><div id="grid" aria-hidden="true"></div><div id="rows">Loading…</div></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let key = ''; try { key = sessionStorage.getItem('adminKey') || ''; } catch {}
+const rows = {};   // team id -> its line, kept so the bars slide instead of jumping
+let max = 0;
+
+function draw(teams) {
+  // gridline every 100; the scale starts at 500 and grows with the leader
+  const top = Math.max(500, Math.ceil(Math.max(...teams.map((t) => t.score)) / 100) * 100);
+  if (top !== max) {
+    max = top;
+    $('grid').innerHTML = $('axis').firstElementChild.innerHTML = '';
+    for (let v = 0; v <= max; v += 100) {
+      const rule = document.createElement('i'), label = document.createElement('span');
+      rule.style.left = label.style.left = `${(v / max) * 100}%`;
+      label.textContent = v;
+      $('grid').append(rule); $('axis').firstElementChild.append(label);
+    }
+  }
+  if (!Object.keys(rows).length) $('rows').textContent = '';
+  for (const t of [...teams].sort((a, b) => b.score - a.score)) {
+    let line = rows[t.id];
+    if (!line) {
+      line = rows[t.id] = document.createElement('div');
+      line.className = 'line'; line.style.setProperty('--c', t.color);
+      line.innerHTML = '<span class="name"><span></span><span class="side"></span></span><span class="track"><span class="plot"><span class="fill" style="width:0"><img class="fan" alt=""></span></span></span><b class="pts"></b>';
+      line.querySelector('.name > span').textContent = t.name.split(' · ')[0];
+      line.querySelector('.fan').src = `leaderboard/${t.id}.png`;
+      line.querySelector('.side').textContent = `Team ${t.team.toUpperCase()}`;
+    }
+    $('rows').append(line);
+    const fill = line.querySelector('.fill');
+    fill.style.width = `${(t.score / max) * 100}%`;
+    line.querySelector('.pts').textContent = t.score;
+  }
+}
+
+async function load() {
+  const r = await fetch('api/admin/clans', { headers: { 'X-Admin-Key': key }, cache: 'no-store' }).catch(() => null);
+  if (r && r.status === 401) { $('rows').innerHTML = '<p>Log in on the <a href="admin.html">Admin page</a> first, then press “Leaderboard” there.</p>'; return; }
+  if (r && r.ok) draw((await r.json()).clans);
+  else if (!max) $('rows').textContent = 'Could not reach the server.';
+}
+load(); setInterval(() => { if (!document.hidden) load(); }, 5000);
+</script>
+</body>
+</html>

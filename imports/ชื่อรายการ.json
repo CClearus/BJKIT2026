@@ -1,0 +1,50 @@
+{
+  "id": "p22bdc66576",
+  "number": "1",
+  "name": "ชื่อรายการ",
+  "difficulty": "special",
+  "madeBy": [
+    {
+      "name": "สถาปัตยแอล",
+      "rank": ""
+    }
+  ],
+  "timeLimit": 1,
+  "memoryLimit": 256,
+  "statement": "<div>น้อง ๆ ได้เจอร้าน HardwareStore แห่งหนึ่ง จึงเข้าไปถามหาชิ้นส่วนประกอบรางรถไฟเจ้าของร้านบอกว่า \"มีสิ! แต่เรามีแค่ตะปูรางรถไฟ ส่วนชิ้นอื่นเพิ่งมีคนมาเหมาซื้อจนหมดสต็อกเมื่ออาทิตย์ที่แล้ว ของยังไม่มาส่งเลยน่ะสิ \"น้อง ๆ อยากซื้อตะปูรางรถไฟ แต่ดันราคาแพง ต่อรองอยู่พักใหญ่ก็ยังตกลงกันไม่ได้สุดท้ายเจ้าของร้านก็ยื่นข้อเสนอ \"เอางี้ไหม ป้ายร้านฉันเก่ามากแล้ว ไม่ค่อยได้ดูแลเลย พวกเธอทำป้ายใหม่ให้ฉันหน่อยสิ แล้วฉันจะให้ตะปูรางรถไฟเป็นการแลกเปลี่ยน\" น้อง ๆ จึงตกลงทำป้ายใหม่เพื่อแลกกับตะปูรางรถไฟ</div><div><br></div><div><b>ข้อนี้เป็นโจทย์ระดับ 1 ดาว</b></div>",
+  "input": "<div>ไม่มี Input</div>",
+  "output": "<div>ป้ายใหม่มี 2 บรรทัด เขียนว่าอะไร อ่านโจทย์เอาเอง&nbsp;แบร่ แบร่</div><div><img src=\"uploads/8b3e24df100abbaf09d01f812233b00b.jpg\" alt=\"\" style=\"width: 44.6%; display: block; margin-left: 0px; margin-right: auto\"><br></div>",
+  "constraints": "<div><ul><li>โจทย์ข้อนี้มี test case เดียว</li><li>ไม่มี Input</li><li>ตัวพิมพ์เล็ก-ใหญ่ ช่องว่าง และขีด (-) ต้องตรงทุกตัว</li></ul></div>",
+  "hint": "Format<br><div>-------------</div><div>&nbsp; by&nbsp;</div>",
+  "p1Hint": "H-------S----",
+  "p2Hint": "รายการแข่งนี้มีรชื่อว่า",
+  "mode": "coop",
+  "shared": "",
+  "p1Task": "<div><b>บรรทัดที่ 1 ของป้าย:</b> เป็นคำภาษาอังกฤษ 2 คำ</div><div>-------------</div><div>เขียนแบบ <strong>PascalCase</strong></div><div>พิมพ์เสร็จแล้วต้องขึ้นบรรทัดใหม่</div>",
+  "p2Task": "<div><b>บรรทัดที่ 2 ของป้าย:</b> ใครเป็นคนทำป้าย ขึ้นต้นด้วยช่องว่าง 2 ช่อง แล้วเขียนตามรูปแบบนี้</div><div>&nbsp; by -·--- ---------</div><div><br></div><div>คำแรก: เดี๋ยวค่อยใส่ ตอนนี้ยังคิดไม่ออก ถ้าผู้ทานมาตรวจแล้วเห็นว่าลืมเขียนให้บอกด้วย</div><div>คำที่สอง: คำภาษาอังกฤษที่แปลว่า \"ดินแดนบุกเบิก\" เติม s ตัวพิมพ์เล็กทั้งหมด</div>",
+  "p1Starter": "#include <stdio.h>\n\nint main(void) {\n    // Player 1\n    \n",
+  "p2Starter": "    // Player 2\n    \n    return 0;\n}\n",
+  "p1Output": "<div>แสดงข้อความบรรทัดที่ 1</div>",
+  "p2Output": "<div>แสดงข้อความบรรทัดที่ 2</div>",
+  "p1Samples": [],
+  "p2Samples": [],
+  "p1TestHelper": "    return 0;\n}\n",
+  "p2TestHelper": "#include <stdio.h>\n\nint main(void) {\n",
+  "p1Solution": "#include <stdio.h>\n\nint main(void) {\n    printf(\"HardwareStore\\n\");\n",
+  "p2Solution": "    printf(\"  by C-boy frontiers\\n\");\n    return 0;\n}\n",
+  "samples": [],
+  "createdAt": "2026-11-20T15:26:45.651Z",
+  "updatedAt": "2026-12-04T13:59:48.757Z",
+  "reviewedBy": [
+    {
+      "name": "นายอำเภอปูนปั้น",
+      "rank": ""
+    },
+    {
+      "name": "Artist",
+      "rank": ""
+    }
+  ],
+  "customScript": false,
+  "node": ""
+}

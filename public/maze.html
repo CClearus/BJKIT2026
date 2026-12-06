@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="/js/cursor.js"></script>
+<script src="/js/click-fx.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.png">
 <title>4D matrix</title>
@@ -26,7 +28,7 @@
   .sync.saving .dot { background: var(--lv3); }
   .sync.offline .dot { background: var(--err); }
   .hint-count {
-    display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; cursor: default;
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; cursor: var(--cur-arrow);
     font: 600 .85rem var(--font-ui); border: 1px solid color-mix(in srgb, var(--lv3) 45%, var(--border));
     background: color-mix(in srgb, var(--lv3) 10%, transparent);
   }
@@ -46,7 +48,7 @@
   .empty { max-width: 520px; margin: 12vh auto; text-align: center; color: var(--muted); }
   .empty h2 { color: var(--text); margin: 0 0 6px; }
 
-  .splitter { position: relative; touch-action: none; cursor: col-resize; }
+  .splitter { position: relative; touch-action: none; cursor: var(--cur-col); }
   .splitter::after { content: ""; position: absolute; top: 30%; bottom: 30%; left: 3px; width: 4px; border-radius: 3px; background: var(--border); transition: background .15s; }
   .splitter:hover::after, .splitter.dragging::after { background: var(--accent); }
 
@@ -72,7 +74,7 @@
   .box-head:hover { background: color-mix(in srgb, var(--pc) 13%, var(--surface)); }
   .box-toggle {
     flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 7px 0 7px 12px;
-    border: 0; border-radius: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer;
+    border: 0; border-radius: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: var(--cur-pointer);
   }
   .box-toggle:active { transform: none; }
   .box-head .chev { display: inline-block; width: 1em; color: var(--muted); transition: transform .18s; }
@@ -80,7 +82,7 @@
   /* each player's own test results, e.g. PPFX, at the right of their header */
   .pmarks { display: flex; gap: 2px; font: 700 .78rem/1 var(--font-mono); }
   .pmarks span {
-    --c: var(--muted); position: relative; cursor: help;
+    --c: var(--muted); position: relative; cursor: var(--cur-help);
     display: inline-flex; align-items: center; justify-content: center; width: 1.35em; height: 1.5em; border-radius: 4px;
     color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
     animation: markIn .2s ease-out backwards;
@@ -136,7 +138,7 @@
   .judge-marks { display: flex; flex-wrap: wrap; gap: 3px; font: 700 1.25rem/1 var(--font-mono); margin-bottom: 12px; padding-bottom: 26px; }
   .judge-marks span {
     --c: var(--muted);
-    position: relative; cursor: help;
+    position: relative; cursor: var(--cur-help);
     display: inline-flex; align-items: center; justify-content: center; width: 1.45em; height: 1.6em; border-radius: 5px;
     color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent);
     opacity: 0; transform: translateY(5px) scale(.9); animation: markIn .22s ease-out forwards;
@@ -262,7 +264,7 @@
   .stagenav button.done { border-color: var(--ok); color: var(--ok); }
   .stagenav button.done + button::before { background: var(--ok); }
   .stagenav button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-  .stagenav button.locked { opacity: .45; border-style: dashed; cursor: not-allowed; }
+  .stagenav button.locked { opacity: .45; border-style: dashed; cursor: var(--cur-no); }
   .floorwrap { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 16px; padding: 12px 12px 4px; }
   .ob-code { margin: 0; padding: 10px 12px; max-height: 40vh; overflow: auto; font: 13px/1.55 var(--font-mono); white-space: pre; color: var(--text); background: var(--code-bg); }
   canvas#floor { max-width: 100%; }
@@ -284,7 +286,7 @@
   .lines.over { color: var(--err); }
   .fake { margin: 0; padding: 12px; min-height: 96px; font: 13px/1.6 var(--font-mono); color: var(--muted); }
   .box[hidden] { display: none; }
-  .code-toolbar button[disabled] { opacity: .5; cursor: not-allowed; }
+  .code-toolbar button[disabled] { opacity: .5; cursor: var(--cur-no); }
 </style>
 </head>
 <body>
@@ -508,6 +510,7 @@ async function useHint(scope) {
 /* ================= boxes on the right ================= */
 function renderBoxes() {
   const role = view.role;
+  Cursors.part(role);
   const me$ = $('box-me');
   me$.hidden = !role;
   me$.classList.toggle('pl1', role === 'p1'); me$.classList.toggle('pl2', role === 'p2');
@@ -660,7 +663,7 @@ async function run(submit) {
     setVerdict(j.outcome === 'win' ? (j.submitted ? 'Accepted' : 'Both escaped') : 'Not yet', j.outcome === 'win');
     if (submit) {
       await loadView(true);
-      if (j.stageCleared) { toast(j.cleared ? 'Mission cleared! 🎉' : `Stage ${cur} cleared! +20% for your clan 🎉`); }
+      if (j.stageCleared) { ClickFx.win($('box-out')); toast(j.cleared ? 'Mission cleared! 🎉' : `Stage ${cur} cleared! +20% for your clan 🎉`); }
       renderNav();
     }
   } catch { showResult('<p class="banner err">Could not reach the server.</p>'); }

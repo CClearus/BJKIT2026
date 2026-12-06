@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="/js/cursor.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.png">
 <title>Board control</title>
@@ -30,7 +31,7 @@
   .who h2 { margin: 0; font: 700 1.35rem var(--font-ui); }
   .who p { margin: 0; }
   #odds { margin-top: 24px; }
-  #odds summary { min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; }
+  #odds summary { min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: var(--cur-pointer); }
   #odds summary::before { content: '+'; width: 1ch; }
   #odds[open] summary::before { content: '−'; }
   .faces { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; }
@@ -42,6 +43,12 @@
   #move div { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
   #move button { min-width: 72px; min-height: 64px; font-size: 1.8rem; }
   .roll { min-height: 72px; font-size: 1.25rem; }
+  .members { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+  .members li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--muted); box-sizing: border-box; }
+  .on .dot { border-color: var(--ok); background: var(--ok); }
+  .status { margin-left: auto; color: var(--muted); font-size: .85rem; }
+  .on .status { color: var(--ok); }
   .box { padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
   dl { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0; font-variant-numeric: tabular-nums; }
   dt { color: var(--muted); }
@@ -50,6 +57,50 @@
   .money { display: flex; flex-wrap: wrap; gap: 8px; }
   .money input { width: 120px; min-height: 44px; font-variant-numeric: tabular-nums; }
   .money .take { margin-left: auto; color: var(--err); }
+  /* the team desk: controls left, the bag and the missions right */
+  main.wide { max-width: 1120px; }
+  #one.desk { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
+  #one.desk > .col { display: grid; gap: 16px; min-width: 0; }
+  #one.desk > .act { grid-column: 1 / -1; }
+  @media (max-width: 860px) { #one.desk { grid-template-columns: 1fr; } }
+  .box h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 12px; font: 700 1rem var(--font-ui); }
+  .box h3 small { color: var(--muted); font-weight: 400; }
+  /* the bag: the same 5-wide grid the students see */
+  .bag { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .aslot { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border-radius: 10px; border: 2px solid var(--border); background: var(--surface-2); color: var(--text); font: 700 1.4rem var(--font-ui); overflow: hidden; }
+  .aslot img { width: 100%; height: 100%; object-fit: contain; }
+  .aslot.buff { border-color: var(--ok); } .aslot.debuff { border-color: var(--err); }
+  .aslot[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft, var(--surface-2)); box-shadow: 0 0 0 2px var(--accent); }
+  .aslot.add { border-style: dashed; color: var(--muted); font-size: 1.8rem; }
+  .aslot.free { border-style: dashed; opacity: .35; cursor: default; }
+  .aslot .q { position: absolute; right: 5px; bottom: 2px; font: 700 .78rem var(--font-mono); }
+  .aslot .t { position: absolute; left: 4px; top: 3px; padding: 0 4px; border-radius: 4px; background: var(--surface); font: 700 .66rem var(--font-mono); color: var(--muted); }
+  .hint { margin: 12px 0 0; color: var(--muted); }
+  .inv-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .inv-form label, .inv-form .lab { margin: 0; font-weight: 400; font-size: .85rem; color: var(--muted); }
+  .inv-form input, .inv-form textarea { display: block; width: 100%; min-height: 40px; margin-top: 2px; box-sizing: border-box; }
+  .inv-form textarea { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; font: inherit; }
+  .inv-form .wide { grid-column: 1 / -1; }
+  .inv-form .row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+  .inv-form .row .take { margin-left: auto; }
+  .kinds { display: flex; gap: 0; margin-top: 2px; }
+  .kinds button { flex: 1; min-height: 40px; border-radius: 0; }
+  .kinds button:first-child { border-radius: 8px 0 0 8px; } .kinds button:last-child { border-radius: 0 8px 8px 0; }
+  .kinds button[aria-pressed="true"] { background: var(--accent); color: #1d1d1f; border-color: var(--accent); }
+  .stat-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px 44px; gap: 6px; margin-top: 6px; }
+  .stat-row input { margin: 0; }
+  .pic-row { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+  .pic-row img, .pic-row .none { width: 44px; height: 44px; flex: none; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+  .pic-row input[type=file] { margin: 0; min-height: 40px; }
+  /* missions the team started: name, bar, passed of total */
+  .ledger { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 340px; overflow-y: auto; }
+  .ledger li { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+  .ledger li::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: color-mix(in srgb, var(--ok) 22%, transparent); }
+  .ledger li.done::before { background: color-mix(in srgb, var(--ok) 34%, transparent); }
+  .ledger li > * { position: relative; }
+  .ledger .n { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .ledger .v { font: 700 .85rem var(--font-mono); white-space: nowrap; }
+  .ledger .done .v { color: var(--ok); }
   .msg { margin: 8px 0 0; min-height: 1.5em; color: var(--err); }
   @media (max-width: 560px) {
     #teams { gap: 8px; }
@@ -77,6 +128,7 @@
   </form>
 </details></main>
 <script src="js/dice.js"></script>
+<script src="js/special-watch.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const channel = new BroadcastChannel('bjkit-board');   // board-view.html listens
@@ -88,7 +140,7 @@ let key = ''; try { key = sessionStorage.getItem('adminKey') || ''; } catch {}
 $('open').onclick = () => { const w = window.open('', 'bjkit-board', 'popup,width=1280,height=760'); if (!w) return; if (!w.location.pathname.endsWith('board-view.html')) w.location = new URL('board-view.html', location.href); w.focus(); };
 $('all').onclick = () => select('');
 
-let selected = '', stats = {};   // the team whose panel is open ('' = all teams); score and money per team id
+let selected = '', stats = {}, members = {};   // the team whose panel is open ('' = all teams); score and money per team id
 // zoom the board window to a team and open its panel; localStorage so a board opened afterwards starts there too
 function select(id) {
   selected = id;
@@ -164,7 +216,7 @@ function render() {
   const list = $('teams'), one = $('one');
   const team = data.teams.find((t) => t.id === selected);
   const focused = document.activeElement && document.activeElement.dataset.k;
-  list.hidden = !!team; one.hidden = !team;
+  list.hidden = !!team; one.hidden = !team; one.classList.toggle('desk', !!team); document.querySelector('main').classList.toggle('wide', !!team);
   list.textContent = ''; one.textContent = '';
   if (!team) {
     for (const c of data.clans) for (const t of data.teams.filter((x) => x.clan === c.id)) {
@@ -189,9 +241,27 @@ function render() {
     for (const [label, value] of [['On the board', place(team)], ['Money', s.money], ['Points', s.score], ['Missions cleared', s.cleared], ['Hints left', s.hintsLeft], ['Last roll', lastRoll[team.id] ?? '–']]) facts.append(el('dt', '', label), el('dd', '', value ?? '…'));
     const dice = button(!boardOpen() ? 'Open the board window to roll' : board.moving ? 'A team is moving…' : 'Roll the dice', () => roll(team, c), 'act primary roll'); dice.dataset.k = 'roll';
     dice.disabled = !boardOpen() || !!board.moving;
-    one.append(back, who, dice, zoom, facts, moneyBox(team, c, s.money));
+    const left = el('div', 'col'), right = el('div', 'col');
+    left.append(who, dice, zoom, facts, moneyBox(team, c, s.money), membersBox(team));
+    right.append(inventoryBox(team, c), missionsBox(team));
+    one.append(back, left, right);
   }
   if (focused) document.querySelector(`[data-k="${focused}"]`)?.focus();
+}
+
+// who is in the team and whether their browser is talking to the server right now
+function membersBox(team) {
+  const box = el('div', 'box'), list = el('ul', 'members');
+  const mine = members[team.id] || [];
+  box.append(el('strong', '', `Members · ${mine.filter((m) => m.online).length} of ${mine.length} online`), list);
+  for (const m of mine) {
+    const row = el('li', m.online ? 'on' : '');
+    const status = m.online === undefined ? 'Restart the server' : m.online ? (m.mission ? `Online · on “${m.mission}”` : 'Online')
+      : m.minutesAgo ? `Offline · seen ${m.minutesAgo} min ago` : 'Offline';
+    row.append(el('span', 'dot'), el('span', '', `${m.name} (${m.username})`), el('span', 'status', status));
+    list.append(row);
+  }
+  return box;
 }
 
 // Give and Take away are far apart, and both ask first with the team's name and the new total
@@ -220,6 +290,125 @@ function moneyBox(team, c, now) {
   form.append(label, row, msg);
   return form;
 }
+
+// Inventory: the same grid the students see. Click an item to change it, the dashed + to add one.
+// "Time limit" counts from the moment you press Save. The draft survives the 3 s refresh.
+let draft = null;   // { team, open, uid, name, kind, qty, minutes, pic, stats[{name,value}], desc }
+const blankDraft = (team, open) => ({ team, open: !!open, uid: '', name: '', kind: 'item', qty: '1', minutes: '', pic: '', stats: [], desc: '' });
+const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function inventoryBox(team, c) {
+  const items = (stats[team.id] || {}).inventory || [];
+  if (!draft || draft.team !== team.id) draft = blankDraft(team.id);
+  if (draft.uid && !items.some((x) => x.uid === draft.uid)) draft = blankDraft(team.id);   // it ran out or was removed
+  const box = el('div', 'box'), msg = el('p', 'msg'); msg.setAttribute('role', 'alert');
+  const head = el('h3', '', 'Inventory'); head.append(el('small', '', `${items.length} item${items.length === 1 ? '' : 's'}`));
+  box.append(head);
+  const bag = el('div', 'bag');
+  for (let i = 0; i < Math.max(15, items.length + 1); i++) {
+    const it = items[i];
+    const b = button('', null, 'aslot' + (it ? ' ' + it.kind : i === items.length ? ' add' : ' free'));
+    if (it) {
+      b.title = it.name; b.setAttribute('aria-pressed', it.uid === draft.uid);
+      if (it.pic) { const im = el('img'); im.src = it.pic; im.alt = it.name; b.append(im); } else b.textContent = it.name.slice(0, 1).toUpperCase();
+      if (it.qty > 1) b.append(el('span', 'q', '×' + it.qty));
+      if (it.expiresAt) b.append(el('span', 't', 'till ' + hhmm(it.expiresAt)));
+      b.onclick = () => { draft = { team: team.id, open: true, uid: it.uid, name: it.name, kind: it.kind, qty: String(it.qty), minutes: '', pic: it.pic, stats: it.stats.map((x) => ({ ...x })), desc: it.desc }; render(); };
+    } else if (i === items.length) {
+      b.textContent = '+'; b.title = 'Add an item'; b.setAttribute('aria-label', 'Add an item');
+      b.onclick = () => { draft = blankDraft(team.id, true); render(); };
+    } else b.disabled = true;
+    bag.append(b);
+  }
+  box.append(bag);
+  if (!draft.open) { box.append(el('p', 'hint', items.length ? 'Pick an item to change it, or press + to add one.' : 'The bag is empty. Press + to add an item.')); return box; }
+
+  const post = async (what, body) => {
+    const r = await fetch(`api/admin/clans/${team.id}/${what}`, { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    msg.textContent = r && r.ok ? '' : j.error || 'Could not reach the server.';
+    return r && r.ok;
+  };
+  const old = items.find((x) => x.uid === draft.uid);
+  const form = el('form', 'inv-form');
+  form.onsubmit = (e) => e.preventDefault();
+  const field = (label, name, cls, attrs) => {
+    const l = el('label', cls || '', label), i = el('input'); Object.assign(i, attrs || {});
+    i.value = draft[name]; i.oninput = () => { draft[name] = i.value; };
+    l.append(i); form.append(l); return i;
+  };
+  const nameIn = field('Name', 'name', 'wide');
+  const kindBox = el('div', 'wide'); kindBox.append(el('span', 'lab', 'Kind'));
+  const kinds = el('div', 'kinds');
+  for (const k of ['item', 'buff', 'debuff']) kinds.append(button(k, () => { draft.kind = k; render(); }, '')), kinds.lastChild.setAttribute('aria-pressed', draft.kind === k);
+  kindBox.append(kinds); form.append(kindBox);
+  field('Quantity', 'qty', '', { inputMode: 'numeric' });
+  field(old && old.expiresAt ? `Time limit, minutes (now ends ${hhmm(old.expiresAt)}; 0 = none)` : 'Time limit, minutes', 'minutes', '', { inputMode: 'decimal', placeholder: old ? 'keep' : 'no limit' });
+  // picture: thumbnail + upload
+  const pl = el('div', 'wide'); pl.append(el('span', 'lab', 'Picture'));
+  const pr = el('div', 'pic-row');
+  if (draft.pic) { const im = el('img'); im.src = draft.pic; im.alt = ''; pr.append(im); } else pr.append(el('span', 'none'));
+  const file = el('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/gif,image/webp';
+  file.onchange = async () => {
+    const f = file.files[0]; if (!f) return;
+    const r = await fetch('api/upload', { method: 'POST', headers: { 'X-Admin-Key': key }, body: f }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (r && r.ok) { draft.pic = j.url; render(); } else msg.textContent = j.error || 'Upload failed.';
+  };
+  pr.append(file);
+  if (draft.pic) pr.append(button('Clear', () => { draft.pic = ''; render(); }, 'act'));
+  pl.append(pr); form.append(pl);
+  // stats: one row each
+  const sl = el('div', 'wide'); sl.append(el('span', 'lab', 'Stats (what a buff or debuff changes)'));
+  draft.stats.forEach((x, n) => {
+    const row = el('div', 'stat-row'), a = el('input'), v = el('input');
+    a.placeholder = 'Name, e.g. Luck'; a.value = x.name; a.oninput = () => { x.name = a.value; };
+    v.placeholder = '+/- number'; v.inputMode = 'decimal'; v.value = x.value; v.oninput = () => { x.value = v.value; };
+    const del = button('×', () => { draft.stats.splice(n, 1); render(); }, 'act'); del.setAttribute('aria-label', 'Remove this stat');
+    row.append(a, v, del); sl.append(row);
+  });
+  sl.append(button('+ Add a stat', () => { draft.stats.push({ name: '', value: '' }); render(); }, 'act'));
+  form.append(sl);
+  const dl = el('label', 'wide', 'Description (students read this)'), ds = el('textarea'); ds.rows = 2; ds.value = draft.desc; ds.oninput = () => { draft.desc = ds.value; };
+  dl.append(ds); form.append(dl);
+  const row = el('div', 'row');
+  const save = button(old ? 'Save changes' : 'Add to inventory', async () => {
+    const item = { uid: draft.uid || undefined, name: draft.name, kind: draft.kind, qty: draft.qty.trim() === '' ? 1 : Number(draft.qty), pic: draft.pic,
+      stats: draft.stats.filter((x) => x.name.trim() !== '').map((x) => ({ name: x.name, value: Number(x.value) })), desc: draft.desc };
+    const m = draft.minutes.trim();
+    if (!old) item.minutes = m === '' || Number(m) === 0 ? null : Number(m);
+    else if (m !== '') item.minutes = Number(m) === 0 ? null : Number(m);
+    save.disabled = true;
+    if (await post('inventory', { item })) { draft = blankDraft(team.id); await load(); render(); }
+    save.disabled = false;
+  }, 'act primary');
+  row.append(save, button('Cancel', () => { draft = blankDraft(team.id); render(); }, 'act'));
+  if (old) row.append(button('Remove', async () => {
+    if (!confirm(`Remove “${old.name}” from ${c.name} · Team ${team.team}?`)) return;
+    if (await post('inventory/remove', { uid: old.uid })) { draft = blankDraft(team.id); await load(); render(); }
+  }, 'act take'));
+  form.append(row);
+  box.append(form, msg);
+  setTimeout(() => { if (!old && draft.open && !draft.name && document.activeElement === document.body) nameIn.focus(); }, 0);
+  return box;
+}
+
+// the missions this team started or cleared, with how far they got
+function missionsBox(team) {
+  const list = [...((stats[team.id] || {}).missionList || [])].sort((a, b) => (b.solved - a.solved) || (b.passed / (b.total || 1) - a.passed / (a.total || 1)));
+  const box = el('div', 'box'), head = el('h3', '', 'Missions');
+  head.append(el('small', '', `${list.filter((m) => m.solved).length} cleared · ${list.length} started`));
+  box.append(head);
+  if (!list.length) { box.append(el('p', 'hint', 'Nothing started yet.')); return box; }
+  const ul = el('ul', 'ledger');
+  for (const m of list) {
+    const li = el('li', m.solved ? 'done' : ''), pct = m.solved ? 100 : m.total ? Math.round((100 * m.passed) / m.total) : 0;
+    li.style.setProperty('--p', pct + '%');
+    li.append(el('span', 'n', m.name), el('span', 'v', m.solved ? '✓ cleared' : `${m.passed}/${m.total} tests`));
+    ul.append(li);
+  }
+  box.append(ul);
+  return box;
+}
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected && !document.querySelector('dialog[open]')) { const id = selected; select(''); $('teams').querySelector(`[data-k="${id}"]`)?.focus(); } });
 let shown = '';
 async function load() {
@@ -230,12 +419,14 @@ async function load() {
   if (!r.ok || !o.ok) { $('teams').textContent = 'The server is out of date: restart it.'; return; }
   const next = await r.json(), overview = await o.json();
   stats = Object.fromEntries(overview.clans.map((x) => [x.id, x]));
-  const now = JSON.stringify([next, stats]);
+  members = overview.members || {};
+  const now = JSON.stringify([next, stats, members]);
   if (now === shown) return;   // unchanged: don't rebuild buttons under the mouse
   shown = now; data = next; render();
 }
 try { localStorage.removeItem('bjkitFocus'); } catch {}
 load(); setInterval(() => { if (!document.hidden) load(); }, 3000);
+SpecialWatch.start({ headers: { 'X-Admin-Key': key }, sound: false });   // the board window plays the boom
 </script>
 </body>
 </html>

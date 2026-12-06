@@ -1,0 +1,72 @@
+{
+  "createdAt": "2026-12-05T01:33:46.559Z",
+  "number": "1",
+  "name": "โทรเลขเพี้ยน",
+  "difficulty": "1",
+  "madeBy": [],
+  "reviewedBy": [],
+  "timeLimit": 1,
+  "memoryLimit": 256,
+  "statement": "<p>สายโทรเลขของเมืองโดนพายุทรายซัดจนเพี้ยน ข้อความที่ส่งมาถึงนายอำเภอปูนปั้นจึงกลายเป็นตัวอักษรอ่านไม่รู้เรื่อง ข้อความมีทั้งหมด 4 ตัวอักษร น้องต้องถอดรหัสให้นายอำเภอ</p><p><b>วิธีถอดรหัส</b> (นับตัวแรกเป็นตำแหน่งที่ 1)</p><ul><li>ตำแหน่ง<b>คี่</b> (ตัวที่ 1 และ 3) เลื่อน<b>ไปข้างหน้า</b> 2 ตำแหน่ง</li><li>ตำแหน่ง<b>คู่</b> (ตัวที่ 2 และ 4) เลื่อน<b>ถอยหลัง</b> 2 ตำแหน่ง</li></ul><p>การเลื่อนใช้ลำดับตาม<b>รหัส ASCII</b> ไม่มีการวนกลับไปต้นหรือท้ายตัวอักษร เช่น ถอยจาก <code>b</code> 2 ตำแหน่งจะได้ <code>`</code></p><table style=\"margin-left: auto; margin-right: auto\"><thead><tr><th>ตัวอักษร</th><th>_</th><th>`</th><th>a</th><th>b</th><th>c</th><th>…</th><th>y</th><th>z</th><th>{</th><th>|</th></tr></thead><tbody><tr><td>รหัส ASCII</td><td>95</td><td>96</td><td>97</td><td>98</td><td>99</td><td>…</td><td>121</td><td>122</td><td>123</td><td>124</td></tr></tbody></table><p>เช่น รับ <code>a b c d</code> จะได้ <code>c`eb</code> (a→c, b→`, c→e, d→b)</p>",
+  "input": "<p>มี 4 บรรทัด บรรทัดละ 1 ตัวอักษร (รับทีละตัว ไม่ใช่ข้อความติดกัน)</p>",
+  "output": "<p>ตัวอักษรที่ถอดรหัสแล้ว 4 ตัว พิมพ์ติดกันในบรรทัดเดียว ไม่มีช่องว่าง</p>",
+  "constraints": "<p>ตัวอักษรที่รับเข้ามาเป็นตัวพิมพ์เล็กภาษาอังกฤษ a ถึง z</p>",
+  "hint": "<p>ตัวแปรชนิด <code>char</code> เก็บเป็นตัวเลขรหัส ASCII จึงบวกลบได้เลย แล้วพิมพ์ด้วย <code>%c</code></p>",
+  "p1Hint": "<p>กด Enter ก็นับเป็นตัวอักษรหนึ่งตัว ลองเว้นวรรคหน้า <code>%c</code> แบบนี้ <code>\" %c\"</code></p><p>ตัวแปร <code>char</code> บวกเลขได้เลย แล้วเก็บกลับลงตัวเดิม</p>",
+  "p2Hint": "<p>ใช้ <code>- 2</code> กับ <code>c2</code> และ <code>c4</code> เท่านั้น (<code>c1</code> <code>c3</code> ถอดมาแล้ว อย่าบวกซ้ำ) พิมพ์ด้วย <code>%c</code> ถ้าใช้ <code>%d</code> จะได้ตัวเลขแทนตัวอักษร</p>",
+  "mode": "coop",
+  "node": "",
+  "customScript": false,
+  "shared": "",
+  "p1Task": "<p>โทรเลขยาวเกินกว่าที่คนเดียวจะถอดทัน คุณรับผิดชอบ<b>ตัวอักษรตำแหน่งคี่</b></p><ul><li>รับตัวอักษร 4 ตัว (บรรทัดละตัว) เก็บไว้ในตัวแปรชนิด <code>char</code> ชื่อ <code>c1</code>, <code>c2</code>, <code>c3</code>, <code>c4</code> ตามลำดับ</li><li>ถอดรหัส <code>c1</code> และ <code>c3</code> โดยเลื่อน<b>ไปข้างหน้า</b> 2 ตำแหน่ง แล้วเก็บกลับลงตัวแปรเดิม</li><li><code>c2</code> และ <code>c4</code> ปล่อยไว้เหมือนเดิม ให้ Player 2 จัดการ</li></ul>",
+  "p2Task": "<p>เพื่อนของคุณรับโทรเลขและถอด <code>c1</code> กับ <code>c3</code> ให้แล้ว ตอนนี้เหลือ<b>ตัวอักษรตำแหน่งคู่</b></p><ul><li>ถอดรหัส <code>c2</code> และ <code>c4</code> โดยเลื่อน<b>ถอยหลัง</b> 2 ตำแหน่ง</li><li>พิมพ์ <code>c1</code> <code>c2</code> <code>c3</code> <code>c4</code> ติดกันส่งให้นายอำเภอ</li></ul>",
+  "p1Starter": "#include <stdio.h>\n\nint main(void) {\n    // Player 1\n    \n",
+  "p2Starter": "    // Player 2\n    \n    return 0;\n}\n",
+  "p1Output": "<p><b>ไม่ต้องแสดงผล</b><br><code>c1</code> <code>c3</code> ต้องถอดรหัสแล้ว ส่วน <code>c2</code> <code>c4</code> ยังเป็นตัวเดิม</p>",
+  "p2Output": "<p>ตัวอักษรที่ถอดรหัสแล้ว 4 ตัว ติดกันในบรรทัดเดียว</p>",
+  "p1Samples": [
+    {
+      "input": "a\nb\nc\nd",
+      "output": "c1 = 'c', c2 = 'b', c3 = 'e', c4 = 'd'"
+    },
+    {
+      "input": "p\nc\ng\nn",
+      "output": "c1 = 'r', c2 = 'c', c3 = 'i', c4 = 'n'"
+    }
+  ],
+  "p2Samples": [
+    {
+      "input": "c1 = 'c', c2 = 'b', c3 = 'e', c4 = 'd'",
+      "output": "c`eb"
+    },
+    {
+      "input": "c1 = 'r', c2 = 'c', c3 = 'i', c4 = 'n'",
+      "output": "rail"
+    }
+  ],
+  "p1TestHelper": "    printf(\"%c%c%c%c\\n\", c1, c2, c3, c4);\n    return 0;\n}\n",
+  "p2TestHelper": "#include <stdio.h>\n\nint main(void) {\n    char c1, c2, c3, c4;\n    scanf(\" %c %c %c %c\", &c1, &c2, &c3, &c4);\n    c1 = c1 + 2;\n    c3 = c3 + 2;\n",
+  "p1Solution": "#include <stdio.h>\n\nint main(void) {\n    char c1, c2, c3, c4;\n    scanf(\" %c %c %c %c\", &c1, &c2, &c3, &c4);\n    c1 = c1 + 2;\n    c3 = c3 + 2;\n",
+  "p2Solution": "    c2 = c2 - 2;\n    c4 = c4 - 2;\n    printf(\"%c%c%c%c\\n\", c1, c2, c3, c4);\n    return 0;\n}\n",
+  "samples": [
+    {
+      "input": "a\nb\nc\nd",
+      "output": "c`eb"
+    },
+    {
+      "input": "p\nc\ng\nn",
+      "output": "rail"
+    },
+    {
+      "input": "e\nq\nj\nf",
+      "output": "gold"
+    },
+    {
+      "input": "y\na\nz\nb",
+      "output": "{_|`"
+    }
+  ],
+  "id": "p9fce9d193c",
+  "updatedAt": "2026-12-05T01:35:22.969Z",
+  "visible": false
+}

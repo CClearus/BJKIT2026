@@ -2,14 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="/js/cursor.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.png">
 <title>Board</title>
 <link rel="stylesheet" href="css/theme.css">
 <style>
   body { margin: 0; height: 100vh; overflow: hidden; background: #1b130d; }
-  #board-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: grab; touch-action: none; }
-  #board-canvas:active { cursor: grabbing; }
+  #board-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: var(--cur-grab) !important; touch-action: none; }
+  #board-canvas:active { cursor: var(--cur-grabbing) !important; }   /* !important: Unity writes its own */
   .note { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; color: #f4e9dc; pointer-events: none; }
   .note:empty { display: none; }
   .turn { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: 700 1.1rem var(--font-ui); white-space: nowrap; }
@@ -22,6 +23,7 @@
 <div class="turn" id="turn" role="status" hidden></div>
 <div class="bar"><span>Drag to move · scroll to zoom</span><button id="all">Whole board</button></div>
 <script src="js/dice.js"></script>
+<script src="js/special-watch.js"></script>
 <script>
 // The board alone, for its own window or the projector. board-control.html drives it over the 'bjkit-board' channel.
 const $ = (id) => document.getElementById(id);
@@ -105,6 +107,7 @@ window.BoardPage = { ready() { $('note').textContent = ''; }, teamsReady() { tea
 function focusChosen() { let id = ''; try { id = localStorage.getItem('bjkitFocus') || ''; } catch {} if (id && data) send('BoardTeams', 'FocusTeam', id); }
 
 load(); setInterval(() => { if (!document.hidden) load(); }, 3000);
+SpecialWatch.start({ headers: { 'X-Admin-Key': key }, timers: (json) => send('BoardTeams', 'SetTimers', json) });
 
 (async () => {
   let build;

@@ -9,7 +9,7 @@ const logins = path.join(root, 'PASSWORDS.txt');   // git-ignored: the repo is p
 fs.rmSync(app, { recursive: true, force: true });
 const copy = (rel, filter) => fs.cpSync(path.join(root, rel), path.join(app, rel), { recursive: true, filter });
 fs.mkdirSync(path.join(app, 'data'), { recursive: true });
-for (const f of ['server.js', 'clans.js', 'students.js', 'proctor.js', 'maze.js', 'board-teams.js', 'guard.js', 'public']) copy(f);
+for (const f of ['server.js', 'clans.js', 'students.js', 'proctor.js', 'maze.js', 'quest.js', 'board-teams.js', 'guard.js', 'public']) copy(f);
 for (const d of ['data/board.json', 'data/problems', 'data/tests', 'data/uploads', 'data/image']) copy(d, (s) => !/\.(bak|tmp)$/.test(s));
 copy('data/gif', (s) => fs.statSync(s).isDirectory() || fs.statSync(s).size < 3e6);   // the big loading GIFs stay at home
 fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: 'bjkit-camp', private: true, main: 'server.js', scripts: { start: 'node server.js' }, engines: { node: '>=22' } }, null, 2));

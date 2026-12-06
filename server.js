@@ -1,6 +1,6 @@
 // Online C/C++ practice site.
 // - Serves the website in ./public
-// - Stores each problem in its own file ./data/problems/<id>.json and images in ./data/uploads
+// - Stores each problem in its own file ./data/problems/<problem name>.json and images in ./data/uploads
 // - Compiles submitted code with GCC from ./gcc/mingw64/bin (installed by setup-gcc.bat),
 //   or from the system PATH (e.g. a Linux server with build-essential).
 // No npm packages needed: run with `node server.js`.
@@ -18,6 +18,9 @@ const OutputMatch = require('./public/js/output-match.js');   // same checker th
 const students = require('./students');
 const guard = require('./guard');   // memory / file / process limits for students' code
 const maze = require('./maze');   // the "4D matrix" mission type: two mazes on one 50 ms clock
+const plinko = require('./plinko');
+const casino = require('./casino');   // slot machine: the server draws, the page only plays
+const quest = require('./quest');   // no-code two-player puzzles with number answers
 const proctor = require('./proctor');
 const boardTeams = require('./board-teams');   // Team A / Team B pawn positions on the board
 
@@ -119,23 +122,38 @@ function normalizeLevel(d) {
 }
 const levelOrder = (l) => LEVELS.indexOf(normalizeLevel(l));
 
-// Each problem is its own file: data/problems/<id>.json. Files can be added, edited or removed
-// by hand while the server is stopped (the file name must match the problem's "id").
+// Each problem is its own file in data/problems/, named after the problem ("TIKI TIKI.json"). The "id" inside the
+// file is what the system uses; files can be added, edited or removed by hand while the server is stopped.
 const ID_RE = /^[\w-]+$/;
-const problemFile = (id) => path.join(PROBLEMS_DIR, `${id}.json`);
+const fileOf = new Map();   // problem id -> its file name
+// the file name for a problem: its name without the characters Windows refuses; the id is added if the name is taken
+function fileNameFor(p) {
+  let base = String(p.name || '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '');
+  if (!base || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(base)) base = p.id;
+  const taken = (name) => [...fileOf].some(([id, other]) => id !== p.id && other.toLowerCase() === name.toLowerCase());
+  return taken(`${base}.json`) ? `${base} (${p.id}).json` : `${base}.json`;
+}
 
 let problems = [];
 function loadProblems() {
   fs.mkdirSync(PROBLEMS_DIR, { recursive: true });
   problems = [];
+  fileOf.clear();
   for (const name of fs.readdirSync(PROBLEMS_DIR)) {
     if (!name.endsWith('.json')) continue;
     try {
       // (some Windows editors put an invisible BOM at the start of the file: skip it)
-      const p = JSON.parse(fs.readFileSync(path.join(PROBLEMS_DIR, name), 'utf8').replace(/^﻿/, ''));
-      p.id = name.slice(0, -5);   // the file name is the id
-      if (ID_RE.test(p.id)) problems.push(p);
-      else console.warn(`Skipped problem file ${name}: use only letters, digits, _ and - in the name.`);
+      const p = JSON.parse(fs.readFileSync(path.join(PROBLEMS_DIR, name), 'utf8').replace(/^\uFEFF/, ''));
+      p.id = String(p.id || name.slice(0, -5));
+      if (!ID_RE.test(p.id)) { console.warn(`Skipped problem file ${name}: its "id" may only use letters, digits, _ and -.`); continue; }
+      const i = problems.findIndex((x) => x.id === p.id);
+      if (i < 0) { problems.push(p); fileOf.set(p.id, name); continue; }
+      // two files for one problem: keep the newer one, set the other aside (never delete)
+      const newer = String(p.updatedAt || '') > String(problems[i].updatedAt || '');
+      const loser = newer ? fileOf.get(p.id) : name;
+      fs.renameSync(path.join(PROBLEMS_DIR, loser), path.join(PROBLEMS_DIR, loser + '.bak'));
+      console.warn(`Two files for problem ${p.id}: kept the newer one, renamed ${loser} to ${loser}.bak`);
+      if (newer) { problems[i] = p; fileOf.set(p.id, name); }
     } catch (e) {
       console.warn(`Skipped problem file ${name}: ${e.message}`);
     }
@@ -164,7 +182,7 @@ function loadProblems() {
     if (p.madeBy != null && !Array.isArray(p.madeBy)) { p.madeBy = p.madeBy ? [String(p.madeBy)] : []; migrated = true; }
     if ('publishedBy' in p) { delete p.publishedBy; migrated = true; }
     if ('paperLang' in p) { delete p.paperLang; migrated = true; }
-    if (migrated) saveProblem(p);
+    if (migrated || fileOf.get(p.id) !== fileNameFor(p)) saveProblem(p);   // also renames the file after the problem
   }
 
   if (!problems.length) {
@@ -186,14 +204,21 @@ function queueWrite(id, job) {
 }
 function saveProblem(p) {
   const data = JSON.stringify(p, null, 2);
+  const before = fileOf.get(p.id), name = fileNameFor(p);
+  fileOf.set(p.id, name);
   return queueWrite(p.id, async () => {
-    const file = problemFile(p.id), tmp = file + '.tmp';
+    const file = path.join(PROBLEMS_DIR, name), tmp = path.join(PROBLEMS_DIR, p.id + '.tmp');
     await fsp.writeFile(tmp, data);
+    // renamed problem: drop the old file only after the new text is safely on disk
+    if (before && before !== name && before.toLowerCase() === name.toLowerCase()) await fsp.rm(path.join(PROBLEMS_DIR, before), { force: true });
     await fsp.rename(tmp, file);
+    if (before && before.toLowerCase() !== name.toLowerCase()) await fsp.rm(path.join(PROBLEMS_DIR, before), { force: true });
   });
 }
 function removeProblemFile(id) {
-  return queueWrite(id, () => fsp.rm(problemFile(id), { force: true }));
+  const name = fileOf.get(id);
+  fileOf.delete(id);
+  return queueWrite(id, () => (name ? fsp.rm(path.join(PROBLEMS_DIR, name), { force: true }) : null));
 }
 const byNumber = (a, b) => (levelOrder(a.difficulty) - levelOrder(b.difficulty))
   || String(a.number).localeCompare(String(b.number), undefined, { numeric: true });
@@ -207,7 +232,7 @@ const levelName = (l) => (l === 'special' ? 'The ◆ Special level' : l === '0' 
 const HINT_FIELDS = { global: 'hint', p1: 'p1Hint', p2: 'p2Hint' };
 const hasText = (html) => !!html && (html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== '' || /<img|data-video=/i.test(html));
 const hasHint = (p, scope = 'global') => hasText(p[HINT_FIELDS[scope]]);
-const summary = (p) => ({ id: p.id, number: p.number, name: p.name, difficulty: p.difficulty, mode: p.mode === 'coop' ? 'coop' : 'solo', engine: p.engine === 'maze' ? 'maze' : undefined, visible: p.visible !== false });
+const summary = (p) => ({ id: p.id, number: p.number, name: p.name, difficulty: p.difficulty, mode: p.mode === 'coop' ? 'coop' : 'solo', engine: p.engine === 'maze' || p.engine === 'quest' ? p.engine : undefined, visible: p.visible !== false });
 // Hidden problems (p.visible === false): players get nothing about them, the admin sees everything.
 const isVisible = (p) => !!p && p.visible !== false;
 const canSee = (req, p) => !!p && (p.visible !== false || isAdmin(req));
@@ -246,6 +271,7 @@ function cleanProblem(body) {
     // Co-op: Player 1's code and Player 2's code form one continuous program.
     // (shared is no longer used; kept so older problems still load.)
     mode: body.mode === 'coop' ? 'coop' : 'solo',
+    node: /^n\d+$/.test(body.node) ? body.node : '',   // Special: the board node that shows its countdown
     customScript: body.customScript === true,   // shows a script icon at the top right of the problem paper
     shared: str(body.shared, 50000),
     p1Task: str(body.p1Task, 2e5),
@@ -274,6 +300,12 @@ function cleanProblem(body) {
     const bad = maze.validateMaze(body.maze);
     if (bad) throw new Error(bad);
     p.maze = body.maze; p.engine = 'maze';
+  }
+  // quest missions (quest.js): comes from an imported file; the admin page keeps it as it is
+  if (body.quest !== undefined) {
+    const bad = quest.validate(body.quest);
+    if (bad) throw new Error(bad);
+    p.quest = body.quest; p.engine = 'quest';
   }
   if (!p.name) throw new Error('The problem needs a name.');
   if (!p.number) throw new Error('The problem needs a number.');
@@ -547,7 +579,8 @@ function sendJson(res, status, obj) {
 }
 // Pages and calls that need a logged-in student. The header tells the page to go to the login page
 // (e.g. after the same student logged in on another computer).
-const LOGIN_PAGES = new Set(['/', '/index.html', '/play.html', '/maze.html', '/playground.html']);
+const casinoLast = {};   // team -> time of its last spin (one spin per second)
+const LOGIN_PAGES = new Set(['/casino.html', '/plinko.html', '/', '/index.html', '/play.html', '/maze.html', '/quest.html', '/playground.html']);
 function needLogin(res) {
   res.writeHead(401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Login-Required': '1' });
   res.end(JSON.stringify({ error: 'Please log in again.', login: true }));
@@ -674,16 +707,39 @@ const mazeJudge = maze.createJudge({
   runProcess, compilerPath, compiler: LANGS.c.compiler, flags: LANGS.c.flags, libs: LANGS.c.libs,
   compileTimeoutMs: LIMITS.compileTimeoutMs, tidy: tidyCompileOutput,
 });
+const questTests = new Map();   // "username:problem" -> the admin's own answers while testing a quest (memory only)
 const mazeLastRun = new Map();   // username -> ms of their last run (one run every 1.2 s at most)
 
 // =============== routes ===============
 
 const busyStudents = new Set();
 
+// When each logged-in student's browser last asked the server for anything (memory only): "online" on Board control.
+const lastRequest = new Map();   // username -> ms
+const ONLINE_MS = 60 * 1000;
+// Team members with their status. A mission page also sends a heartbeat (proctor.js), which says which mission.
+function membersWithStatus() {
+  const now = Date.now();
+  const watch = new Map(proctor.overview(students.all()).map((s) => [s.username, s]));
+  const members = students.membersByClan();
+  for (const m of Object.values(members).flat()) {
+    const w = watch.get(m.username) || {};
+    const seen = Math.max(lastRequest.get(m.username) || 0, w.seen || 0);
+    const online = now - seen < ONLINE_MS;
+    const mission = online && w.online && problems.find((p) => p.id === w.problem);
+    Object.assign(m, { online, mission: mission ? mission.name : '', minutesAgo: !online && seen ? Math.max(1, Math.round((now - seen) / 60000)) : 0 });
+  }
+  return members;
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const { pathname } = url;
   const method = req.method;
+  if (pathname.startsWith('/api/')) {
+    const visitor = students.userOf(req);
+    if (visitor) lastRequest.set(visitor.username, Date.now());
+  }
   const problemMatch = pathname.match(/^\/api\/problems\/([\w-]+)$/);
   const testsMatch = pathname.match(/^\/api\/problems\/([\w-]+)\/tests$/);
   const hintMatch = pathname.match(/^\/api\/problems\/([\w-]+)\/hint$/);
@@ -755,7 +811,7 @@ async function handle(req, res) {
     // The test helpers stay secret too: p2TestHelper is usually a working copy of Player 1's part.
     // (all hints stay hidden: players only learn which views have one)
     // (maze missions keep their floors, reference solutions and per-player hints behind /api/maze/<id>)
-    const { hint, p1Hint, p2Hint, p1TestHelper, p2TestHelper, p1Solution, p2Solution, maze: mazeData, ...pub } = p;
+    const { hint, p1Hint, p2Hint, p1TestHelper, p2TestHelper, p1Solution, p2Solution, maze: mazeData, quest: questData, node, ...pub } = p;
     const out = { ...pub, hasHint: hasHint(p), testCount: await testCount(p.id) };
     out.hints = { global: hasHint(p), p1: p.mode === 'coop' && hasHint(p, 'p1'), p2: p.mode === 'coop' && hasHint(p, 'p2') };
     if (p.mode === 'coop') out.partTestCount = { p1: await testCount(p.id, 'p1'), p2: await testCount(p.id, 'p2') };
@@ -765,6 +821,7 @@ async function handle(req, res) {
         p1TestHelper: p1TestHelper || '', p2TestHelper: p2TestHelper || '',
         p1Solution: p1Solution || '', p2Solution: p2Solution || '',
         ...(mazeData ? { maze: mazeData } : {}),
+        ...(questData ? { quest: questData } : {}),
       });
     }
     return sendJson(res, 200, out);
@@ -801,6 +858,40 @@ async function handle(req, res) {
 
   // ---- clans: shared progress, score, hints and code ----
   if (pathname === '/api/clans' && method === 'GET') return sendJson(res, 200, clans.CLANS);
+  if (pathname === '/api/specials' && method === 'GET') {
+    if (!students.userOf(req) && !isAdmin(req)) return needLogin(res);
+    return sendJson(res, 200, { specials: clans.specialEvents(problems.filter((p) => p.difficulty === 'special')) });
+  }
+  if (pathname === '/api/plinko/drop' && method === 'POST') {
+    if (!students.userOf(req)) return needLogin(res);
+    const team = clans.teamOf(req);
+    let body; try { body = await readJson(req, 1000); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    const bet = Number(body && body.bet);
+    if (!plinko.BETS.includes(bet)) return sendJson(res, 400, { error: 'Bad bet.' });
+    const now = Date.now();
+    if (now - (casinoLast[team] || 0) < 1000) return sendJson(res, 429, { error: 'Slow down.' });
+    const money = clans.stateFor(team, problems).money;
+    if (money < bet) return sendJson(res, 400, { error: 'Not enough money.', money });
+    casinoLast[team] = now;
+    const r = plinko.drop(bet);
+    const after = clans.addMoney(team, r.win - bet, problems);
+    return sendJson(res, 200, { path: r.path, slot: r.slot, mult: r.mult, win: r.win, bet, money: after });
+  }
+  if (pathname === '/api/casino/spin' && method === 'POST') {
+    if (!students.userOf(req)) return needLogin(res);
+    const team = clans.teamOf(req);
+    let body; try { body = await readJson(req, 1000); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    const bet = Number(body && body.bet);
+    if (!casino.BETS.includes(bet)) return sendJson(res, 400, { error: 'Bad bet.' });
+    const now = Date.now();
+    if (now - (casinoLast[team] || 0) < 1000) return sendJson(res, 429, { error: 'Slow down.' });
+    const money = clans.stateFor(team, problems).money;
+    if (money < bet) return sendJson(res, 400, { error: 'Not enough money.', money });
+    casinoLast[team] = now;
+    const r = casino.spin(bet);
+    const after = clans.addMoney(team, r.win - bet, problems);
+    return sendJson(res, 200, { grid: r.grid, wins: r.wins, win: r.win, bet, money: after });
+  }
   if (pathname === '/api/clan/state' && method === 'GET') {
     if (!students.userOf(req)) return needLogin(res);
     return sendJson(res, 200, clans.stateFor(clans.teamOf(req), problems));
@@ -953,6 +1044,85 @@ async function handle(req, res) {
     res.writeHead(405); return res.end();
   }
 
+  // ---- quest missions: seats / view / answer (see quest.js) ----
+  // Seats: p1 and p2 are the problem's ordinary co-op parts; p3 (the only one who answers) is kept as the p1 part of
+  // a second key "<id>#answer", so a team that came as two can let one of them hold p3 as well.
+  const questMatch = pathname.match(/^\/api\/quest\/([\w-]+)(\/answer|\/seat)?$/);
+  if (questMatch) {
+    const user = students.userOf(req);
+    if (!user) return needLogin(res);
+    const problem = problems.find((x) => x.id === questMatch[1]);
+    if (!canSee(req, problem) || !quest.stagesOf(problem).length) return sendJson(res, 404, { error: 'Mission not found.' });
+    const sub = questMatch[2];
+    let body = {};
+    if (sub && method === 'POST') {
+      try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    } else if (sub || method !== 'GET') { res.writeHead(405); return res.end(); }
+    // Debug (` on the quest page): the admin plays alone as p1, p2 or p3. Nothing is recorded for any team.
+    const as = String(req.headers['x-debug-part'] || '');
+    if (as) {
+      if (!isAdmin(req)) return sendJson(res, 401, { error: 'Wrong admin password.' });
+      const key = `${user.username}:${problem.id}`;
+      if (!questTests.has(key)) questTests.set(key, {});
+      const suites = questTests.get(key), part = as === 'p1' || as === 'p2' ? as : null;
+      if (!sub) {
+        const seats = Object.fromEntries(['p1', 'p2', 'p3'].map((s) => [s, { name: s === as ? user.name : '(test)', username: '', away: false, awayMin: 0 }]));
+        return sendJson(res, 200, {
+          ...quest.view(problem, { part, open: true, suites, debug: true }),
+          seats, mine: { part, answerer: as === 'p3' }, me: user.username, team: '', waits: {}, timeUp: false,
+        });
+      }
+      if (sub === '/answer') {
+        if (body.reset === true) { questTests.delete(key); return sendJson(res, 200, { ok: true }); }
+        const r = quest.answer(problem, { team: key, answerer: as === 'p3', stage: body.stage, value: body.answer, suites, debug: true });
+        if (r.error) return sendJson(res, r.status, { error: r.error });
+        Object.assign(suites, r.sets);
+        return sendJson(res, 200, { correct: r.correct, stageCleared: !!r.stageCleared, cleared: r.cleared });
+      }
+      return sendJson(res, 400, { error: 'No seats in debug.' });
+    }
+    const clan = clans.teamOf(req);
+    if (!clan) return sendJson(res, 400, { error: 'Not playing for a clan.' });
+    const p3 = problem.id + '#answer';
+    const mine = () => ({ part: clans.roleOf(clan, problem.id, user.username), answerer: !!clans.roleOf(clan, p3, user.username) });
+    const seatsNow = () => { const r = clans.rolesFor(clan, problem.id); return { p1: r.p1, p2: r.p2, p3: clans.rolesFor(clan, p3).p1 }; };
+
+    if (sub === '/seat') {
+      const seat = String(body.seat), had = mine();
+      if (!['p1', 'p2', 'p3'].includes(seat)) return sendJson(res, 400, { error: 'Unknown seat.' });
+      const key = seat === 'p3' ? p3 : problem.id, slot = seat === 'p3' ? 'p1' : seat;
+      let err = null;
+      if (body.action === 'take') {
+        err = clans.takeRole(clan, key, user, slot, {});
+        // one seat each, unless the team came as two and one of them also takes Player 3 (`double`)
+        if (!err && seat === 'p3' && had.part && body.double !== true) clans.leaveRole(clan, problem.id, user, {});
+        if (!err && seat !== 'p3' && had.answerer) clans.leaveRole(clan, p3, user, {});
+      } else if (body.action === 'leave') {
+        if (seat === 'p3' ? had.answerer : had.part === seat) err = clans.leaveRole(clan, key, user, {});
+      } else if (body.action === 'free') err = clans.freeRole(clan, key, slot);
+      else err = 'Unknown action.';
+      return err ? sendJson(res, 409, { error: err }) : sendJson(res, 200, { ok: true });
+    }
+
+    const seats = seatsNow(), me = mine();
+    const ready = !!(seats.p1 && seats.p2 && seats.p3);
+    const open = ready && !!(me.part || me.answerer);
+    if (!sub) {
+      clans.touchRole(clan, problem.id, user.username);   // the page asks every few seconds: this keeps the seat
+      clans.touchRole(clan, p3, user.username);
+      return sendJson(res, 200, {
+        ...quest.view(problem, { part: me.part, open, suites: clans.suitesOf(clan, problem.id) }),
+        seats, mine: me, me: user.username, team: clan, waits: quest.waitsFor(problem, clan), timeUp: timeIsUp(), resetAt: clans.resetAtOf(clan),
+      });
+    }
+    if (timeIsUp() && !isAdmin(req)) return sendJson(res, 403, { error: "Time's up! Submitting is closed." });
+    if (!ready) return sendJson(res, 403, { error: 'All three players have to be here first.' });
+    const r = quest.answer(problem, { team: clan, answerer: me.answerer, stage: body.stage, value: body.answer, suites: clans.suitesOf(clan, problem.id) });
+    if (r.error) return sendJson(res, r.status, { error: r.error, wait: r.wait });
+    if (Object.keys(r.sets).length) clans.recordSubmit(clan, problem.id, r.passed, r.total, r.cleared, r.sets);
+    return sendJson(res, 200, { correct: r.correct, wait: r.wait, stageCleared: !!r.stageCleared, cleared: r.cleared });
+  }
+
   // ---- activity watch: the play page reports what the student's browser does (see proctor.js) ----
   if (pathname === '/api/proctor' && method === 'POST') {
     const user = students.userOf(req);
@@ -967,6 +1137,9 @@ async function handle(req, res) {
   const adminRoute = pathname.startsWith('/api/admin/') || pathname === '/api/upload' || pathname === '/api/upload-video'
     || (pathname === '/api/problems' && method === 'POST') || (problemMatch && method !== 'GET') || testsMatch;
   if (adminRoute && !isAdmin(req)) return sendJson(res, 401, { error: 'Wrong admin password.' });
+
+  // the yellow nodes of the board as Unity last exported them (the Admin "Board node" list)
+  if (pathname === '/api/admin/board/specials' && method === 'GET') return sendJson(res, 200, { specials: boardTeams.specials() });
 
   // the board controller page (board-control.html): where all 12 teams stand
   if (pathname === '/api/admin/board/teams' && method === 'GET') return sendJson(res, 200, { start: boardTeams.startNode(), teams: boardTeams.all(), clans: clans.CLANS });
@@ -1037,7 +1210,7 @@ async function handle(req, res) {
   }
 
   // every clan's score, cleared missions and hints; reset one clan (testing)
-  if (pathname === '/api/admin/clans' && method === 'GET') return sendJson(res, 200, { ...clans.overview(problems), members: students.membersByClan() });
+  if (pathname === '/api/admin/clans' && method === 'GET') return sendJson(res, 200, { ...clans.overview(problems), members: membersWithStatus() });
   // add or take away a clan's money by hand: { amount } (negative takes away)
   const moneyMatch = pathname.match(/^\/api\/admin\/clans\/([\w-]+)\/money$/);
   if (moneyMatch && method === 'POST') {
@@ -1047,6 +1220,16 @@ async function handle(req, res) {
     const amount = Number(body.amount);
     if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 1e6) return sendJson(res, 400, { error: 'Enter a whole amount, e.g. 50 or -20.' });
     return sendJson(res, 200, { money: clans.addMoney(moneyMatch[1], amount, problems) });
+  }
+
+  // a team's inventory (admin): POST { item } adds (no uid) or changes (uid); POST /remove { uid }
+  const invMatch = pathname.match(/^\/api\/admin\/clans\/([\w-]+)\/inventory(\/remove)?$/);
+  if (invMatch && method === 'POST') {
+    if (!clans.TEAMS.some((c) => c.id === invMatch[1])) return sendJson(res, 404, { error: 'No such team.' });
+    let body;
+    try { body = await readJson(req, 4096); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    const r = invMatch[2] ? clans.removeItem(invMatch[1], String(body.uid || '')) : clans.putItem(invMatch[1], body.item);
+    return r.error ? sendJson(res, 400, r) : sendJson(res, 200, r);
   }
 
   // reset EVERY clan: progress, scores, money, hints and saved code (logins and the timer are kept)
@@ -1076,6 +1259,38 @@ async function handle(req, res) {
       return sendJson(res, 200, { ok: true, count: tests.length });
     }
     res.writeHead(405); return res.end();
+  }
+
+  // Import a problem file (same format as data/problems/<id>.json) while the server runs. An existing id is only
+  // overwritten with ?replace=1. Optional "tests": { team, p1, p2 } replaces those hidden test sets.
+  if (pathname === '/api/admin/problems/import' && method === 'POST') {
+    let body, p;
+    try { body = await readJson(req, LIMITS.maxTestsBytes); p = cleanProblem(body); }
+    catch (e) { return sendJson(res, 400, { error: e.message === 'too-large' ? 'The file is too large.' : e instanceof SyntaxError ? 'This is not a valid JSON file.' : e.message }); }
+    const id = body.id == null ? 'p' + crypto.randomBytes(5).toString('hex') : String(body.id);
+    if (!ID_RE.test(id)) return sendJson(res, 400, { error: 'The "id" may only use letters, numbers, - and _.' });
+    const i = problems.findIndex((x) => x.id.toLowerCase() === id.toLowerCase());   // Windows file names ignore case
+    const old = problems[i];
+    if (old && url.searchParams.get('replace') !== '1') {
+      let same = false;
+      // a stored problem in an outdated format fails validation: it is simply "different"
+      try { same = !body.tests && JSON.stringify(cleanProblem(old)) === JSON.stringify(p); } catch {}
+      return sendJson(res, 409, { exists: true, same, name: old.name, error: 'This problem already exists.' });
+    }
+    if (numberTaken(p, old && old.id)) return sendJson(res, 409, { error: `${levelName(p.difficulty)} already has a problem number ${p.number}.` });
+    const now = new Date().toISOString();
+    const next = { ...(old || { createdAt: String(body.createdAt || now) }), ...p, id: old ? old.id : id, updatedAt: now };
+    if (typeof body.visible === 'boolean') next.visible = body.visible;
+    if (old) problems[i] = next; else problems.push(next);
+    await saveProblem(next);
+    for (const suite of SUITES) {
+      const list = body.tests && body.tests[suite];
+      if (!Array.isArray(list)) continue;
+      const tests = list.slice(0, LIMITS.maxTests).map((t) => ({ input: String((t && t.input) ?? ''), output: String((t && t.output) ?? '') }));
+      await writeTests(next.id, tests, suite);
+      testCounts.set(`${next.id}:${suite}`, tests.length);
+    }
+    return sendJson(res, 200, { ok: true, id: next.id, replaced: !!old });
   }
 
   if (pathname === '/api/problems' && method === 'POST') {
@@ -1148,7 +1363,7 @@ async function handle(req, res) {
     catch (e) { return sendJson(res, e.message === 'too-large' ? 413 : 400, { ok: false, stage: 'request', message: e.message === 'too-large' ? 'Code is too large.' : 'Bad request.' }); }
     const problem = problems.find((x) => x.id === body.problemId);
     if (!canSee(req, problem)) return sendJson(res, 404, { ok: false, stage: 'request', message: 'Problem not found.' });
-    if (problem.engine === 'maze') return sendJson(res, 400, { ok: false, stage: 'request', message: 'This mission is played on its own page (maze.html).' });
+    if (problem.engine) return sendJson(res, 400, { ok: false, stage: 'request', message: 'This mission is played on its own page.' });
     const coop = problem.mode === 'coop';
     // co-op in a clan: only the clan's Player 1 and Player 2 of this problem can submit
     if (coop && clans.teamOf(req) && !clans.roleOf(clans.teamOf(req), problem.id, students.userOf(req).username)) {

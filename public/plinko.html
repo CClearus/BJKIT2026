@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/js/cursor.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.png">
+<title>Plinko · Cybering Saloon</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/cursor.css">
+<style>
+  :root { --bg: #0e1b26; --panel: #1a2c38; --panel2: #213743; --line: #2f4553; --mute: #8aa2b2; --txt: #e8f0f6; --green: #1fff20; --green2: #00c74d; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--txt); font: 600 14px 'Outfit', sans-serif; cursor: var(--cur-default, default); display: flex; flex-direction: column; overflow: hidden; }
+  button { font: inherit; color: inherit; cursor: var(--cur-pointer, pointer); border: 0; }
+  button:disabled { cursor: var(--cur-default, default); opacity: .5; }
+
+  header { height: 60px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 18px; background: var(--panel); box-shadow: 0 4px 12px rgba(0,0,0,.35); position: relative; z-index: 2; }
+  .brand { font-weight: 800; font-size: 20px; letter-spacing: .5px; display: flex; align-items: center; gap: 8px; }
+  .brand i { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ff5fa8 45%, #a0145a); box-shadow: 0 0 12px #ff5fa8; }
+  .wallet { margin: 0 auto; display: flex; align-items: center; background: var(--bg); border-radius: 8px; overflow: hidden; height: 40px; }
+  .wallet b { padding: 0 16px; font-size: 16px; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 8px; }
+  .wallet b::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3b0, #f5b400 55%, #9a6a00); }
+  .wallet span { height: 100%; display: flex; align-items: center; padding: 0 14px; background: #1475e1; font-weight: 700; }
+  nav a { color: var(--mute); text-decoration: none; padding: 8px 12px; border-radius: 6px; }
+  nav a:hover { color: var(--txt); background: var(--panel2); }
+  nav a.on { color: var(--txt); background: var(--panel2); }
+
+  main { flex: 1; min-height: 0; display: flex; padding: 22px; gap: 0; max-width: 1280px; width: 100%; margin: 0 auto; }
+  .game { flex: 1; min-width: 0; display: flex; border-radius: 10px; overflow: hidden; background: var(--panel); box-shadow: 0 8px 30px rgba(0,0,0,.4); min-height: 0; }
+  aside { width: 300px; flex: none; background: var(--panel); padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+  .tabs { display: flex; background: var(--bg); border-radius: 999px; padding: 5px; }
+  .tabs b { flex: 1; text-align: center; padding: 9px; border-radius: 999px; }
+  .tabs b.on { background: var(--panel2); }
+  label { color: var(--mute); font-size: 13px; display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .levels { display: grid; gap: 8px; }
+  .levels button { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; text-align: left; background: var(--panel2); border: 2px solid transparent; border-radius: 8px; padding: 10px 12px; }
+  .levels button:hover:not(.on):not(:disabled) { background: var(--line); }
+  .levels button.on { border-color: #2f6fd8; background: #1c3a5c; }
+  .levels .b { font-size: 17px; display: flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; }
+  .levels .b::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3b0, #f5b400 55%, #9a6a00); }
+  .levels .t { grid-row: span 2; text-align: right; font-size: 20px; font-weight: 800; color: var(--green); font-variant-numeric: tabular-nums; }
+  .levels .t small { display: block; font-size: 11px; font-weight: 600; color: var(--mute); }
+  .levels .c { font-size: 12px; color: var(--mute); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+  td { padding: 5px 8px; border-top: 1px solid var(--line); }
+  td:last-child { text-align: right; color: var(--mute); }
+  td i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
+  td.up { color: var(--green); } td.down { color: #ff7a7a; }
+  #go { background: var(--green2); color: #052e14; font-size: 17px; font-weight: 800; padding: 15px; border-radius: 6px; box-shadow: 0 4px 0 #008a35; transition: transform .05s, background .15s; }
+  #go:hover:not(:disabled) { background: #10dd5c; }
+  #go:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #008a35; }
+  #msg { min-height: 20px; color: #ffb547; font-size: 13px; text-align: center; }
+
+  .stage { flex: 1; position: relative; background: var(--bg); min-width: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .history { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; width: 62px; border-radius: 8px; overflow: hidden; }
+  .history b { height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #1a0a00; animation: in .3s ease-out; }
+  .history b:first-child { border-radius: 8px 8px 0 0; } .history b:last-child { border-radius: 0 0 8px 8px; }
+  @keyframes in { from { transform: translateY(-100%); opacity: 0; } }
+  .toast { position: absolute; left: 20px; top: 20px; transform: translate(0, 0); background: var(--panel2); border: 2px solid var(--green2); border-radius: 10px; padding: 10px 24px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
+  .toast.on { opacity: 1; transform: translate(0, 4px); }
+  .toast big { display: block; font-size: 26px; font-weight: 800; color: var(--green); }
+  .toast small { color: var(--mute); }
+  @media (prefers-reduced-motion: reduce) { .history b { animation: none; } .toast { transition: none; } }
+  @media (max-width: 820px) { header { gap: 8px; padding: 0 8px; } .brand { font-size: 0; } .wallet span, nav a.on { display: none; } main { padding: 8px; } .game { flex-direction: column-reverse; } aside { width: auto; } .stage { flex: none; height: 52vh; } main { overflow-y: auto; } .history { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i></i>PLINKO</div>
+  <div class="wallet"><b id="money">–</b><span>CREDITS</span></div>
+  <nav><a href="/">Map</a><a href="/casino.html">Slots</a><a class="on" href="/plinko.html">Plinko</a></nav>
+</header>
+<main>
+  <div class="game">
+    <aside>
+      <div class="tabs"><b class="on">Manual</b></div>
+      <div><label>Bet level</label><div class="levels" id="levels"></div></div>
+      <button id="go">Bet</button>
+      <div><label>Chances at this level <span>per ball</span></label><table id="odds"></table></div>
+      <div id="msg"></div>
+    </aside>
+    <div class="stage" id="stage">
+      <canvas id="c"></canvas>
+      <div class="history" id="hist"></div>
+      <div class="toast" id="toast"><big id="tw">+0</big><small id="tm">x1</small></div>
+    </div>
+  </div>
+</main>
+<script>
+'use strict';
+const ROWS = 8, WAYS = [1, 8, 28, 56, 70, 56, 28, 8, 1];   // same as plinko.js
+const LEVELS = [
+  { bet: 20, pay: [40, 30, 26, 18, 10, 18, 26, 30, 40] },
+  { bet: 40, pay: [80, 60, 52, 36, 20, 36, 52, 60, 80] },
+  { bet: 60, pay: [100, 88, 78, 54, 30, 54, 78, 88, 100] },
+];
+const pct = (ways) => { const v = ways / 2.56; return (v < 1 ? v.toFixed(1) : Math.round(v * 10) / 10) + '%'; };   // ways out of 256
+const $ = (id) => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cv = $('c'), g = cv.getContext('2d');
+let money = 0, bi = 0, pending = 0, balls = [], lit = {}, bump = {}, last = 0;
+let W, H, CX, DX, DY, TOP, PR;                              // layout in CSS px, recomputed on resize
+
+// bucket colours: red at the edges, through orange, to yellow in the middle
+const BUCKET = ['#ff003f', '#ff3a1f', '#ff7a14', '#ffa80a', '#ffc000', '#ffa80a', '#ff7a14', '#ff3a1f', '#ff003f'];
+const SHADE = ['#a6002a', '#a82410', '#a84c08', '#a86e05', '#a87d00', '#a86e05', '#a84c08', '#a82410', '#a6002a'];
+
+function layout() {
+  const r = $('stage').getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const histW = W > 600 ? 90 : 0;
+  DX = Math.min((W - histW * 2) / (ROWS + 1.6), (H - 40) / (ROWS + 2.4) * 1.15);
+  DY = DX * .87; TOP = (H - DY * (ROWS + 1.3)) / 2 + DY * .3; CX = W / 2; PR = Math.max(3, DX * .085);
+  draw();
+}
+const px = (k, j) => CX + (j - k / 2 - 1) * DX, py = (k) => TOP + k * DY;   // peg j of row k; row k has k+3 pegs (j = 0..k+2)
+const slotX = (s) => CX + (s - ROWS / 2) * DX;                              // bucket s sits between two pegs of the last row
+const bucketY = () => py(ROWS - 1) + DY * .62;
+
+function draw() {
+  g.clearRect(0, 0, W, H);
+  for (let k = 0; k < ROWS; k++) for (let j = 0; j <= k + 2; j++) {
+    const f = lit[k + ',' + j] || 0, x = px(k, j), y = py(k);
+    if (f > 0) { g.beginPath(); g.arc(x, y, PR + f * PR * 2.2, 0, 7); g.fillStyle = 'rgba(255,255,255,' + f * .22 + ')'; g.fill(); }
+    g.beginPath(); g.arc(x, y, PR, 0, 7); g.fillStyle = '#fff'; g.fill();
+  }
+  const bw = DX * .86, bh = DX * .62, by = bucketY();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 ' + Math.round(DX * .27) + 'px Outfit';
+  for (let s = 0; s <= ROWS; s++) {
+    const x = slotX(s), d = (bump[s] || 0) * DX * .14;
+    g.fillStyle = SHADE[s]; round(x - bw / 2, by + d + 4, bw, bh, 5); g.fill();
+    g.fillStyle = BUCKET[s]; round(x - bw / 2, by + d, bw, bh, 5); g.fill();
+    if (bump[s]) { g.shadowColor = BUCKET[s]; g.shadowBlur = 20 * bump[s]; g.fill(); g.shadowBlur = 0; }
+    g.fillStyle = '#1a0800'; g.font = '800 ' + Math.round(DX * .27) + 'px Outfit'; g.fillText(LEVELS[bi].pay[s], x, by + d + bh / 2 + 1);
+    g.fillStyle = '#8aa2b2'; g.font = '600 ' + Math.round(DX * .17) + 'px Outfit'; g.fillText(pct(WAYS[s]), x, by + bh + DX * .3);
+  }
+  for (const b of balls) {
+    g.beginPath(); g.arc(b.x, b.y, PR * 2, 0, 7);
+    const gr = g.createRadialGradient(b.x - PR * .6, b.y - PR * .6, PR * .2, b.x, b.y, PR * 2);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(.35, '#ff5fa8'); gr.addColorStop(1, '#c0136a');
+    g.fillStyle = gr; g.fill();
+  }
+}
+function round(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+
+// The server already chose the path: the ball goes peg to peg along it with a small hop, then into the bucket.
+function addBall(res) {
+  const pts = [[CX + (Math.random() - .5) * DX * .2, py(0) - DY * 1.1]];
+  let j = 1;                                                  // ball comes down onto the middle peg of row 0 (3 pegs)
+  for (let k = 0; k < ROWS; k++) { pts.push([px(k, j), py(k) - PR * 2.6, k, j]); j += res.path[k]; }
+  pts.push([slotX(res.slot), bucketY() + DX * .2]);
+  balls.push({ res, pts, i: 0, t0: performance.now(), x: pts[0][0], y: pts[0][1] });
+}
+function tick(now) {
+  const STEP = reduce ? 90 : 170, dt = Math.min(50, now - (last || now)); last = now;
+  for (const b of balls.slice()) {
+    let t = (now - b.t0) / STEP;
+    while (t >= 1 && b.i < b.pts.length - 1) {                // reached a point: light its peg, move on
+      b.i++; b.t0 += STEP; t -= 1;
+      const p = b.pts[b.i];
+      if (p.length > 2) lit[p[2] + ',' + p[3]] = 1;
+    }
+    if (b.i >= b.pts.length - 1) { balls.splice(balls.indexOf(b), 1); land(b.res); continue; }
+    const a = b.pts[b.i], c = b.pts[b.i + 1];
+    b.x = a[0] + (c[0] - a[0]) * t;
+    b.y = a[1] + (c[1] - a[1]) * t * t - Math.sin(Math.PI * t) * (b.i ? DY * .28 : 0);
+  }
+  const fade = dt / 400;
+  for (const k in lit) if ((lit[k] -= fade) <= 0) delete lit[k];
+  for (const k in bump) if ((bump[k] -= fade * 1.4) <= 0) delete bump[k];
+  draw(); requestAnimationFrame(tick);
+}
+function land(res) {
+  bump[res.slot] = 1;
+  setMoney(money + res.win);
+  const h = document.createElement('b'); h.textContent = res.win; h.style.background = BUCKET[res.slot];
+  $('hist').prepend(h); while ($('hist').children.length > 6) $('hist').lastChild.remove();
+  if (res.win > res.bet) { $('tw').textContent = '+' + res.win.toLocaleString(); $('tm').textContent = res.slot === 0 || res.slot === ROWS ? 'TOP PRIZE!' : 'from a ' + res.bet + ' bet'; $('toast').classList.add('on'); clearTimeout(land.t); land.t = setTimeout(() => $('toast').classList.remove('on'), 1600); }
+  if (!pending && !balls.length) money = res.money, setMoney(res.money);   // settle on the server's number when everything has landed
+}
+
+function refresh() {
+  const L = LEVELS[bi];
+  [...$('levels').children].forEach((c, i) => { c.classList.toggle('on', i === bi); c.disabled = pending > 0; });
+  $('go').textContent = 'Bet ' + L.bet;
+  $('go').disabled = pending > 0 || money < L.bet;
+  // one row per distinct prize: both sides of the board added together
+  $('odds').innerHTML = [0, 1, 2, 3, 4].map((s) => {
+    const w = s === 4 ? WAYS[4] : WAYS[s] * 2, v = L.pay[s];
+    return '<tr><td class="' + (v > L.bet ? 'up' : v < L.bet ? 'down' : '') + '"><i style="background:' + BUCKET[s] + '"></i>' + v + ' credits</td><td>' + pct(w) + '</td></tr>';
+  }).join('');
+  $('msg').textContent = money < LEVELS[0].bet && !pending && !balls.length ? 'Not enough credits: solve missions to earn more!' : '';
+  draw();
+}
+function setMoney(m) { money = m; $('money').textContent = m.toLocaleString(); refresh(); }
+async function load() {
+  const r = await fetch('/api/clan/state');
+  if (r.status === 401) { location.href = '/login.html'; return; }
+  setMoney((await r.json()).money || 0);
+}
+async function go() {
+  if (pending || money < LEVELS[bi].bet) return;
+  pending++; refresh();
+  try {
+    const r = await fetch('/api/plinko/drop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bet: LEVELS[bi].bet }) });
+    if (r.status === 401) { location.href = '/login.html'; return; }
+    const res = await r.json();
+    if (!r.ok) throw new Error(res.error || 'Error');
+    pending--; setMoney(money - res.bet); addBall(res);     // stake leaves now, the win lands with the ball
+  } catch (e) { pending--; await load(); $('msg').textContent = e.message; }
+  refresh();
+}
+$('levels').innerHTML = LEVELS.map((l) => '<button><span class="b">Bet ' + l.bet + '</span><span class="t"><small>win up to</small>' + l.pay[0] + '</span><span class="c">top prize chance ' + pct(WAYS[0] * 2) + '</span></button>').join('');
+[...$('levels').children].forEach((c, i) => c.onclick = () => { bi = i; refresh(); });
+$('go').onclick = go;
+addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); go(); } });
+addEventListener('resize', layout);
+document.fonts.ready.then(layout);
+layout(); refresh(); requestAnimationFrame(tick); load();
+</script>
+</body>
+</html>

@@ -12,7 +12,9 @@ const { spawn } = require('child_process');
 const maze = require('../maze');
 
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(ROOT, 'data', 'problems', 'p4dmatrix.json');
+const OUT = (() => { const d = path.join(__dirname, '..', 'data', 'problems'), fs = require('fs');
+  const hit = fs.existsSync(d) && fs.readdirSync(d).find((n) => n.endsWith('.json') && fs.readFileSync(path.join(d, n), 'utf8').includes('"id": "p4dmatrix"'));
+  return path.join(d, hit || 'p4dmatrix.json'); })();
 
 /* ---------- small helpers to draw floors ---------- */
 // A corridor floor: `cells` is the walk from start to exit; everything else is wall.

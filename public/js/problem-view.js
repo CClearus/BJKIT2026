@@ -11,7 +11,7 @@
     FIGURE: ['data-video', 'data-sound'],
   };
   const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'TEMPLATE', 'SVG', 'MATH', 'FORM', 'INPUT', 'TEXTAREA', 'BUTTON', 'SELECT']);
-  const STYLE_OK = new Set(['text-align', 'width', 'display', 'margin-left', 'margin-right']);
+  const STYLE_OK = new Set(['text-align', 'font-weight', 'width', 'display', 'margin-left', 'margin-right']);
   const IMG_SRC = /^\/?uploads\/[a-f0-9]{32}\.(png|jpg|gif|webp)$|^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i;
 
   function cleanStyle(style) {
@@ -88,36 +88,10 @@
     return /\.(mp4|webm|m4v|ogv|mov)$/i.test(u.pathname) ? { src: u.href, url: u.href, audio: false } : null;
   }
 
-  // Turn every stored <figure data-video> inside root into a player that plays on its own, looping:
-  // a video with the sound on at half volume, or (a sound file, or a video set to "sound only")
-  // a small sound bar at full volume.
-  // Browsers block sound until the viewer has clicked or pressed a key on the page. If that happens
-  // the video plays muted for now and the sound comes on with the viewer's first click or key press.
+  // Turn every stored <figure data-video> inside root into a looping player: a video, or (a sound file,
+  // or a video set to "sound only") a small sound bar. Nothing plays until the viewer presses play.
   const VIDEO_VOLUME = 0.5;
   const SOUND_VOLUME = 1;
-  const waitingForSound = new Set();
-  const UNMUTE_EVENTS = ['pointerdown', 'keydown', 'touchend'];
-  function unmuteWaiting(e) {
-    for (const m of waitingForSound) {
-      // a click on the video itself is left to its own controls (e.g. its mute button)
-      if (m !== e.target && m.isConnected) { m.volume = m.wantVolume; m.muted = false; }
-    }
-    waitingForSound.clear();
-    for (const t of UNMUTE_EVENTS) document.removeEventListener(t, unmuteWaiting, true);
-  }
-  function playWithSound(media, volume) {
-    media.wantVolume = volume;
-    media.volume = volume;
-    media.muted = false;
-    const started = media.play();
-    if (!started) return;
-    started.catch(() => {
-      media.muted = true;
-      media.play().catch(() => {});
-      if (!waitingForSound.size) for (const t of UNMUTE_EVENTS) document.addEventListener(t, unmuteWaiting, true);
-      waitingForSound.add(media);
-    });
-  }
   function mountVideos(root) {
     for (const fig of root.querySelectorAll('figure[data-video]')) {
       const v = parseVideo(fig.getAttribute('data-video'));
@@ -130,7 +104,7 @@
       Object.assign(media, { loop: true, controls: true, preload: 'auto', src: v.src });
       if (!soundOnly) media.playsInline = true;
       fig.appendChild(media);
-      playWithSound(media, soundOnly ? SOUND_VOLUME : VIDEO_VOLUME);
+      media.volume = soundOnly ? SOUND_VOLUME : VIDEO_VOLUME;
     }
   }
 

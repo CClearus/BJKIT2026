@@ -8,7 +8,7 @@ $stage = Join-Path $env:TEMP ('bjkit-stage-' + [guid]::NewGuid().ToString('N'))
 $pkg   = Join-Path $stage 'bjkit'
 
 New-Item -ItemType Directory -Force $pkg | Out-Null
-foreach ($f in 'server.js', 'clans.js', 'students.js', 'proctor.js', 'maze.js', 'board-teams.js', 'guard.js') { Copy-Item (Join-Path $root $f) $pkg }
+foreach ($f in 'server.js', 'clans.js', 'students.js', 'proctor.js', 'maze.js', 'quest.js', 'board-teams.js', 'guard.js') { Copy-Item (Join-Path $root $f) $pkg }
 foreach ($d in 'public', 'data', 'deploy') { Copy-Item (Join-Path $root $d) $pkg -Recurse }
 
 # Linux needs LF line endings in the scripts and configs

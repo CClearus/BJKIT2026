@@ -1,0 +1,1 @@
+[{"input":"1\n1\n","output":"7 1\n"},{"input":"2\n3\n","output":"7 3\n"},{"input":"3\n2\n","output":"7 2\n"},{"input":"4\n5\n","output":"14 5\n"},{"input":"6\n1\n","output":"14 1\n"},{"input":"7\n4\n","output":"21 4\n"},{"input":"100\n2\n","output":"238 2\n"},{"input":"500\n3\n","output":"1169 3\n"}]
