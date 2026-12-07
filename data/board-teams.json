@@ -10,5 +10,9 @@
   "erawan-a": {
     "node": "n25",
     "from": "n46"
+  },
+  "erawan-b": {
+    "node": "n80",
+    "from": "n79"
   }
 }

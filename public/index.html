@@ -251,7 +251,9 @@
   }
   .tickets::-webkit-scrollbar { display: none; }
   /* the list leans with the scroll speed and springs back when it stops (--v from the glide script, -1..1) */
-  .tickets .group { transform: skewY(calc(var(--v, 0) * 1.4deg)) translateY(calc(var(--v, 0) * var(--lag, 0) * -10px)); transform-origin: 50% 50%; }
+  /* the glide script sets each group's transform directly (a custom property on the list restyled every ticket on every frame);
+     will-change keeps each group on its own GPU layer, so leaning does not repaint the tickets' drop-shadows */
+  .tickets .group { transform-origin: 50% 50%; will-change: transform; }
   .group { margin-top: 12px; }
   .group:first-child { margin-top: 4px; }
   .group-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
@@ -942,10 +944,17 @@ window.SubPage = (function () {
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     let cur = box.scrollTop, target = cur, v = 0, running = false;
     const max = () => box.scrollHeight - box.clientHeight;
+    let ft = '', fb = '', groups = [];
     function edges() {
       const top = box.scrollTop, room = max();
-      box.style.setProperty('--ft', Math.min(28, top) + 'px');
-      box.style.setProperty('--fb', Math.min(28, Math.max(0, room - top)) + 'px');
+      const a = Math.min(28, top) + 'px', b = Math.min(28, Math.max(0, room - top)) + 'px';
+      // only write when it changes (the fades move only in the first / last 28 px): every write re-masks the list
+      if (a !== ft) { ft = a; box.style.setProperty('--ft', a); }
+      if (b !== fb) { fb = b; box.style.setProperty('--fb', b); }
+    }
+    const findGroups = () => { groups = [...box.querySelectorAll('.group')]; };
+    function lean() {
+      groups.forEach((g, i) => { g.style.transform = v ? `skewY(${(v * 1.4).toFixed(3)}deg) translateY(${(v * Math.min(i, 6) / 6 * -10).toFixed(2)}px)` : ''; });
     }
     function frame() {
       const prev = cur;
@@ -955,8 +964,8 @@ window.SubPage = (function () {
       v += ((cur - prev) / 40 - v) * 0.25;                   // smoothed speed, about -1..1 on a hard flick
       v = Math.max(-1, Math.min(1, v));
       if (cur === target && Math.abs(v) < 0.002) v = 0;
-      box.style.setProperty('--v', v.toFixed(3));
-      box.querySelectorAll('.group').forEach((g, i) => g.style.setProperty('--lag', Math.min(i, 6) / 6));
+      if (!groups.length) findGroups();
+      lean();
       edges();
       running = cur !== target || v !== 0;
       if (running) requestAnimationFrame(frame);
@@ -972,7 +981,7 @@ window.SubPage = (function () {
     // keyboard, touch and focus scrolling move the list natively: follow them so the next wheel starts from there
     box.addEventListener('scroll', () => { if (!running) cur = target = box.scrollTop; edges(); }, { passive: true });
     new ResizeObserver(edges).observe(box);
-    new MutationObserver(edges).observe(box, { childList: true });
+    new MutationObserver(() => { findGroups(); edges(); }).observe(box, { childList: true });
   })();
   document.getElementById('tickets').addEventListener('click', (e) => {
     const a = e.target.closest('a.tk-wrap');
@@ -1036,8 +1045,8 @@ window.SubPage = (function () {
     loading.querySelector('span').textContent = 'The board could not load. Refresh the page to try again.';
   };
 
-  // Draw with WebGL2 (Direct3D 11 on Windows), never WebGPU: Unity only picks WebGPU when navigator.gpu exists.
-  try { Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true }); } catch {}
+  // WebGPU if the browser has it (picks the strong GPU), else WebGL2. To force WebGL2 again, hide navigator.gpu here.
+  // try { Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true }); } catch {}
 
   const script = document.createElement('script');
   script.src = 'game/Build/' + build.loader;

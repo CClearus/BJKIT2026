@@ -113,8 +113,7 @@ SpecialWatch.start({ headers: { 'X-Admin-Key': key }, timers: (json) => send('Bo
   let build;
   try { const r = await fetch('game/build.json', { cache: 'no-store' }); if (!r.ok) throw 0; build = await r.json(); }
   catch { $('note').textContent = 'No web build of the board yet (Unity: Tools → Board → Build Web).'; return; }
-  // WebGL2 (Direct3D 11 on Windows), not WebGPU, as on the main page
-  try { Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true }); } catch {}
+  // WebGPU if the browser has it, else WebGL2 (same as the main page)
   const s = document.createElement('script');
   s.src = 'game/Build/' + build.loader;
   s.onerror = () => { $('note').textContent = 'The board could not load. Refresh the page.'; };
