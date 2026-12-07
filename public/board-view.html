@@ -88,6 +88,7 @@ async function save(id, node, from) {
 function sendTeams() {
   if (!unity || !teamsReady || !data) return;
   const color = Object.fromEntries(data.clans.map((c) => [c.id, c.color]));
+  if (data.nodes) send('BoardTeams', 'SetNodeTypes', JSON.stringify({ nodes: data.nodes }));   // Admin's map edits recolour the tokens
   send('BoardTeams', 'SetTeams', JSON.stringify({ focus: '', teams: data.teams.map((t) => ({ id: t.id, label: t.team, color: color[t.clan], node: t.node, from: t.from })) }));
 }
 async function load() {

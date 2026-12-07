@@ -568,7 +568,7 @@ const MIME = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
   '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff', '.woff2': 'font/woff2',
-  '.mp4': 'video/mp4', '.webm': 'video/webm',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.pdf': 'application/pdf',
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4',
   '.wasm': 'application/wasm', '.data': 'application/octet-stream',   // Unity WebGL board (public/game/)
 };
@@ -843,7 +843,7 @@ async function handle(req, res) {
   // (shown in the Unity board on the main page; for now only the test clan's pawns are drawn there)
   if (pathname === '/api/board/teams' && method === 'GET') {
     if (!students.userOf(req)) return needLogin(res);
-    return sendJson(res, 200, { start: boardTeams.startNode(), teams: boardTeams.all() });
+    return sendJson(res, 200, { start: boardTeams.startNode(), teams: boardTeams.all(), nodes: boardTeams.nodeTypes() });
   }
   if (pathname === '/api/board/teams/move' && method === 'POST') {
     if (!students.userOf(req)) return needLogin(res);
@@ -1142,7 +1142,32 @@ async function handle(req, res) {
   if (pathname === '/api/admin/board/specials' && method === 'GET') return sendJson(res, 200, { specials: boardTeams.specials() });
 
   // the board controller page (board-control.html): where all 12 teams stand
-  if (pathname === '/api/admin/board/teams' && method === 'GET') return sendJson(res, 200, { start: boardTeams.startNode(), teams: boardTeams.all(), clans: clans.CLANS });
+  if (pathname === '/api/admin/board/teams' && method === 'GET') return sendJson(res, 200, { start: boardTeams.startNode(), teams: boardTeams.all(), clans: clans.CLANS, nodes: boardTeams.nodeTypes() });
+
+  // the map editor (board-map.html): every node with its place, links and type (Unity's board.json + the admin's edits)
+  if (pathname === '/api/admin/board/layout' && method === 'GET') return sendJson(res, 200, { ...boardTeams.layout(), teams: boardTeams.all(), clans: clans.CLANS });
+  // change one node: { type: normal|event|shop|warp, label?, warpTo?, warpCost? }
+  const nodeEdit = pathname.match(/^\/api\/admin\/board\/nodes\/([\w-]+)$/);
+  if (nodeEdit && method === 'POST') {
+    let body;
+    try { body = await readJson(req, 2048); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    const r = boardTeams.editNode(nodeEdit[1], body || {});
+    return sendJson(res, r.error ? 400 : 200, r);
+  }
+  // a team standing on a warp pays its price and jumps to the warp's target: { id: '<clan>-a' }
+  if (pathname === '/api/admin/board/teams/warp' && method === 'POST') {
+    let body;
+    try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    const id = String(body.id), t = boardTeams.all().find((x) => x.id === id);
+    if (!t || !clans.TEAMS.some((c) => c.id === id)) return sendJson(res, 404, { error: 'No such team.' });
+    if (!t.warp) return sendJson(res, 400, { error: 'This team is not on a warp.' });
+    const money = clans.stateFor(id, problems).money;
+    if (money < t.warp.cost) return sendJson(res, 400, { error: `Not enough money: the warp costs ${t.warp.cost}, the team has ${money}.` });
+    const r = boardTeams.warp(id);
+    if (r.error) return sendJson(res, 400, r);
+    const after = r.cost > 0 ? clans.addMoney(id, -r.cost, problems) : money;
+    return sendJson(res, 200, { ok: true, to: r.to, cost: r.cost, money: after });
+  }
 
   // the controller moved a team after a roll: { id: '<clan>-a', node, from }
   if (pathname === '/api/admin/board/teams/move' && method === 'POST') {

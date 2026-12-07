@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<script src="/js/cursor.js"></script>
+<script src="/js/no-devtools.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book</title>
+<link rel="stylesheet" href="/css/theme.css">
+<style>
+  html, body { margin: 0; background: #3a3a3f; }
+  #pages { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 12px 80px; }
+  #pages img { width: min(var(--w, 820px), 100%); aspect-ratio: 993 / 1404; background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.45); display: block; }
+  .bar { position: fixed; right: 18px; bottom: 18px; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 12px; background: rgba(20,20,24,.9); color: #fff; font: 600 14px var(--font-ui); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  .bar button { width: 32px; height: 32px; border-radius: 8px; border: 0; background: #2c2c33; color: #fff; font-size: 18px; }
+  .bar input { width: 48px; padding: 4px; border-radius: 6px; border: 1px solid #555; background: #111; color: #fff; text-align: center; font: inherit; }
+</style>
+</head>
+<body>
+<div id="pages"></div>
+<div class="bar">
+  <button id="out" aria-label="ย่อ">−</button><button id="in" aria-label="ขยาย">+</button>
+  <span>หน้า</span><input id="pg" inputmode="numeric" aria-label="ไปหน้า"><span id="tot"></span>
+</div>
+<script>
+'use strict';
+// The book is page pictures, not a PDF: a download manager (IDM) grabs .pdf links before the browser can show them.
+const PAGES = { thai: 158, kmitl: 204, udru: 300 };   // book id = folder of page pictures (made from the PDF, 120 dpi)
+const book = new URLSearchParams(location.search).get('b');
+const N = PAGES[book] || 0, $ = (id) => document.getElementById(id);
+$('pages').innerHTML = Array.from({ length: N }, (_, i) => `<img loading="lazy" alt="หน้า ${i + 1}" id="p${i + 1}" src="${book}/${String(i + 1).padStart(3, '0')}.jpg">`).join('');
+$('tot').textContent = '/ ' + N;
+let w = 820;
+const zoom = (k) => { w = Math.max(400, Math.min(1400, w * k)); document.documentElement.style.setProperty('--w', w + 'px'); };
+$('in').onclick = () => zoom(1.15); $('out').onclick = () => zoom(1 / 1.15);
+$('pg').onchange = () => { const n = Math.max(1, Math.min(N, +$('pg').value || 1)); $('p' + n).scrollIntoView(); };
+// page counter follows the page in the middle of the screen
+const seen = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting && document.activeElement !== $('pg')) $('pg').value = e.target.id.slice(1); }, { rootMargin: '-50% 0px -50% 0px' });
+document.querySelectorAll('#pages img').forEach((im) => seen.observe(im));
+$('pg').value = 1;
+</script>
+</body>
+</html>

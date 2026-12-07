@@ -111,7 +111,7 @@ public static class BoardSketchBuilder
     static readonly Color TokSpecial = Hex("FFC21A");   // gold, glowing: the 5 specials
     static readonly Color TokShop = Hex("9B5CF6");      // purple diamond: shop
     static readonly Color TokStart = Hex("FFF6E0");     // cream centre with a gold rim: the Saloon start
-    static readonly Color TokStation = Hex("F08A24");   // orange on a wooden platform: railway station
+    static readonly Color TokStation = Hex("F08A24");   // orange on a wooden platform: railway station (none on the board since 2026-12-07)
     static readonly Color TokTunnel = Hex("2EC8E6");    // cyan: the mine tunnel pair
     static readonly Color RimWhite = Hex("FFFFFF");
     static readonly Color RimGold = Hex("FFC21A");
@@ -203,6 +203,8 @@ public static class BoardSketchBuilder
             var n = nodes[k];
             sb.Append("    { \"id\": \"").Append(n.id).Append("\", \"type\": \"").Append(n.type.ToString().ToLowerInvariant()).Append("\"");
             if (!string.IsNullOrEmpty(n.label)) sb.Append(", \"label\": \"").Append(n.label.Replace("\"", "\\\"")).Append("\"");
+            sb.Append(", \"x\": ").Append(n.transform.position.x.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))
+              .Append(", \"z\": ").Append(n.transform.position.z.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
             sb.Append(", \"links\": [").Append(string.Join(", ", n.links.Where(x => x).Select(x => $"\"{x.id}\""))).Append("]");
             if (n.railLinks.Count > 0) sb.Append(", \"rail\": [").Append(string.Join(", ", n.railLinks.Where(x => x).Select(x => $"\"{x.id}\""))).Append("]");
             sb.Append(" }").Append(k < nodes.Count - 1 ? ",\n" : "\n");
@@ -350,6 +352,7 @@ public static class BoardSketchBuilder
         b.tunnelMat = Mat("Node_Tunnel", TokTunnel, RimWhite, 0.2f);
         b.platformMat = Mat("Node_Platform", Wood, Wood, 0f);   // plain cube: no vertex colours, so Rim = Colour
         b.blobMat = BlobMat("Node_Shadow");
+        b.beamMat = BeamMat("Special_Beam");
         b.pathMat = PathMat("Path");
         EditorUtility.SetDirty(b);
     }
@@ -386,6 +389,16 @@ public static class BoardSketchBuilder
         m.shader = shader;
         m.SetColor("_BaseColor", new Color(0.12f, 0.08f, 0.05f, 0.35f));
         m.SetFloat("_Softness", 0.55f);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    static Material BeamMat(string name)
+    {
+        var shader = Shader.Find("BJKIT/SpecialBeam");
+        var m = LoadOrCreate(name, shader);
+        m.shader = shader;
+        m.SetColor("_BaseColor", new Color(1f, 0.93f, 0.55f, 1f));
         EditorUtility.SetDirty(m);
         return m;
     }

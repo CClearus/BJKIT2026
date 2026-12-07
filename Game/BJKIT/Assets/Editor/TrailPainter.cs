@@ -74,6 +74,20 @@ public static class TrailPainter
                 if (l && string.CompareOrdinal(node.id, l.id) < 0)
                     seg(c, new Vector2(l.transform.position.x, l.transform.position.z));
         }
+        // extra trails to decorations: children named "Trail point 0..n" of one parent (e.g. the cave by CaveBuilder)
+        var extra = new System.Collections.Generic.Dictionary<Transform, System.Collections.Generic.SortedDictionary<int, Vector2>>();
+        foreach (var tr in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+        {
+            int k;
+            if (!tr.parent || !tr.name.StartsWith("Trail point ") || !int.TryParse(tr.name.Substring(12), out k)) continue;
+            if (!extra.ContainsKey(tr.parent)) extra[tr.parent] = new System.Collections.Generic.SortedDictionary<int, Vector2>();
+            extra[tr.parent][k] = new Vector2(tr.position.x, tr.position.z);
+        }
+        foreach (var pts in extra.Values)
+        {
+            var list = new System.Collections.Generic.List<Vector2>(pts.Values);
+            for (int i = 1; i < list.Count; i++) seg(list[i - 1], list[i]);
+        }
         // node patches (wider than the trail)
         foreach (var node in nodes)
         {

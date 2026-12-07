@@ -13,6 +13,7 @@ namespace BJKIT.BoardGame
         Start,    // where every clan begins (the saloon)
         Station,  // railway: ending a move here lets the clan ride to another station (railLinks)
         Tunnel,   // light blue: a mouth of the mine tunnel through the big mesa (an ordinary link joins the pair)
+        Warp,     // two-tier cyan token: ending a move here lets the team pay to jump to another node (target + price set in Admin's map)
     }
 
     /// One stop on the board. Links are two-way; Board.Link keeps both sides in sync.

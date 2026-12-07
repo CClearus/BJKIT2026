@@ -43,6 +43,8 @@ namespace BJKIT.BoardGame
         [Serializable] class MoveData { public string id; public int steps; }
         [Serializable] class TimerData { public string node; public int seconds; }
         [Serializable] class TimerList { public TimerData[] timers; }
+        [Serializable] class NodeTypeData { public string id, type; }
+        [Serializable] class NodeTypeList { public NodeTypeData[] nodes; }
         readonly List<(BoardNode node, float end)> countdowns = new List<(BoardNode, float)>();
         GUIStyle countdownStyle;
         [Serializable] class TeamList { public string focus; public TeamData[] teams; }
@@ -131,6 +133,25 @@ namespace BJKIT.BoardGame
                 t.root.position = t.basePos;
             }
             if (!string.IsNullOrEmpty(list.focus)) FocusTeam(list.focus);
+        }
+
+        /// Node types from the camp server (Admin's map edits): { nodes: [{ id, type }] }. Changed tokens are rebuilt.
+        [Preserve]
+        public void SetNodeTypes(string json)
+        {
+            if (!board) board = FindAnyObjectByType<Board>();
+            if (!board) return;
+            NodeTypeList list;
+            try { list = JsonUtility.FromJson<NodeTypeList>(json); }
+            catch (Exception e) { Debug.LogWarning("[BoardTeams] bad SetNodeTypes json: " + e.Message); return; }
+            if (list == null || list.nodes == null) return;
+            foreach (var d in list.nodes)
+            {
+                if (d == null || !Enum.TryParse(d.type, true, out NodeType t)) continue;
+                if (t == NodeType.Special || t == NodeType.Start) continue;   // set in Unity only
+                var n = board.Find(d.id);
+                if (n && n.type != NodeType.Special && n.type != NodeType.Start) board.SetNodeType(n, t);
+            }
         }
 
         /// Countdowns floating above nodes (a cleared Special mission): { timers: [{ node, seconds }] }, replaces all.

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<script src="/js/cursor.js"></script>
+<script src="/js/no-devtools.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C Reference</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/css/theme.css">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { font-family: Sarabun, var(--font-ui); display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  header h1 { margin: 0; font-size: 1.15rem; }
+  header a, header button { margin-left: auto; color: var(--text); text-decoration: none; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); font: inherit; }
+  #back { margin-left: 0; }
+  #shelf { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; align-items: flex-start; gap: 5vw; padding: 6vh 6vw; }
+  .book { width: calc(56vh * 3 / 4.2); min-width: 200px; text-align: center; color: var(--text); background: none; border: 0; padding: 0; font: inherit; }
+  .book .cover { display: block; aspect-ratio: 3 / 4.2; border: 3px solid var(--text); border-radius: 4px 10px 10px 4px; overflow: hidden; background: #fff;
+    box-shadow: 8px 10px 0 rgba(0,0,0,.35); transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s; }
+  .book .cover img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .book:hover .cover, .book:focus-visible .cover { transform: translateY(-8px) rotate(-1.5deg); box-shadow: 12px 18px 0 rgba(0,0,0,.35); }
+  .book b { display: block; margin-top: 18px; font-size: 1.25rem; }
+  .book span { display: block; color: var(--muted); font-size: 1rem; line-height: 1.4; margin-top: 2px; }
+  #reader { flex: 1; border: 0; width: 100%; background: #fff; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <a id="home" href="/" style="margin-left:0">← กลับเว็บไซต์</a>
+  <button id="back" hidden>← ชั้นหนังสือ</button>
+  <h1 id="title">C Reference</h1>
+</header>
+<main id="shelf"></main>
+<iframe id="reader" title="Book" hidden></iframe>
+<script>
+'use strict';
+const BOOKS = [
+  { id: 'kmitl', src: 'book.html?b=kmitl', cover: 'covers/kmitl.png', title: 'Computer Programming', note: 'สจล. (KMITL)' },
+  { id: 'udru', src: 'book.html?b=udru', cover: 'covers/udru.png', title: 'การเขียนโปรแกรมคอมพิวเตอร์', note: 'ม.ราชภัฏอุดรธานี' },
+  { id: 'beej', src: 'beej/index.html', cover: 'covers/beej.png', title: "Beej's Guide to C", note: 'beej.us' },
+  { id: 'cpp', src: 'en/c.html', cover: 'covers/cpp.png', title: 'cppreference: C', note: 'cppreference.com' },
+];
+const $ = (id) => document.getElementById(id);
+$('shelf').innerHTML = BOOKS.map((b) => `<button class="book" data-id="${b.id}"><span class="cover"><img src="${b.cover}" alt=""></span><b>${b.title}</b><span>${b.note}</span></button>`).join('');
+// the book opens inside this page (the browser's own PDF viewer for the PDF); #book=<id> keeps it on reload and Back
+function show() {
+  const b = BOOKS.find((x) => '#book=' + x.id === location.hash);
+  $('home').hidden = !!b; $('shelf').hidden = !!b; $('reader').hidden = !b; $('back').hidden = !b;
+  $('title').textContent = b ? b.title : 'C Reference';
+  if (b && !$('reader').src.endsWith(b.src)) $('reader').src = b.src;
+}
+$('shelf').onclick = (e) => { const el = e.target.closest('.book'); if (el) location.hash = 'book=' + el.dataset.id; };
+$('back').onclick = () => history.length > 1 ? history.back() : (location.hash = '');
+// opened as a new tab from the map: close it, so the map (and its loaded board) is right there
+$('home').onclick = (e) => { if (window.opener) { e.preventDefault(); window.close(); } };
+addEventListener('hashchange', show); show();
+</script>
+</body>
+</html>

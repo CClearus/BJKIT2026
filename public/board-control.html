@@ -115,6 +115,7 @@
   <h1>Board control</h1>
   <button class="primary" id="open">Open board window ↗</button>
   <button id="all">Show whole board</button>
+  <a class="btn" href="board-map.html">Map</a>
   <a class="btn" href="admin.html">← Admin</a>
 </header>
 <main><div id="move" class="box" role="status" hidden></div><div id="teams">Loading…</div><div id="one" hidden></div>
@@ -237,16 +238,40 @@ function render() {
     words.append(el('h2', '', `${c.name} · Team ${team.team}`), el('p', '', c.thai));
     who.append(el('span', 'letter', team.team), words);
     const zoom = button('Zoom board to this team', () => select(team.id), 'act'); zoom.dataset.k = 'zoom';
+    const warpBtn = team.warp ? warpButton(team, c, s.money) : null;
     const facts = el('dl', 'box');
     for (const [label, value] of [['On the board', place(team)], ['Money', s.money], ['Points', s.score], ['Missions cleared', s.cleared], ['Hints left', s.hintsLeft], ['Last roll', lastRoll[team.id] ?? '–']]) facts.append(el('dt', '', label), el('dd', '', value ?? '…'));
     const dice = button(!boardOpen() ? 'Open the board window to roll' : board.moving ? 'A team is moving…' : 'Roll the dice', () => roll(team, c), 'act primary roll'); dice.dataset.k = 'roll';
     dice.disabled = !boardOpen() || !!board.moving;
     const left = el('div', 'col'), right = el('div', 'col');
-    left.append(who, dice, zoom, facts, moneyBox(team, c, s.money), membersBox(team));
+    left.append(who, dice);
+    if (warpBtn) left.append(warpBtn);
+    left.append(zoom, facts, moneyBox(team, c, s.money), membersBox(team));
     right.append(inventoryBox(team, c), missionsBox(team));
     one.append(back, left, right);
   }
   if (focused) document.querySelector(`[data-k="${focused}"]`)?.focus();
+}
+
+// the team ended its move on a warp: pay the price and jump to the warp's target (asks first)
+function warpButton(team, c, money) {
+  const w = team.warp, where = w.place ? `${w.place} (${w.to})` : `space ${w.to}`;
+  const box = el('div', 'box'), msg = el('p', 'msg'); msg.setAttribute('role', 'alert');
+  const short = (money ?? 0) < w.cost;
+  const b = button(short ? `Warp needs ${w.cost} money (has ${money ?? 0})` : `Warp to ${where} · costs ${w.cost}`, async () => {
+    if (!confirm(`Warp ${c.name} · Team ${team.team} to ${where}?
+
+Money ${money ?? 0} → ${(money ?? 0) - w.cost}`)) return;
+    b.disabled = true;
+    const r = await fetch('api/admin/board/teams/warp', { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: team.id }) }).catch(() => null);
+    if (r && r.ok) await load();
+    else { msg.textContent = (r && (await r.json().catch(() => ({}))).error) || 'Could not reach the server.'; b.disabled = false; }
+  }, 'act primary roll');
+  b.dataset.k = 'warp';
+  b.disabled = short || (boardOpen() && !!board.moving);
+  box.append(el('strong', '', 'This team is on a warp'), b, msg);
+  box.style.display = 'grid'; box.style.gap = '10px';
+  return box;
 }
 
 // who is in the team and whether their browser is talking to the server right now

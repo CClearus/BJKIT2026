@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/js/cursor.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.png">
+<title>Board map</title>
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  h1 { margin: 0; font: 700 1.15rem var(--font-ui); }
+  header .sp { flex: 1; }
+  header .btn, header button { min-height: 40px; padding-inline: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: .85rem; }
+  .legend li { display: flex; align-items: center; gap: 6px; }
+  .sw { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in srgb, var(--c) 60%, transparent); }
+  .sw.dia { border-radius: 2px; transform: rotate(45deg) scale(.85); }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; grid-template-rows: 60vh auto; } }
+
+  /* the map */
+  .stage { position: relative; min-height: 0; overflow: hidden; background: var(--surface-2); }
+  #map { width: 100%; height: 100%; display: block; touch-action: none; cursor: var(--cur-grab, var(--cur-arrow)); }
+  #map.picking { cursor: var(--cur-pointer); }
+  .link { stroke: color-mix(in srgb, var(--text) 30%, transparent); stroke-width: .9; stroke-linecap: round; }
+  .warp-arrow { fill: none; stroke: #2EC8E6; stroke-width: .8; stroke-dasharray: 2.2 1.4; }
+  .node { cursor: var(--cur-pointer); }
+  .node .tok { stroke: #fff; stroke-width: .7; }
+  .node.special .tok { stroke: #fff6d0; }
+  .node.start .tok { stroke: #FFC21A; stroke-width: 1; }
+  .node.edited .tok { stroke: var(--accent); stroke-width: .9; stroke-dasharray: 1.2 .8; }   /* changed here, not in Unity */
+  .node .ring { fill: none; stroke: var(--accent); stroke-width: .8; opacity: 0; }
+  .node:hover .ring { opacity: .55; }
+  .node.sel .ring { opacity: 1; stroke-width: 1.1; }
+  .node.target .ring { opacity: 1; stroke: #2EC8E6; stroke-dasharray: 1.4 .9; }
+  .node:focus-visible { outline: none; } .node:focus-visible .ring { opacity: 1; }
+  .lbl { font: 700 2.6px var(--font-ui); fill: var(--text); paint-order: stroke; stroke: var(--surface-2); stroke-width: .8px; text-anchor: middle; pointer-events: none; }
+  .nid { font: 2.1px var(--font-mono); fill: var(--muted); text-anchor: middle; pointer-events: none; }
+  .pawn { stroke: var(--surface-2); stroke-width: .35; pointer-events: none; }
+  .zoom { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; }
+  .zoom button { min-width: 40px; min-height: 40px; padding: 0 10px; }
+  .pickbar { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #2EC8E6; color: #062a33; font-weight: 700; }
+  .pickbar button { margin-left: auto; min-height: 34px; }
+
+  /* the panel */
+  aside { min-height: 0; overflow-y: auto; padding: 18px; border-left: 1px solid var(--border); background: var(--surface); display: grid; align-content: start; gap: 16px; }
+  aside h2 { margin: 0; display: flex; align-items: center; gap: 10px; font: 700 1.25rem var(--font-ui); }
+  aside h2 .sw { width: 16px; height: 16px; }
+  .sub { margin: -10px 0 0; color: var(--muted); }
+  .field { display: grid; gap: 6px; }
+  .field > span { font-weight: 700; font-size: .9rem; }
+  .field input, .field select { min-height: 40px; width: 100%; box-sizing: border-box; }
+  .types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .types button { display: grid; justify-items: center; gap: 6px; min-height: 64px; padding: 8px 4px; font-size: .85rem; }
+  .types button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  .warpbox { display: grid; gap: 12px; padding: 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, #2EC8E6 50%, var(--border)); background: color-mix(in srgb, #2EC8E6 8%, var(--surface)); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row select { flex: 1; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .actions button { min-height: 44px; padding-inline: 16px; }
+  .actions .undo { margin-left: auto; }
+  .msg { min-height: 1.4em; margin: 0; }
+  .msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
+  .note { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { min-height: 32px; padding: 0 10px; font: .85rem var(--font-mono); }
+  .counts { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font-variant-numeric: tabular-nums; }
+  .counts dt { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .counts dd { margin: 0; font-weight: 700; text-align: right; }
+  .show-ids { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Board map</h1>
+  <ul class="legend" id="legend"></ul>
+  <span class="sp"></span>
+  <label class="show-ids"><input type="checkbox" id="ids"> Show ids</label>
+  <a class="btn" href="board-control.html">Board control</a>
+  <a class="btn" href="admin.html">← Admin</a>
+</header>
+<main>
+  <div class="stage">
+    <svg id="map" role="application" aria-label="Board map: click a space to edit it"></svg>
+    <div class="pickbar" id="pickbar" hidden><span id="picktext">Click the space this warp sends teams to</span><button type="button" id="pickcancel">Cancel</button></div>
+    <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zfit">Fit</button></div>
+  </div>
+  <aside id="panel" aria-live="polite">Loading…</aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let key = ''; try { key = sessionStorage.getItem('adminKey') || ''; } catch {}
+const api = (url, opt = {}) => fetch(url, { ...opt, cache: 'no-store', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
+
+// same colours as the Unity tokens (BoardSketchBuilder Tok*)
+const TYPES = {
+  normal: { name: 'Normal', color: '#2E7CF6' }, event: { name: 'Event', color: '#E8473B' }, shop: { name: 'Shop', color: '#9B5CF6', dia: true },
+  warp: { name: 'Warp', color: '#2EC8E6' }, special: { name: 'Special', color: '#FFC21A' }, start: { name: 'Start', color: '#FFF6E0' },
+  tunnel: { name: 'Tunnel', color: '#2EC8E6' }, station: { name: 'Station', color: '#F08A24' },
+};
+const EDITABLE = ['normal', 'event', 'shop', 'warp'];
+const LOCKED = ['special', 'start'];
+const typeOf = (t) => TYPES[t] || TYPES.normal;
+for (const t of ['normal', 'event', 'shop', 'warp', 'special', 'start']) {
+  const li = document.createElement('li'), sw = document.createElement('span');
+  sw.className = 'sw' + (TYPES[t].dia ? ' dia' : ''); sw.style.setProperty('--c', TYPES[t].color);
+  li.append(sw, TYPES[t].name); $('legend').append(li);
+}
+
+let data = null, byId = {}, selected = '', draft = null, picking = false, view = null;
+const svg = $('map'), NS = 'http://www.w3.org/2000/svg';
+const S = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (text, onclick, cls) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = onclick; return b; };
+// the board camera looks from +Z with heading 180: screen right = world -X, screen down = world +Z
+const P = (n) => [-n.x, n.z];
+const nodeName = (n) => n.label ? `${n.label} (${n.id})` : n.id;
+
+async function load() {
+  const r = await api('api/admin/board/layout').catch(() => null);
+  if (!r) return;
+  if (r.status === 401) { $('panel').textContent = 'Log in on the Admin page first, then open the map from there.'; return; }
+  if (!r.ok) { $('panel').textContent = 'Restart the server to use the map (new routes).'; return; }
+  const next = await r.json();
+  if (!next.nodes.length || next.nodes[0].x == null) { $('panel').textContent = 'board.json has no node positions yet: save the scene in Unity once (it exports the board).'; return; }
+  const same = data && JSON.stringify(next) === JSON.stringify(data);
+  data = next; byId = Object.fromEntries(data.nodes.map((n) => [n.id, n]));
+  if (!view) { fit(); const h = decodeURIComponent(location.hash.slice(1)); if (byId[h]) { selected = h; const n = byId[h]; draft = { id: n.id, type: n.type, label: n.label || '', warpTo: n.warpTo || '', warpCost: n.warpCost ?? 20 }; } }   // board-map.html#n29 opens that space
+  if (!same) { draw(); if (!$('panel').contains(document.activeElement)) panel(); }   // never redraw under the admin's typing
+}
+
+function fit() {
+  const xs = data.nodes.map((n) => P(n)[0]), ys = data.nodes.map((n) => P(n)[1]), m = 10;
+  view = { x: Math.min(...xs) - m, y: Math.min(...ys) - m, w: Math.max(...xs) - Math.min(...xs) + 2 * m, h: Math.max(...ys) - Math.min(...ys) + 2 * m };
+  applyView();
+}
+const applyView = () => svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
+
+function draw() {
+  svg.textContent = '';
+  const defs = S('defs', {}, svg);
+  const mk = S('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '4', markerHeight: '4', orient: 'auto-start-reverse' }, defs);
+  S('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#2EC8E6' }, mk);
+  const lines = S('g', {}, svg), arrows = S('g', {}, svg), nodes = S('g', {}, svg), pawns = S('g', {}, svg);
+  const seen = new Set();
+  for (const n of data.nodes) for (const l of n.links) {
+    const k = [n.id, l].sort().join(); if (seen.has(k) || !byId[l]) continue; seen.add(k);
+    const [x1, y1] = P(n), [x2, y2] = P(byId[l]);
+    S('line', { class: 'link', x1, y1, x2, y2 }, lines);
+  }
+  const shown = (n) => (draft && draft.id === n.id ? draft : n);
+  for (const n0 of data.nodes) {
+    const n = shown(n0);
+    if (n.type !== 'warp' || !byId[n.warpTo]) continue;
+    const [x1, y1] = P(n0), [x2, y2] = P(byId[n.warpTo]);
+    const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    const sx = x1 + ux * 3.6, sy = y1 + uy * 3.6, ex = x2 - ux * 3.9, ey = y2 - uy * 3.9;   // start and end outside the tokens
+    const bend = Math.min(18, d * 0.25), cx = (sx + ex) / 2 - uy * bend, cy = (sy + ey) / 2 + ux * bend;
+    S('path', { class: 'warp-arrow', d: `M${sx},${sy} Q${cx},${cy} ${ex},${ey}`, 'marker-end': 'url(#arrow)' }, arrows);
+  }
+  const showIds = $('ids').checked;
+  for (const n0 of data.nodes) {
+    const n = shown(n0), t = typeOf(n.type), [x, y] = P(n0);
+    const big = n.type === 'special' || n.type === 'start', r = big ? 3.2 : 2.4;
+    const cls = ['node', n.type, n.id === selected ? 'sel' : '', n0.type !== n0.baseType ? 'edited' : '',
+      draft && draft.type === 'warp' && draft.warpTo === n.id ? 'target' : ''].join(' ');
+    const g = S('g', { class: cls, tabindex: '0', role: 'button', 'aria-label': `${nodeName(n)}, ${t.name}`, 'data-id': n.id }, nodes);
+    S('title', {}, g).textContent = `${nodeName(n)} · ${t.name}${n.type === 'warp' && n.warpTo ? ` → ${n.warpTo}, costs ${n.warpCost}` : ''}`;
+    S('circle', { class: 'ring', cx: x, cy: y, r: r + 1.3 }, g);
+    if (t.dia) S('rect', { class: 'tok', x: x - r * 0.9, y: y - r * 0.9, width: r * 1.8, height: r * 1.8, rx: 0.4, fill: t.color, transform: `rotate(45 ${x} ${y})` }, g);
+    else S('circle', { class: 'tok', cx: x, cy: y, r, fill: t.color }, g);
+    if (n.type === 'warp') S('circle', { cx: x, cy: y, r: r * 0.5, fill: '#fff', opacity: '.85' }, g);
+    if (n.label && big) S('text', { class: 'lbl', x, y: y + r + 3.2 }, nodes).textContent = n.label;
+    else if (n.label) S('text', { class: 'lbl', x, y: y + r + 3 }, nodes).textContent = n.label;
+    if (showIds) S('text', { class: 'nid', x, y: y - r - 1 }, nodes).textContent = n.id;
+  }
+  // the 12 teams, as small clan dots round their space
+  const at = {};
+  for (const t of data.teams || []) (at[t.node] = at[t.node] || []).push(t);
+  const colour = Object.fromEntries((data.clans || []).map((c) => [c.id, c.color]));
+  for (const id in at) {
+    if (!byId[id]) continue;
+    const [x, y] = P(byId[id]), list = at[id];
+    list.forEach((t, i) => {
+      const a = -Math.PI / 2 + i * (2 * Math.PI / Math.max(6, list.length)), rr = 4.6;
+      S('circle', { class: 'pawn', cx: x + Math.cos(a) * rr, cy: y + Math.sin(a) * rr, r: t.team === 'A' ? 0.95 : 0.75, fill: colour[t.clan] || '#888' }, pawns);
+    });
+  }
+}
+
+function select(id) {
+  if (picking) return pickTarget(id);
+  selected = id;
+  const n = byId[id];
+  draft = n ? { id: n.id, type: n.type, label: n.label || '', warpTo: n.warpTo || '', warpCost: n.warpCost ?? 20 } : null;
+  draw(); panel();
+}
+function pickTarget(id) {
+  if (!draft || id === draft.id) return;
+  draft.warpTo = id; setPicking(false); draw(); panel();
+}
+function setPicking(on) {
+  picking = on; svg.classList.toggle('picking', on); $('pickbar').hidden = !on;
+  if (on) $('picktext').textContent = `Click the space ${draft.id} sends teams to`;
+}
+$('pickcancel').onclick = () => setPicking(false);
+
+let msg = { text: '', kind: '' };
+function panel() {
+  const p = $('panel'); p.textContent = '';
+  const n = byId[selected];
+  if (!n || !draft) {
+    p.append(el('h2', '', 'The whole board'), el('p', 'sub', 'Click a space to change what it is. Drag to move the map, scroll to zoom.'));
+    const dl = el('dl', 'counts'), count = {};
+    for (const x of data.nodes) count[x.type] = (count[x.type] || 0) + 1;
+    for (const t of Object.keys(count).sort((a, b) => count[b] - count[a])) {
+      const dt = el('dt'), sw = el('span', 'sw' + (typeOf(t).dia ? ' dia' : '')); sw.style.setProperty('--c', typeOf(t).color);
+      dt.append(sw, typeOf(t).name); dl.append(dt, el('dd', '', count[t]));
+    }
+    p.append(dl, el('p', 'note', 'Changes reach the board windows within a few seconds (the Unity tokens change colour). Specials and the start are set in Unity.'));
+    return;
+  }
+  const t = typeOf(draft.type), h = el('h2'), sw = el('span', 'sw' + (t.dia ? ' dia' : '')); sw.style.setProperty('--c', t.color);
+  h.append(sw, nodeName(n));
+  const teamsHere = (data.teams || []).filter((x) => x.node === n.id);
+  p.append(h, el('p', 'sub', `${typeOf(n.type).name}${n.baseType !== n.type ? ` (Unity: ${typeOf(n.baseType).name})` : ''} · ${n.links.length} line${n.links.length === 1 ? '' : 's'}${teamsHere.length ? ` · ${teamsHere.length} team${teamsHere.length === 1 ? '' : 's'} here` : ''}`));
+
+  if (LOCKED.includes(n.baseType)) {
+    p.append(el('p', 'note', `${typeOf(n.baseType).name} spaces are set in Unity and cannot be changed here.`));
+  } else {
+    const types = el('div', 'types'); types.setAttribute('role', 'group'); types.setAttribute('aria-label', 'Type');
+    for (const k of EDITABLE) {
+      const b = btn('', () => { draft.type = k; if (k === 'warp' && !draft.warpTo) msg = { text: 'Now pick where this warp sends teams.', kind: '' }; draw(); panel(); });
+      const s2 = el('span', 'sw' + (TYPES[k].dia ? ' dia' : '')); s2.style.setProperty('--c', TYPES[k].color);
+      b.append(s2, TYPES[k].name); b.setAttribute('aria-pressed', String(draft.type === k));
+      types.append(b);
+    }
+    const typeField = el('div', 'field'); typeField.append(el('span', '', 'Type'), types);
+    const nameField = el('label', 'field'), name = el('input');
+    name.value = draft.label; name.maxLength = 40; name.placeholder = 'No name (optional)';
+    name.oninput = () => { draft.label = name.value; };
+    nameField.append(el('span', '', 'Name shown for this space'), name);
+    p.append(typeField);
+    if (draft.type === 'warp') {
+      const box = el('div', 'warpbox');
+      const to = el('label', 'field'), row = el('div', 'row'), sel = el('select');
+      sel.append(new Option('Choose a space…', ''));
+      for (const x of [...data.nodes].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))) if (x.id !== n.id) sel.append(new Option(`${nodeName(x)} · ${typeOf(x.type).name}`, x.id));
+      sel.value = draft.warpTo; sel.onchange = () => { draft.warpTo = sel.value; draw(); };
+      row.append(sel, btn('Pick on map', () => setPicking(true)));
+      to.append(el('span', '', 'Sends teams to'), row);
+      const cost = el('label', 'field'), ci = el('input');
+      ci.type = 'number'; ci.min = 0; ci.step = 1; ci.inputMode = 'numeric'; ci.value = draft.warpCost; ci.onwheel = () => ci.blur();
+      ci.oninput = () => { draft.warpCost = ci.value; };
+      cost.append(el('span', '', 'Price (money)'), ci);
+      box.append(to, cost, el('p', 'sub', 'A team that ends its move here can pay this to jump there (the Warp button on Board control).'));
+      p.append(box);
+    }
+    p.append(nameField);
+    const actions = el('div', 'actions');
+    const save = btn('Save', saveNode, 'primary'); save.id = 'save';
+    actions.append(save);
+    if (n.baseType !== n.type || (n.type === 'warp')) actions.append(btn(`Back to Unity's type (${typeOf(n.baseType).name})`, () => { draft.type = n.baseType; draft.label = null; saveNode(); }, 'undo'));
+    p.append(actions);
+  }
+  const m = el('p', 'msg ' + msg.kind, msg.text); m.setAttribute('role', 'status'); p.append(m);
+  if (n.links.length) {
+    const f = el('div', 'field'), chips = el('div', 'chips');
+    for (const l of n.links) if (byId[l]) chips.append(btn(nodeName(byId[l]), () => select(l)));
+    f.append(el('span', '', 'Joined to'), chips); p.append(f);
+  }
+  if (teamsHere.length) {
+    const names = Object.fromEntries((data.clans || []).map((c) => [c.id, c.name]));
+    p.append(el('p', 'note', 'Here now: ' + teamsHere.map((x) => `${names[x.clan] || x.clan} ${x.team}`).join(', ')));
+  }
+}
+
+async function saveNode() {
+  const n = byId[selected]; if (!n || !draft) return;
+  if (draft.type === 'warp') {
+    if (!draft.warpTo) { msg = { text: 'Pick where this warp sends teams first.', kind: 'err' }; return panel(); }
+    const c = Number(draft.warpCost);
+    if (!Number.isInteger(c) || c < 0) { msg = { text: 'The price must be a whole number, 0 or more.', kind: 'err' }; return panel(); }
+  }
+  const body = { type: draft.type };
+  if (draft.label != null) body.label = draft.label;   // null = keep Unity's name
+  if (draft.type === 'warp') { body.warpTo = draft.warpTo; body.warpCost = Number(draft.warpCost); }
+  const b = $('save'); if (b) b.disabled = true;
+  const r = await api(`api/admin/board/nodes/${n.id}`, { method: 'POST', body: JSON.stringify(body) }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : {};
+  if (r && r.ok) {
+    msg = { text: `Saved: ${n.id} is now ${typeOf(j.node.type).name}${j.node.type === 'warp' ? ` → ${j.node.warpTo}, costs ${j.node.warpCost}` : ''}. The board updates in a few seconds.`, kind: 'ok' };
+    data = null; await load(); select(n.id);
+  } else { msg = { text: j.error || 'Could not reach the server.', kind: 'err' }; panel(); }
+}
+
+// clicks, keyboard, drag to pan, wheel to zoom
+let drag = null;
+svg.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, far: 0, id: e.target.closest('.node')?.dataset.id || '' }; svg.setPointerCapture(e.pointerId); });
+svg.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const k = view.w / svg.clientWidth, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.far > 4) { view.x -= dx * k; view.y -= dy * k; applyView(); }
+});
+svg.addEventListener('pointerup', () => { if (drag && drag.far <= 4) { if (drag.id) select(drag.id); else if (!picking) select(''); } drag = null; });
+svg.addEventListener('pointercancel', () => { drag = null; });
+function zoomAt(f, cx, cy) {
+  const nx = cx - (cx - view.x) * f, ny = cy - (cy - view.y) * f;
+  view = { x: nx, y: ny, w: view.w * f, h: view.h * f }; applyView();
+}
+svg.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect(), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  zoomAt(Math.exp(Math.max(-100, Math.min(100, e.deltaY)) * 0.0015), p.x, p.y);
+}, { passive: false });
+const centre = () => [view.x + view.w / 2, view.y + view.h / 2];
+$('zin').onclick = () => zoomAt(0.8, ...centre());
+$('zout').onclick = () => zoomAt(1.25, ...centre());
+$('zfit').onclick = fit;
+$('ids').onchange = draw;
+svg.addEventListener('keydown', (e) => { const id = e.target.closest?.('.node')?.dataset.id; if (id && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(id); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (picking) setPicking(false); else if (!e.target.closest('input, select')) select(''); } });
+
+load();
+setInterval(() => { if (!document.hidden) load(); }, 4000);   // team dots move; a draft in the panel is kept
+</script>
+</body>
+</html>

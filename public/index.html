@@ -62,6 +62,8 @@
   /* ---------- inventory: button in the top bar + a panel (grid left, picture and info right) ---------- */
   .inv-btn { position: relative; width: 48px; height: 48px; display: grid; place-content: center; padding: 0; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: var(--cur-pointer); }
   .inv-btn svg { width: 26px; height: 26px; }
+  .ref-btn { width: auto; grid-auto-flow: column; align-items: center; gap: 7px; padding: 0 14px 0 11px; text-decoration: none; font: 600 .9rem var(--font-ui); }
+  .ref-btn svg { width: 22px; height: 22px; }
   .inv-btn b { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 1px 5px; border-radius: 99px; background: var(--accent, #2e7cf6); color: #fff; font: 700 .72rem var(--font-ui); text-align: center; }
   .inv-back { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(0, 0, 0, .55); opacity: 0; transition: opacity .25s; }
   .inv-back.show { opacity: 1; }
@@ -410,6 +412,10 @@
     <b id="timer-left">--:--</b>
   </div>
   <div class="tn-right">
+    <a class="inv-btn ref-btn" href="ref/index.html" target="bjkit-ref" title="C books and reference (works offline)" aria-label="C reference, opens in a new tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M8 8h8M8 11.5h5"/></svg>
+      <span>Reference</span>
+    </a>
     <button type="button" class="inv-btn" id="inv-btn" title="Inventory" aria-label="Inventory" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M8 7V5a4 4 0 0 1 8 0v2M5 7h14l1 13H4L5 7zM9 12h6v3H9z"/></svg>
       <b id="inv-count" hidden>0</b>
@@ -1091,7 +1097,7 @@ try { localStorage.removeItem('board:scale'); } catch {}
    Positions come from the server (board-teams.js). Nothing rolls from this page yet. */
 (function () {
   window.BoardPage = window.BoardPage || {};
-  let ready = false, clanId = null, focus = null, teams = [];
+  let ready = false, clanId = null, focus = null, teams = [], nodeTypes = null;
   const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
   window.BoardPage.teamsReady = () => { ready = true; };
 
@@ -1099,6 +1105,7 @@ try { localStorage.removeItem('board:scale'); } catch {}
     if (!ready || !window.boardGame || !teams.length) return false;
     const list = teams.map((t) => ({ id: t.id, label: t.team, color: t.color, node: t.node, from: t.from }));
     if (!teams.some((t) => t.id === focus)) focus = list[0].id;
+    if (nodeTypes) window.boardGame.SendMessage('BoardTeams', 'SetNodeTypes', JSON.stringify({ nodes: nodeTypes }));   // Admin's map edits
     window.boardGame.SendMessage('BoardTeams', 'SetTeams', JSON.stringify({ focus, teams: list }));
     return true;
   }
@@ -1112,6 +1119,7 @@ try { localStorage.removeItem('board:scale'); } catch {}
       const info = await Clan.info(clanId);
       const r = await fetch('/api/board/teams'); if (!r.ok) return;
       const j = await r.json();
+      nodeTypes = j.nodes || null;
       teams = j.teams.filter((t) => t.clan === clanId).map((t) => ({ ...t, color: t.team === 'A' ? info.color : shade(info.color, 0.62) }));
       const wait = setInterval(() => { if (push()) clearInterval(wait); }, 300);   // when Unity and its teams are ready
     } catch (e) { console.warn('team cards', e); }

@@ -33,6 +33,10 @@ namespace BJKIT.BoardGame
         public Material startMat;
         public Material stationMat;
         public Material tunnelMat;
+        [Tooltip("Column of light over each special (BJKIT/SpecialBeam).")]
+        public Material beamMat;
+        [Tooltip("Special nodes: height of the light column (m).")]
+        public float beamHeight = 14f;
         [Tooltip("The wooden platform under a station token.")]
         public Material platformMat;
         public float nodeDiameter = 4.2f;
@@ -174,6 +178,14 @@ namespace BJKIT.BoardGame
             }
         }
 
+        /// Runtime change from the camp server (Admin's map): new type, new token. Specials / start are never sent.
+        public void SetNodeType(BoardNode n, NodeType t)
+        {
+            if (!n || n.type == t) return;
+            n.type = t;
+            BuildNode(n);
+        }
+
         public void RebuildVisuals()
         {
             SnapToGround();
@@ -196,6 +208,7 @@ namespace BJKIT.BoardGame
             {
                 case NodeType.Special:
                     outer = Token(root, big, tokenHeight * 1.3f, 48, specialMat, 0f, 0f);
+                    SpecialDecor(root, big);
                     break;
                 case NodeType.Start:
                     outer = Token(root, big * 1.25f, tokenHeight * 1.3f, 48, startMat, 0f, 0f);
@@ -222,6 +235,11 @@ namespace BJKIT.BoardGame
                 case NodeType.Tunnel:
                     outer = Token(root, r * 1.1f, tokenHeight, 48, tunnelMat, 0f, 0f);
                     break;
+                case NodeType.Warp:
+                    // the travel colour (cyan) as a two-tier stack, so it reads as a different stop from the one-disc tunnel
+                    Token(root, r * 1.3f, tokenHeight * 0.55f, 48, tunnelMat, 0f, 0f);
+                    outer = Token(root, r * 0.95f, tokenHeight, 48, tunnelMat, 0f, tokenHeight * 0.55f);
+                    break;
                 case NodeType.Event:
                     outer = Token(root, r, tokenHeight, 48, eventMat, 0f, 0f);
                     break;
@@ -247,6 +265,64 @@ namespace BJKIT.BoardGame
             col.size = new Vector3(radius * 2f, height, radius * 2f);
             col.center = Vector3.up * (height * 0.5f);
             return radius;
+        }
+
+        // Specials stand out from far away: a soft column of gold light and a gold gem floating above the token.
+        void SpecialDecor(GameObject root, float radius)
+        {
+            if (beamMat)
+            {
+                var beam = new GameObject("Beam");
+                beam.transform.SetParent(root.transform, false);
+                beam.transform.localPosition = Vector3.up * lift;
+                beam.AddComponent<MeshFilter>().sharedMesh = BeamMesh(radius * 0.9f, beamHeight);
+                var br = beam.AddComponent<MeshRenderer>();
+                br.sharedMaterial = beamMat;
+                br.shadowCastingMode = ShadowCastingMode.Off;
+                br.receiveShadows = false;
+            }
+            var gem = new GameObject("Gem");
+            gem.transform.SetParent(root.transform, false);
+            gem.transform.localPosition = Vector3.up * (lift + tokenHeight * 1.3f + radius * 2.2f);
+            gem.AddComponent<MeshFilter>().sharedMesh = GemMesh(radius * 0.8f);
+            var gr = gem.AddComponent<MeshRenderer>();
+            gr.sharedMaterial = specialMat;
+            gr.shadowCastingMode = ShadowCastingMode.On;
+            gem.AddComponent<SpecialFlair>();
+        }
+
+        static Mesh beamMesh, gemMesh;
+        static Mesh BeamMesh(float r, float h)   // open tube, uv.y 0 at the foot .. 1 at the top
+        {
+            if (beamMesh) return beamMesh;
+            const int S = 24;
+            var v = new Vector3[(S + 1) * 2]; var n = new Vector3[v.Length]; var uv = new Vector2[v.Length]; var t = new int[S * 6];
+            for (int i = 0; i <= S; i++)
+            {
+                float a = i * Mathf.PI * 2f / S; var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                v[i * 2] = d * r; v[i * 2 + 1] = d * (r * 1.25f) + Vector3.up * h;
+                n[i * 2] = n[i * 2 + 1] = d; uv[i * 2] = new Vector2(i / (float)S, 0f); uv[i * 2 + 1] = new Vector2(i / (float)S, 1f);
+                if (i < S) { int k = i * 6, b = i * 2; t[k] = b; t[k + 1] = b + 1; t[k + 2] = b + 2; t[k + 3] = b + 2; t[k + 4] = b + 1; t[k + 5] = b + 3; }
+            }
+            beamMesh = new Mesh { name = "SpecialBeam", vertices = v, normals = n, uv = uv, triangles = t };
+            return beamMesh;
+        }
+        static Mesh GemMesh(float r)   // octahedron, taller than wide; vertex colour red = the token shader's centre colour
+        {
+            if (gemMesh) return gemMesh;
+            var top = Vector3.up * r * 1.5f; var bottom = Vector3.down * r * 1.5f;
+            var ring = new Vector3[4]; for (int i = 0; i < 4; i++) { float a = i * Mathf.PI * 0.5f; ring[i] = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r; }
+            var verts = new System.Collections.Generic.List<Vector3>(); var tris = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < 4; i++)
+            {
+                var a = ring[i]; var b = ring[(i + 1) % 4];
+                foreach (var f in new[] { new[] { top, b, a }, new[] { bottom, a, b } }) { foreach (var p in f) { tris.Add(verts.Count); verts.Add(p); } }
+            }
+            gemMesh = new Mesh { name = "SpecialGem" };
+            gemMesh.SetVertices(verts); gemMesh.SetTriangles(tris, 0);
+            var cols = new Color[verts.Count]; for (int i = 0; i < cols.Length; i++) cols[i] = Color.red;
+            gemMesh.colors = cols; gemMesh.RecalculateNormals(); gemMesh.RecalculateBounds();
+            return gemMesh;
         }
 
         void Shadow(GameObject root, float outerRadius)

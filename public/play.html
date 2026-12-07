@@ -283,6 +283,7 @@
       <span class="file" id="filename">main.c</span>
       <span class="sync" id="sync" title="Everyone in your clan sees and edits this code live"><img class="logo" alt=""><span class="dot"></span><span class="tx"></span></span>
       <span class="spacer"></span>
+      <button id="tutorial-btn" title="ดูวิธีทำอีกครั้ง" hidden>Tutorial</button>
       <button id="keys-btn" aria-expanded="false" aria-controls="shortcuts" title="Keyboard shortcuts">⌨</button>
       <button id="reset" title="Replace the code with the starter code">Reset</button>
       <button id="run-samples" class="primary" title="Set up test cases and run them (Ctrl+Enter runs them straight away)">Run examples ▶</button>
@@ -382,6 +383,7 @@
 <script src="js/problem-view.js"></script>
 <script src="js/code-editor.js"></script>
 <script src="js/clan.js"></script>
+<script src="js/tutorial.js"></script>
 <script>
 const STARTER = `#include <stdio.h>
 
@@ -792,9 +794,20 @@ const viewNames = () => {
   for (const p of ['p1', 'p2']) if (roles[p]) out[p] = `${PART_NAME[p]} · ${roles[p].name}`;
   return out;
 };
+let previewing = false;   // the tutorial shows the sheet as Player 1 would see it
 function renderPaper() {
-  ProblemView.renderProblem($('paper'), problem, { hint: hintOptions(problem), clan: myClan, hideViews: hiddenViews(), viewNames: viewNames() });
+  const views = previewing ? { hideViews: ['p2'], viewNames: { p1: `${PART_NAME.p1} · ${Clan.me().name}` } } : { hideViews: hiddenViews(), viewNames: viewNames() };
+  ProblemView.renderProblem($('paper'), problem, { hint: hintOptions(problem), clan: myClan, ...views });
 }
+function previewPlayer(on) {
+  if (on === previewing) return;
+  previewing = on;
+  $('paper').dataset.view = on ? 'p1' : 'global';
+  renderPaper();
+  $('problem-pane').scrollTop = 0;
+}
+
+let account = null;   // username + the team's last reset: what the tutorials remember
 
 async function openProblem(id) {
   saveCode();
@@ -815,8 +828,16 @@ async function openProblem(id) {
   loadCode();
   closeCases();
   verdict('');
+  // the first example mission, the first time this account opens it (an admin reset shows it again)
+  const firstExample = problems.find((p) => String(p.difficulty) === '0');
+  const isFirst = !!firstExample && firstExample.id === id && !!Clan.me();
+  $('tutorial-btn').hidden = !isFirst;
+  account = Clan.me() ? `${Clan.me().username}:${(clanState && clanState.resetAt) || 0}` : null;
+  if (isFirst) Tutorial.maybeShow(account, previewPlayer);
   out.innerHTML = '<span class="placeholder">Press Run examples (or Ctrl+Enter) to test your code. Results show up here.</span>';
 }
+
+$('tutorial-btn').addEventListener('click', () => Tutorial.start(previewPlayer));
 
 
 $('reset').addEventListener('click', () => {
@@ -1117,6 +1138,7 @@ async function submit() {
       legend.appendChild(item);
     }
     out.append(score, marks, legend);
+    if (account) Tutorial.maybeMarks(account);   // the first Submit: what the boxes mean
     recordProgress(r);
     verdict(r.result || (accepted ? 'Accepted' : 'Not yet'), accepted ? 'ok' : 'err');
     if (accepted) {
