@@ -120,6 +120,7 @@
   .me-menu legend { padding: 0 0 6px; font: 600 .75rem var(--font-ui); color: var(--muted); }
   .me-menu fieldset button { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; font-size: .8rem; }
   .me-menu fieldset button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+  .me-menu .look-pick small { font-size: .68rem; color: var(--muted); }
   .clan-chip { padding: 5px; }
 
   /* the big countdown */
@@ -430,6 +431,11 @@
         <button type="button" data-pack="modest"><img src="cursors/modest/arrow.png" alt="">Modest Dark</button>
         <button type="button" data-pack="lads"><img src="cursors/lads/arrow.png" alt="">Lads Black</button>
       </fieldset>
+      <fieldset class="look-pick">
+        <legend>Board</legend>
+        <button type="button" data-look="live"><b>Moving</b><small>full animation</small></button>
+        <button type="button" data-look="still"><b>Still</b><small>for slow computers</small></button>
+      </fieldset>
       <button type="button" id="me-logout">Log out</button>
     </div>
   </div>
@@ -467,6 +473,7 @@
 </div>
 <script src="js/problem-view.js"></script>
 <script src="js/clan.js"></script>
+<script src="js/live.js"></script>
 <script src="js/special-watch.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -493,6 +500,10 @@ document.addEventListener('keydown', (e) => {
   const box = document.querySelector('.tn-right');
   $('clan-chip').addEventListener('click', (e) => { e.stopPropagation(); box.classList.toggle('open'); });
   document.addEventListener('click', (e) => { if (!box.contains(e.target)) box.classList.remove('open'); });
+  const looks = [...document.querySelectorAll('#me-menu [data-look]')];
+  const markLook = () => looks.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.look === BoardLook.mode())));
+  looks.forEach((b) => b.addEventListener('click', () => { BoardLook.use(b.dataset.look); markLook(); }));
+  markLook();
   const picks = [...document.querySelectorAll('#me-menu [data-pack]')];
   const mark = () => picks.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pack === Cursors.pack())));
   picks.forEach((b) => b.addEventListener('click', () => { Cursors.use(b.dataset.pack); mark(); }));
@@ -684,6 +695,7 @@ function renderTimer() {
 setInterval(renderTimer, 250);
 setInterval(() => { if (!document.hidden) loadTimer(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) loadTimer(); });
+Live.on('timer', () => loadTimer());
 loadTimer();
 
 /* ---------- state ---------- */
@@ -859,11 +871,15 @@ async function load() {
 }
 // Coming back with the browser's Back button: refresh progress.
 window.addEventListener('pageshow', (e) => { if (e.persisted) load(); });
-// Clanmates clear missions too: refresh the clan's progress every 10 s while the map is open.
+// Clanmates clear missions too: refresh the clan's progress the moment the server saves a change
+// (Live 'state'), with a slow timer as a backup.
 let lastClanJson = '';
 const clanJson = () => JSON.stringify([clan && clan.score, clan && clan.money, clan && [...clan.solved], clan && clan.progress, clan && clan.suites, clan && [...clan.started], firsts]);
-setInterval(async () => {
-  if (document.hidden || !problems.length || (window.SubPage && SubPage.isOpen())) return;
+Live.on('state', () => refreshClan());
+Live.on('problems', () => load());   // a mission was added, changed or shown / hidden
+Live.every(5000, 20000, () => { if (!(window.SubPage && SubPage.isOpen())) refreshClan(); });
+async function refreshClan() {
+  if (document.hidden || !problems.length) return;
   await loadClan();
   const json = clanJson();
   if (json === lastClanJson) return;
@@ -871,7 +887,7 @@ setInterval(async () => {
   renderChips();
   renderTickets();
   renderClanChip();
-}, 10000);
+}
 load();
 </script>
 
@@ -901,6 +917,29 @@ window.BoardPause = (function () {
     try { if (want) m.pauseMainLoop(); else m.resumeMainLoop(); paused = want; } catch (e) { console.warn('board pause', e); }
   }
   return { set(reason, on) { if (on) why.add(reason); else why.delete(reason); apply(); }, apply };
+})();
+
+/* Board graphics, picked per browser in the profile menu (localStorage board-look):
+   live  = the board always runs (default);
+   still = for slow computers: the board stops on its last picture and only wakes for a few seconds when
+           something on it changes (teams moved, the window resized), then stops again. */
+window.BoardLook = (function () {
+  const KEY = 'board-look';
+  let mode = localStorage.getItem(KEY) === 'still' ? 'still' : 'live';
+  let started = false, awake = false, timer = null;
+  const settle = () => BoardPause.set('still', mode === 'still' && started && !awake);
+  function wake(ms) {
+    awake = true; settle();
+    clearTimeout(timer);
+    timer = setTimeout(() => { awake = false; settle(); }, ms || 4000);
+  }
+  addEventListener('resize', () => wake(1500));   // a resized canvas is blank until Unity draws again
+  return {
+    mode: () => mode,
+    use(m) { mode = m === 'still' ? 'still' : 'live'; localStorage.setItem(KEY, mode); if (started) wake(1500); else settle(); },
+    start() { started = true; wake(7000); },   // after the splash: let the fade-in and the camera's first glide finish
+    wake,
+  };
 })();
 
 window.SubPage = (function () {
@@ -1022,7 +1061,7 @@ window.SubPage = (function () {
   let boardSettled;
   const boardReady = new Promise((r) => (boardSettled = r));
   if (window.PageLoader && PageLoader.holdUntil) PageLoader.holdUntil(boardReady, 90000);
-  window.BoardPage = { ready: () => boardSettled() };
+  window.BoardPage = { ready: () => { boardSettled(); BoardLook.start(); } };
 
   let build;
   try {
@@ -1080,7 +1119,7 @@ window.SubPage = (function () {
         host.closest('.map').classList.add('has-board');
         // The loader fades when the game says the splash is over (BoardPage.ready). Safety net for a build
         // without that signal: the Unity splash lasts a few seconds, so give up waiting after 12 s.
-        setTimeout(boardSettled, 12000);
+        setTimeout(() => { boardSettled(); BoardLook.start(); }, 12000);
       })
       .catch(fail);
   };
@@ -1101,12 +1140,26 @@ try { localStorage.removeItem('board:scale'); } catch {}
   const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
   window.BoardPage.teamsReady = () => { ready = true; };
 
+  let pushed = '', focused = false;
   function push() {
     if (!ready || !window.boardGame || !teams.length) return false;
     const list = teams.map((t) => ({ id: t.id, label: t.team, color: t.color, node: t.node, from: t.from }));
     if (!teams.some((t) => t.id === focus)) focus = list[0].id;
+    const json = JSON.stringify([list, nodeTypes]);
+    if (json === pushed) return true;   // nothing moved: leave Unity alone
+    pushed = json;
+    BoardLook.wake(5000);   // "Still" boards draw the move, then stop again
     if (nodeTypes) window.boardGame.SendMessage('BoardTeams', 'SetNodeTypes', JSON.stringify({ nodes: nodeTypes }));   // Admin's map edits
-    window.boardGame.SendMessage('BoardTeams', 'SetTeams', JSON.stringify({ focus, teams: list }));
+    // the camera goes to the student's team only the first time; later moves must not pull it away from where they look
+    window.boardGame.SendMessage('BoardTeams', 'SetTeams', JSON.stringify({ focus: focused ? '' : focus, teams: list }));
+    focused = true;
+    return true;
+  }
+  async function fetchTeams(info) {
+    const r = await fetch('/api/board/teams', { cache: 'no-store' }); if (!r.ok) return false;
+    const j = await r.json();
+    nodeTypes = j.nodes || null;
+    teams = j.teams.filter((t) => t.clan === clanId).map((t) => ({ ...t, color: t.team === 'A' ? info.color : shade(info.color, 0.62) }));
     return true;
   }
 
@@ -1117,17 +1170,18 @@ try { localStorage.removeItem('board:scale'); } catch {}
       clanId = st.clan;
       focus = st.team ? clanId + '-' + String(st.team).toLowerCase() : null;   // the student's own team (a / b)
       const info = await Clan.info(clanId);
-      const r = await fetch('/api/board/teams'); if (!r.ok) return;
-      const j = await r.json();
-      nodeTypes = j.nodes || null;
-      teams = j.teams.filter((t) => t.clan === clanId).map((t) => ({ ...t, color: t.team === 'A' ? info.color : shade(info.color, 0.62) }));
+      if (!await fetchTeams(info)) return;
       const wait = setInterval(() => { if (push()) clearInterval(wait); }, 300);   // when Unity and its teams are ready
+      // a team moved (dice roll, warp, admin) or the map was edited: show it at once
+      const update = async () => { try { if (await fetchTeams(info) && focused) push(); } catch {} };
+      Live.on('board', update);
+      Live.every(3000, 30000, update);   // backup
     } catch (e) { console.warn('team cards', e); }
   })();
 })();
 </script>
 <script>
-SpecialWatch.start({ timers: (json) => { try { window.boardGame?.SendMessage('BoardTeams', 'SetTimers', json); } catch {} } });
+SpecialWatch.start({ timers: (json) => { try { BoardLook.wake(3000); window.boardGame?.SendMessage('BoardTeams', 'SetTimers', json); } catch {} } });
 </script>
 </body>
 </html>

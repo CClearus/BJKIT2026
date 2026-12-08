@@ -14,5 +14,9 @@
   "erawan-b": {
     "node": "n80",
     "from": "n79"
+  },
+  "nakkharat-b": {
+    "node": "n54",
+    "from": "n65"
   }
 }

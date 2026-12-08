@@ -8,6 +8,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const students = require('./students');
+const live = require('./live');   // tells open pages that something changed
 
 const CLANS = [
   { id: 'erawan', no: 1, name: 'Erawan', thai: 'เอราวัณ', color: '#8E86BE' },
@@ -65,6 +66,7 @@ function load(dataDir) {
 const timers = {};
 let writing = Promise.resolve();
 function persist(which) {
+  live.emit(which === 'code' ? 'code' : 'state');
   if (timers[which]) return;
   timers[which] = setTimeout(() => {
     timers[which] = null;

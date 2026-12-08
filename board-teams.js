@@ -4,6 +4,7 @@
 // node = board node id (n01...), from = the node it arrived from (so it never turns back), as in data/board.json.
 const fs = require('fs');
 const path = require('path');
+const live = require('./live');
 
 const TEAMS = ['a', 'b'];
 let file = '';
@@ -68,6 +69,7 @@ function saveEdits() {
   const tmp = editsFile + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(edits, null, 2));
   fs.renameSync(tmp, editsFile);
+  live.emit('board');
 }
 
 // admin: change a node's type (normal / event / shop / warp), its name, and for a warp its target and price
@@ -131,6 +133,7 @@ function save() {
   const tmp = file + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
   fs.renameSync(tmp, file);
+  live.emit('board');
 }
 
 function move(clan, id, node, from) {

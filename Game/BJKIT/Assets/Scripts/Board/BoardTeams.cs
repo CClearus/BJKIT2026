@@ -86,6 +86,20 @@ namespace BJKIT.BoardGame
         BoardNode picked;
         readonly List<Transform> highlights = new List<Transform>();
         public static bool Walking { get; private set; }     // a team is walking: the web build keeps the full frame rate
+        static BoardTeams live;
+
+        /// A team's pawn stands within `radius` (flat) of `pos`: the special's gem steps aside so it does not hide it.
+        public static bool TeamNear(Vector3 pos, float radius)
+        {
+            if (!live) return false;
+            foreach (var t in live.teams.Values)
+            {
+                if (!t.root) continue;
+                var d = t.root.position - pos; d.y = 0f;
+                if (d.sqrMagnitude < radius * radius) return true;
+            }
+            return false;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Init()
@@ -96,6 +110,7 @@ namespace BJKIT.BoardGame
 
         void Start()
         {
+            live = this;
             board = FindAnyObjectByType<Board>();
             cameraFit = FindAnyObjectByType<BoardCameraFit>();
             BoardTeamsReady();

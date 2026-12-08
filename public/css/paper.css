@@ -50,6 +50,18 @@
 .paper table:not(.samples) td, .paper table:not(.samples) th { border: 1px solid var(--paper-rule); padding: 4px 10px; }
 .paper table:not(.samples) th { background: var(--sample-bg); font-weight: 600; text-align: left; }
 
+/* Thai verse (<table class="poem">): one บาท per row, its วรรค side by side, a gap after every 2 rows (one บท),
+   ๏ opens each บท and ฯ closes the poem, as in printed Thai poetry. A <th> row on top = the poem's title. */
+.paper table.poem { margin: 1.2em auto; border: 0; font-family: "Thai Poem", var(--font-paper); font-size: 1.3em; line-height: 1.9; color: var(--paper-strong); }
+.paper table.poem td, .paper table.poem th { border: 0; padding: 0 1.1em; background: none; white-space: nowrap; }
+.paper table.poem th { text-align: center; font-weight: 700; padding-bottom: .5em; font-size: 1.05em; }
+.paper table.poem td:first-child { text-align: left; }
+.paper table.poem td + td { text-align: left; padding-left: 2.2em; }
+.paper table.poem tbody tr:nth-child(odd) td:first-child::before { content: "๏ "; opacity: .75; }
+.paper table.poem tbody tr:nth-child(even) td { padding-bottom: .8em; }
+.paper table.poem tbody tr:last-child td:last-child::after { content: " ฯ"; opacity: .75; }
+@media (max-width: 700px) { .paper table.poem { font-size: 1.05em; } .paper table.poem td { white-space: normal; } }
+
 /* video from the editor's ▶ Video button: starts on its own at half volume, and loops */
 .paper .p-video { margin: .9em 0; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; overflow: hidden; }
 .paper .p-video iframe, .paper .p-video video { display: block; width: 100%; height: 100%; border: 0; object-fit: contain; }

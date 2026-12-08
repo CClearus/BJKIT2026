@@ -140,6 +140,7 @@ window.Leaderboard = (() => {
 
   function init(o) {
     opts = o;
+    if (window.Live) Live.on('state', () => { if (timer) refresh(); });   // another team submitted: re-rank at once
     const pane = document.getElementById('problem-pane');
     if (!pane || document.getElementById('lb-rail')) return;
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);

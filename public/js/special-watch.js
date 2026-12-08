@@ -36,7 +36,9 @@ window.SpecialWatch = (() => {
       if (fresh.length) { fresh.forEach(notify); play(); }
       if (timers) timers(JSON.stringify({ timers: list.filter((s) => s.node && s.seconds > 0).map((s) => ({ node: s.node, seconds: s.seconds })) }));
     }
-    poll(); setInterval(poll, 4000);
+    poll();
+    if (window.Live) { Live.on('state', poll); Live.every(4000, 20000, poll); }   // a clear is saved as team state
+    else setInterval(poll, 4000);
   }
   return { start };
 })();

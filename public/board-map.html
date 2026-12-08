@@ -71,6 +71,15 @@
   .counts dt { display: flex; align-items: center; gap: 8px; color: var(--muted); }
   .counts dd { margin: 0; font-weight: 700; text-align: right; }
   .show-ids { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+  /* edit mode: off by default, so a click on the map never changes a space by accident */
+  body:not(.editing) main { grid-template-columns: 1fr; }
+  body:not(.editing) aside { display: none; }
+  body:not(.editing) .node { cursor: var(--cur-arrow); }
+  #edit[aria-pressed="true"] { background: var(--err); border-color: var(--err); color: #fff; }
+  .editbar { position: absolute; left: 12px; top: 12px; padding: 6px 12px; border-radius: 8px; background: var(--err); color: #fff; font-weight: 700; font-size: .85rem; pointer-events: none; }
+  body:not(.editing) .editbar { display: none; }
+  /* inside Board control: no header of its own (Board control has the Edit map switch) */
+  body.embed header { display: none; }
 </style>
 </head>
 <body>
@@ -79,17 +88,20 @@
   <ul class="legend" id="legend"></ul>
   <span class="sp"></span>
   <label class="show-ids"><input type="checkbox" id="ids"> Show ids</label>
+  <button type="button" id="edit" aria-pressed="false">Edit map: off</button>
   <a class="btn" href="board-control.html">Board control</a>
   <a class="btn" href="admin.html">← Admin</a>
 </header>
 <main>
   <div class="stage">
     <svg id="map" role="application" aria-label="Board map: click a space to edit it"></svg>
+    <div class="editbar">Editing the map</div>
     <div class="pickbar" id="pickbar" hidden><span id="picktext">Click the space this warp sends teams to</span><button type="button" id="pickcancel">Cancel</button></div>
     <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zfit">Fit</button></div>
   </div>
   <aside id="panel" aria-live="polite">Loading…</aside>
 </main>
+<script src="js/live.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let key = ''; try { key = sessionStorage.getItem('adminKey') || ''; } catch {}
@@ -191,7 +203,23 @@ function draw() {
   }
 }
 
+// edit mode: Board control's "Edit map" switch (postMessage) or this page's own button
+const embed = new URLSearchParams(location.search).has('embed');
+if (embed) document.body.classList.add('embed');
+let editing = false;
+function setEdit(on) {
+  editing = !!on;
+  document.body.classList.toggle('editing', editing);
+  $('edit').setAttribute('aria-pressed', String(editing)); $('edit').textContent = editing ? 'Edit map: ON' : 'Edit map: off';
+  svg.setAttribute('aria-label', editing ? 'Board map: click a space to edit it' : 'Board map (view only)');
+  if (!editing) { setPicking(false); selected = ''; draft = null; msg = { text: '', kind: '' }; }
+  if (data) { draw(); panel(); }
+}
+$('edit').onclick = () => setEdit(!editing);
+addEventListener('message', (e) => { if (e.origin === location.origin && e.data && 'edit' in e.data) setEdit(e.data.edit); });
+
 function select(id) {
+  if (!editing) return;
   if (picking) return pickTarget(id);
   selected = id;
   const n = byId[id];
@@ -326,8 +354,10 @@ $('ids').onchange = draw;
 svg.addEventListener('keydown', (e) => { const id = e.target.closest?.('.node')?.dataset.id; if (id && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(id); } });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (picking) setPicking(false); else if (!e.target.closest('input, select')) select(''); } });
 
+setEdit(false);
 load();
-setInterval(() => { if (!document.hidden) load(); }, 4000);   // team dots move; a draft in the panel is kept
+Live.every(4000, 20000, load);   // team dots move; a draft in the panel is kept
+Live.on('board', load);
 </script>
 </body>
 </html>

@@ -1125,6 +1125,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/comment/comment.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/keymap/sublime.min.js"></script>
+<script src="js/live.js"></script>
 <script src="js/code-editor.js"></script>
 <script src="js/output-match.js"></script>
 <script src="js/problem-view.js"></script>
@@ -2848,7 +2849,7 @@ async function openClans() {
   $('clans-back').hidden = false;
   await renderClans();
   clearInterval(clansTimer);
-  clansTimer = setInterval(() => { if (!$('clans-back').hidden) renderClans(); }, 5000);
+  clansTimer = Live.every(5000, 20000, () => { if (!$('clans-back').hidden) renderClans(); });
 }
 function closeClans() { $('clans-back').hidden = true; clearInterval(clansTimer); }
 $('clans-btn').addEventListener('click', openClans);
@@ -3069,6 +3070,8 @@ $('tm-set').addEventListener('submit', (e) => {
 });
 setInterval(renderTimerUi, 250);
 setInterval(() => { if (!document.hidden) loadTimerState(); }, 15000);
+Live.on('timer', () => loadTimerState());
+Live.on('state', () => { if (!$('clans-back').hidden) renderClans(); });
 loadTimerState();
 
 async function renderClans() {

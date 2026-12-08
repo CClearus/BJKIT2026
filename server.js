@@ -22,6 +22,7 @@ const plinko = require('./plinko');
 const casino = require('./casino');   // slot machine: the server draws, the page only plays
 const quest = require('./quest');   // no-code two-player puzzles with number answers
 const proctor = require('./proctor');
+const live = require('./live');   // GET /api/live: pages hear about changes at once
 const boardTeams = require('./board-teams');   // Team A / Team B pawn positions on the board
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -203,6 +204,7 @@ function queueWrite(id, job) {
   return next;
 }
 function saveProblem(p) {
+  live.emit('problems');
   const data = JSON.stringify(p, null, 2);
   const before = fileOf.get(p.id), name = fileNameFor(p);
   fileOf.set(p.id, name);
@@ -216,6 +218,7 @@ function saveProblem(p) {
   });
 }
 function removeProblemFile(id) {
+  live.emit('problems');
   const name = fileOf.get(id);
   fileOf.delete(id);
   return queueWrite(id, () => (name ? fsp.rm(path.join(PROBLEMS_DIR, name), { force: true }) : null));
@@ -326,7 +329,10 @@ const COOP_STARTERS = {
 const TIMER_FILE = path.join(DATA_DIR, 'timer.json');
 let timer = { durationMs: 0, remainingMs: 0, endsAt: null };
 try { timer = { ...timer, ...JSON.parse(fs.readFileSync(TIMER_FILE, 'utf8')) }; } catch {}
-const saveTimer = () => fsp.writeFile(TIMER_FILE, JSON.stringify(timer)).catch((e) => console.error('Could not save the timer:', e));
+function saveTimer() {
+  live.emit('timer');
+  return fsp.writeFile(TIMER_FILE, JSON.stringify(timer)).catch((e) => console.error('Could not save the timer:', e));
+}
 const timeLeftMs = () => (timer.endsAt ? Math.max(0, timer.endsAt - Date.now()) : timer.remainingMs);
 const timeIsUp = () => timer.durationMs > 0 && timeLeftMs() === 0;
 function timerStatus() {
@@ -783,6 +789,11 @@ async function handle(req, res) {
     return u ? sendJson(res, 200, { user: students.publicUser(u) }) : needLogin(res);
   }
 
+  // only topic names go out (no data), so any visitor may listen; capped so nobody can hold every connection
+  if (pathname === '/api/live' && method === 'GET') {
+    if (live.count() >= 400) return sendJson(res, 503, { ok: false, message: 'Too many live connections.' });
+    return live.open(req, res);
+  }
   if (pathname === '/api/timer' && method === 'GET') return sendJson(res, 200, timerStatus());
 
   // Loading screen: every .gif in data/gif (read fresh each time, so new files show up straight away).

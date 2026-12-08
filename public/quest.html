@@ -154,6 +154,7 @@
 <script src="js/output-match.js"></script>
 <script src="js/problem-view.js"></script>
 <script src="js/clan.js"></script>
+<script src="js/live.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const PID = new URLSearchParams(location.hash.slice(1)).get('problem');
@@ -471,6 +472,7 @@ $('split-v').addEventListener('pointerdown', (e) => {
 if (PID) {
   load();
   setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 2500);
+  Live.on('state', () => load().catch(() => {}));   // a seat taken, an answer given: show it at once
 }
 </script>
 <script src="js/leaderboard.js"></script>

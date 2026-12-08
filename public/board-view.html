@@ -22,6 +22,7 @@
 <div class="note" id="note" role="status">Loading the board…</div>
 <div class="turn" id="turn" role="status" hidden></div>
 <div class="bar"><span>Drag to move · scroll to zoom</span><button id="all">Whole board</button></div>
+<script src="js/live.js"></script>
 <script src="js/dice.js"></script>
 <script src="js/special-watch.js"></script>
 <script>
@@ -107,7 +108,8 @@ window.BoardPage = { ready() { $('note').textContent = ''; }, teamsReady() { tea
 // a team picked in the control panel before this window finished loading
 function focusChosen() { let id = ''; try { id = localStorage.getItem('bjkitFocus') || ''; } catch {} if (id && data) send('BoardTeams', 'FocusTeam', id); }
 
-load(); setInterval(() => { if (!document.hidden) load(); }, 3000);
+load(); Live.every(3000, 20000, load);
+Live.on('board', load); Live.on('state', load);   // a move, a warp, money, a cleared mission: at once
 SpecialWatch.start({ headers: { 'X-Admin-Key': key }, timers: (json) => send('BoardTeams', 'SetTimers', json) });
 
 (async () => {

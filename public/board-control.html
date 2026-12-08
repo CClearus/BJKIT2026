@@ -102,6 +102,16 @@
   .ledger .v { font: 700 .85rem var(--font-mono); white-space: nowrap; }
   .ledger .done .v { color: var(--ok); }
   .msg { margin: 8px 0 0; min-height: 1.5em; color: var(--err); }
+  /* home: the map (board-map.html, view only unless "Edit map" is on) left, the 12 teams right */
+  #mapcol { display: none; }
+  main.home { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(460px, 600px); gap: 16px; height: calc(100vh - 69px); box-sizing: border-box; padding: 16px; }
+  main.home #mapcol { display: block; min-height: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  main.home #side { min-height: 0; overflow-y: auto; }
+  main.home.editing #mapcol { border: 2px solid var(--err); }
+  #mapframe { width: 100%; height: 100%; border: 0; display: block; }
+  main.home .team { min-height: 72px; }
+  #edit[aria-pressed="true"] { background: var(--err); border-color: var(--err); color: #fff; }
+  @media (max-width: 1000px) { main.home { grid-template-columns: 1fr; height: auto; } main.home #mapcol { height: 60vh; } }
   @media (max-width: 560px) {
     #teams { gap: 8px; }
     .team { grid-template-columns: 1fr; justify-items: start; gap: 4px; align-content: start; }
@@ -115,10 +125,11 @@
   <h1>Board control</h1>
   <button class="primary" id="open">Open board window ↗</button>
   <button id="all">Show whole board</button>
-  <a class="btn" href="board-map.html">Map</a>
+  <button id="edit" aria-pressed="false" title="Only while this is on can a click on the map change a space">Edit map: off</button>
   <a class="btn" href="admin.html">← Admin</a>
 </header>
-<main><div id="move" class="box" role="status" hidden></div><div id="teams">Loading…</div><div id="one" hidden></div>
+<main class="home"><section id="mapcol" aria-label="Board map"><iframe id="mapframe" src="board-map.html?embed=1" title="Board map"></iframe></section>
+<div id="side"><div id="move" class="box" role="status" hidden></div><div id="teams">Loading…</div><div id="one" hidden></div>
 <details id="odds" class="box">
   <summary>Dice chances</summary>
   <form id="odds-form" novalidate>
@@ -127,12 +138,23 @@
     <button class="act primary" id="odds-save">Save chances</button>
     <button type="button" class="act" id="odds-reset">Back to normal</button>
   </form>
-</details></main>
+</details></div></main>
+<script src="js/live.js"></script>
 <script src="js/dice.js"></script>
 <script src="js/special-watch.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const channel = new BroadcastChannel('bjkit-board');   // board-view.html listens
+// the map is view only until "Edit map" is switched on (it is off again on every visit)
+let editing = false;
+function setEdit(on) {
+  editing = on;
+  $('edit').setAttribute('aria-pressed', String(on)); $('edit').textContent = on ? 'Edit map: ON' : 'Edit map: off';
+  document.querySelector('main').classList.toggle('editing', on);
+  $('mapframe').contentWindow?.postMessage({ edit: on }, location.origin);
+}
+$('edit').onclick = () => setEdit(!editing);
+$('mapframe').addEventListener('load', () => setEdit(editing));
 let data = null;
 // the admin password typed on the Admin page (same tab session; the board window gets a copy)
 let key = ''; try { key = sessionStorage.getItem('adminKey') || ''; } catch {}
@@ -217,7 +239,7 @@ function render() {
   const list = $('teams'), one = $('one');
   const team = data.teams.find((t) => t.id === selected);
   const focused = document.activeElement && document.activeElement.dataset.k;
-  list.hidden = !!team; one.hidden = !team; one.classList.toggle('desk', !!team); document.querySelector('main').classList.toggle('wide', !!team);
+  list.hidden = !!team; one.hidden = !team; one.classList.toggle('desk', !!team); document.querySelector('main').classList.toggle('wide', !!team); document.querySelector('main').classList.toggle('home', !team);
   list.textContent = ''; one.textContent = '';
   if (!team) {
     for (const c of data.clans) for (const t of data.teams.filter((x) => x.clan === c.id)) {
@@ -450,7 +472,8 @@ async function load() {
   shown = now; data = next; render();
 }
 try { localStorage.removeItem('bjkitFocus'); } catch {}
-load(); setInterval(() => { if (!document.hidden) load(); }, 3000);
+load(); Live.every(3000, 20000, load);
+Live.on('board', load); Live.on('state', load);   // a move, a warp, money, a cleared mission: at once
 SpecialWatch.start({ headers: { 'X-Admin-Key': key }, sound: false });   // the board window plays the boom
 </script>
 </body>

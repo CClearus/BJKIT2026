@@ -383,6 +383,7 @@
 <script src="js/problem-view.js"></script>
 <script src="js/code-editor.js"></script>
 <script src="js/clan.js"></script>
+<script src="js/live.js"></script>
 <script src="js/tutorial.js"></script>
 <script>
 const STARTER = `#include <stdio.h>
@@ -710,7 +711,17 @@ function applyRemote(ed, text) {
   if (ed === editor || !isCoop()) lockIncludes(ed);
   syncLineNumbers();
 }
-setInterval(() => pullRemote(), 2000);
+// The partner's code, the Player 1 / 2 picks, hints and progress arrive the moment the server saves them.
+// Without the live connection (it failed or is reconnecting) the old 2 s check takes over.
+Live.on('code', () => pullRemote());
+Live.on('state', async () => {
+  pullRemote();   // the parts (who holds Player 1 / 2) are team state
+  if (!CLAN || !problem) return;
+  const p = problem, before = JSON.stringify((clanState && clanState.revealed) || []);
+  await loadClanHints(p);   // Verity's count, and hints a teammate opened
+  if (problem === p && clanState && JSON.stringify(clanState.revealed || []) !== before) renderPaper();
+});
+Live.every(2000, 15000, () => pullRemote());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pullRemote(); });
 async function setupClanBadge() {
   if (!CLAN) return;

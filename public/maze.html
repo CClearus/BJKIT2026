@@ -379,6 +379,7 @@
 <script src="js/code-editor.js"></script>
 <script src="js/floor.js"></script>
 <script src="js/clan.js"></script>
+<script src="js/live.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -798,8 +799,13 @@ async function init() {
   if (view.role) await loadCode();
   ensureEditor(); fillEditor(); renderAll();
   // keep partner names, hints and unlocked stages fresh (this also tells the server you are still here)
-  setInterval(async () => {
-    if (busy || document.hidden) return;
+  let refreshing = false;
+  const refresh = async () => {
+    if (busy || refreshing || document.hidden) return;
+    refreshing = true;
+    try { await refreshOnce(); } finally { refreshing = false; }
+  };
+  const refreshOnce = async () => {
     const sig = () => JSON.stringify([view.role, view.observer, view.roles, view.stages.map((s) => [s.locked, s.passed, s.hintOpen, s.codes]), view.timeUp]);
     const before = sig();
     await api('api/clan/code/' + encodeURIComponent(PID), { cache: 'no-store' });
@@ -809,7 +815,10 @@ async function init() {
       if (view.role !== prevRole || view.observer !== prevObs) { fillEditor(); renderAll(); drawIdle(); }
       else { renderNav(); renderBoxes(); updateButtons(); updateHintCount(); }
     }
-  }, 4000);
+  };
+  setInterval(refresh, 4000);
+  Live.on('state', refresh);   // the partner took a part, a stage was cleared, a hint was opened
+  Live.on('code', refresh);
 }
 init();
 </script>

@@ -43,6 +43,7 @@
   <div class="line" id="axis" aria-hidden="true"><div></div></div>
   <div id="chart"><div id="grid" aria-hidden="true"></div><div id="rows">Loading…</div></div>
 </main>
+<script src="js/live.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let key = ''; try { key = sessionStorage.getItem('adminKey') || ''; } catch {}
@@ -86,7 +87,8 @@ async function load() {
   if (r && r.ok) draw((await r.json()).clans);
   else if (!max) $('rows').textContent = 'Could not reach the server.';
 }
-load(); setInterval(() => { if (!document.hidden) load(); }, 5000);
+load(); Live.every(5000, 20000, load);
+Live.on('state', load);
 </script>
 </body>
 </html>

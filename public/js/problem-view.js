@@ -4,7 +4,8 @@
   const ALLOWED = {
     P: [], DIV: [], BR: [], B: [], STRONG: [], I: [], EM: [], U: [], S: [], STRIKE: [], DEL: [], SUB: [], SUP: [],
     CODE: [], PRE: [], H3: [], H4: [], UL: [], OL: [], LI: [], BLOCKQUOTE: [], SPAN: [], HR: [],
-    TABLE: [], THEAD: [], TBODY: [], TR: [], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan'],
+    // <table class="poem"> = Thai verse (กาพย์/กลอน): one บาท per row, วรรค in cells, ornate Thai font (paper.css)
+    TABLE: ['class'], THEAD: [], TBODY: [], TR: [], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan'],
     IMG: ['src', 'alt'], A: ['href'],
     // a video or sound is stored as <figure data-video="link"></figure> and turned into a player when shown;
     // data-sound="only" = a video that plays its sound with the picture hidden
@@ -42,6 +43,7 @@
         if (!ALLOWED[tag].includes(attr.name.toLowerCase())) child.removeAttribute(attr.name);
       }
       if (style) child.setAttribute('style', style);
+      if (tag === 'TABLE' && child.getAttribute('class') !== 'poem') child.removeAttribute('class');
       if (tag === 'FIGURE') {
         // only a known video link survives; the figure keeps nothing else inside it
         const v = parseVideo(child.getAttribute('data-video'));
