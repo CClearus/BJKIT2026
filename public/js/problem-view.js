@@ -696,7 +696,7 @@
   })();
 
   window.ProblemView = {
-    renderProblem, sanitize, isBlank, authorList, revealHint, parseVideo,
+    renderProblem, sanitize, isBlank, authorList, revealHint, parseVideo, mountVideos,
     LEVELS, normalizeLevel, levelName, levelOrder, starsText, levelElement, renderMath,
     relayout: (root) => ThaiDistribute.layoutAll(root),
   };

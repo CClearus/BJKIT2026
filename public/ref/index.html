@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="th">
+<html lang="th" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <script src="/js/cursor.js"></script>
 <script src="/js/no-devtools.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>C Reference</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=Rye&display=swap">
 <link rel="stylesheet" href="/css/theme.css">
 <style>
   html, body { height: 100%; margin: 0; }
@@ -23,6 +23,31 @@
   .book:hover .cover, .book:focus-visible .cover { transform: translateY(-8px) rotate(-1.5deg); box-shadow: 12px 18px 0 rgba(0,0,0,.35); }
   .book b { display: block; margin-top: 18px; font-size: 1.25rem; }
   .book span { display: block; color: var(--muted); font-size: 1rem; line-height: 1.4; margin-top: 2px; }
+  /* the C-Boy book: a mission poster nailed up, parchment, burnt edges and ink */
+  .poster { position: relative; display: flex !important; flex-direction: column; align-items: center; padding: 9% 9% 7%; box-sizing: border-box; color: #3b2312; container-type: inline-size;
+    background: radial-gradient(ellipse at 50% 42%, #f6e7c1 0%, #ecd39f 55%, #c99a5c 100%) !important; border-color: #3b2312 !important;
+    box-shadow: inset 0 0 28px rgba(90, 45, 10, .55), inset 0 0 3px rgba(60, 30, 5, .8), 8px 10px 0 rgba(0,0,0,.35) !important; font-family: Rye, Georgia, serif; }
+  .poster::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .35; mix-blend-mode: multiply;
+    background: radial-gradient(circle at 18% 78%, rgba(120,70,20,.35) 0 7%, transparent 8%), radial-gradient(circle at 84% 22%, rgba(120,70,20,.22) 0 5%, transparent 6%),
+      repeating-linear-gradient(93deg, rgba(90,50,15,.06) 0 2px, transparent 2px 7px); }
+  .poster .nail { position: absolute; top: 2.2%; width: 4.5%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #d9d9d9, #555 70%); box-shadow: 0 2px 2px rgba(0,0,0,.5); }
+  .poster .smalls { display: flex; gap: 4%; justify-content: center; align-items: center; width: 100%; height: 15%; margin-top: 4%; }
+  .book .poster .smalls img, .poster .smalls .ph { height: 78%; aspect-ratio: 1; object-fit: contain; }
+  .book .poster .smalls .title, .poster .smalls .ph.title { height: 100%; aspect-ratio: 520 / 284; width: auto; flex: none; transform: rotate(-2deg); filter: drop-shadow(0 2px 2px rgba(60,30,5,.35)); }
+  .poster .ph.title { border-radius: 8px; }
+  .poster .kicker { margin-top: 3%; display: flex; align-items: center; gap: .6em; white-space: nowrap; font-size: 3.6cqw; letter-spacing: .12em; text-transform: uppercase; color: #7a4a22; }
+  .book .poster .big, .poster .ph.big { width: 84%; flex: 1 1 0; height: 0; min-height: 0; object-fit: contain; margin: 2% 0; filter: drop-shadow(0 3px 2px rgba(60,30,5,.35)); }
+  .poster .ph { display: grid; place-items: center; border: 2px dashed rgba(59,35,18,.45); border-radius: 50%; font: 600 clamp(8px, 1.5vh, 12px) Sarabun, sans-serif; color: rgba(59,35,18,.7); text-align: center; padding: 4px; box-sizing: border-box; }
+  .poster .ph.big { border-radius: 12px; }
+  .poster .rule { width: 70%; height: 0; border-top: 3px double #3b2312; margin: 1% 0 2%; }
+  .poster .t1 { font-size: 8.4cqw; line-height: 1; letter-spacing: .04em; text-transform: uppercase; }
+  .poster .t2 { font-size: 12.4cqw; line-height: 1; text-transform: uppercase; color: #8e1d14; text-shadow: 1px 1px 0 #f6e7c1, 2px 2px 0 rgba(59,35,18,.35); }
+  .poster .kicker::before, .poster .kicker::after { content: ''; width: 2.4em; border-top: 1px solid currentColor; opacity: .6; }
+  /* two bullet holes, the camp logo's own mark */
+  .poster .hole { position: absolute; width: 4%; aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle, #2a170a 0 32%, #8a5a2a 38%, rgba(170,120,60,.5) 48%, transparent 66%); }
+  .poster .hole.h1 { left: 8%; top: 46%; } .poster .hole.h2 { right: 8%; bottom: 7%; transform: scale(.8); }
+  .poster .ed { margin-top: 2.5%; font: 600 2.8cqw Sarabun, sans-serif; letter-spacing: .3em; text-transform: uppercase; color: #6b4020; }
   #reader { flex: 1; border: 0; width: 100%; background: #fff; }
   [hidden] { display: none !important; }
 </style>
@@ -38,13 +63,30 @@
 <script>
 'use strict';
 const BOOKS = [
+  { id: 'cboy', src: 'cboy.html', poster: true, title: 'C-Boy Official Reference Book', note: 'พี่เอง' },
   { id: 'kmitl', src: 'book.html?b=kmitl', cover: 'covers/kmitl.png', title: 'Computer Programming', note: 'สจล. (KMITL)' },
   { id: 'udru', src: 'book.html?b=udru', cover: 'covers/udru.png', title: 'การเขียนโปรแกรมคอมพิวเตอร์', note: 'ม.ราชภัฏอุดรธานี' },
   { id: 'beej', src: 'beej/index.html', cover: 'covers/beej.png', title: "Beej's Guide to C", note: 'beej.us' },
   { id: 'cpp', src: 'en/c.html', cover: 'covers/cpp.png', title: 'cppreference: C', note: 'cppreference.com' },
 ];
 const $ = (id) => document.getElementById(id);
-$('shelf').innerHTML = BOOKS.map((b) => `<button class="book" data-id="${b.id}"><span class="cover"><img src="${b.cover}" alt=""></span><b>${b.title}</b><span>${b.note}</span></button>`).join('');
+// the camp's own book: a mission poster drawn here. Logos are files in covers/ (drop new ones in with these names):
+// cboy-logo.webp (big), cboy-title.webp (top middle), school-logo.png and camp-logo.png (small, either side)
+const POSTER = `<span class="cover poster">
+  <span class="nail"></span><span class="hole h1"></span><span class="hole h2"></span>
+  <span class="smalls"><img src="covers/school-logo.png" alt="" data-label="โลโก้โรงเรียน"><img class="title" src="covers/cboy-title.webp" alt="" data-label="C-Boy Frontier"><img src="covers/camp-logo.png" alt="" data-label="โลโก้ค่าย"></span>
+  <span class="kicker">Official Issue</span>
+  <img class="big" src="covers/cboy-logo.webp" alt="" data-label="โลโก้ C-Boy">
+  <span class="rule"></span>
+  <span class="t1">Reference</span><span class="t2">Book</span>
+  <span class="ed">Vol. I · 2026</span>
+</span>`;
+$('shelf').innerHTML = BOOKS.map((b) => `<button class="book" data-id="${b.id}">${b.poster ? POSTER : `<span class="cover"><img src="${b.cover}" alt=""></span>`}<b>${b.title}</b><span>${b.note}</span></button>`).join('');
+// a logo file that isn't there yet: its stand-in, else a dashed spot with its name
+for (const im of document.querySelectorAll('.poster img')) im.onerror = () => {
+  if (im.dataset.fallback) { im.src = im.dataset.fallback; delete im.dataset.fallback; return; }
+  const ph = document.createElement('span'); ph.className = 'ph ' + im.className; ph.textContent = im.dataset.label; im.replaceWith(ph);
+};
 // the book opens inside this page (the browser's own PDF viewer for the PDF); #book=<id> keeps it on reload and Back
 function show() {
   const b = BOOKS.find((x) => '#book=' + x.id === location.hash);

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<script src="/js/cursor.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.png">
+<title>Shop</title>
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  body { margin: 0; min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  header h1 { margin: 0 8px 0 0; font-size: 1.05rem; }
+  header .status { margin-left: auto; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: calc(100vh - 52px); }
+  #grid-col { padding: 18px 22px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+  .tile { display: flex; flex-direction: column; padding: 0; border-radius: 10px; overflow: hidden; text-align: center; border: 2px solid var(--border); background: var(--surface); }
+  .tile[aria-pressed="true"] { border-color: #e8c478; }
+  .tile .pic { aspect-ratio: 3/4; background: #141417 center/cover no-repeat; display: grid; place-items: center; font-size: 2rem; color: var(--muted); }
+  .tile .nm { padding: 6px 8px 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .pr { padding: 0 8px 8px; font: 700 .88rem var(--font-mono); color: #e8c478; }
+  .tile.add { border-style: dashed; color: var(--muted); display: grid; place-items: center; aspect-ratio: 3/4.6; font-size: 1rem; }
+  #form { border-left: 1px solid var(--border); padding: 18px 22px 60px; background: var(--surface-2); display: flex; flex-direction: column; gap: 12px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--muted); }
+  input, select, textarea { font: inherit; font-size: .95rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
+  textarea { resize: vertical; min-height: 80px; font: .98rem/1.5 var(--font-ui); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row > label { min-width: 0; }
+  #form input, #form select, #form textarea { width: 100%; box-sizing: border-box; }
+  .big { width: 200px; align-self: center; aspect-ratio: 3/4; border-radius: 10px; border: 1px dashed var(--border); background: #141417 center/cover no-repeat; display: grid; place-items: center; color: var(--muted); font-size: 2.4rem; }
+  .big.has { border-style: solid; font-size: 0; }
+  .btns { display: flex; gap: 8px; }
+  .x { color: var(--muted); }
+  .x:hover { color: #f87171; border-color: #f87171; }
+  .msg { min-height: 1.2em; color: #f87171; font-size: .9rem; }
+  .hint { color: var(--muted); font-size: .82rem; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Shop</h1>
+  <button class="primary" id="save" disabled>Save</button>
+  <span class="status" id="status" role="status">Loading…</span>
+  <a class="btn" href="board-control.html">Board control</a>
+  <a class="btn" href="admin.html">← Admin</a>
+</header>
+<main>
+  <section id="grid-col"><div id="grid"></div></section>
+  <section id="form" aria-label="Item"></section>
+</main>
+<script>
+// Edits data/shop.json (GET / PUT /api/admin/shop; the server checks it again in shop.js).
+const $ = (id) => document.getElementById(id);
+let key = ''; try { key = sessionStorage.getItem('adminKey') || ''; } catch {}
+let items = [], sel = 0, dirty = false;
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (v != null) e.setAttribute(k, v); }
+  e.append(...kids.filter((k) => k != null));
+  return e;
+}
+function bind(tag, obj, prop, attrs = {}, num) {
+  const { options, ...rest } = attrs;
+  const i = el(tag, rest);
+  if (options) for (const [v, t] of options) i.append(el('option', { value: v }, t));
+  i.value = obj[prop] ?? '';
+  i.oninput = () => { obj[prop] = num ? (i.value === '' ? '' : Number(i.value)) : i.value; touch(); };
+  return i;
+}
+const field = (label, input) => el('label', {}, label, input);
+function touch(redraw) { dirty = true; $('save').disabled = false; $('status').textContent = 'Not saved'; drawGrid(); if (redraw) drawForm(); }
+
+function drawGrid() {
+  const g = $('grid'); g.textContent = '';
+  items.forEach((it, i) => {
+    const pic = el('div', { class: 'pic' }, it.pic ? '' : '?'); if (it.pic) pic.style.backgroundImage = `url("${it.pic}")`;
+    g.append(el('button', { type: 'button', class: 'tile', 'aria-pressed': String(i === sel), onclick: () => { sel = i; drawGrid(); drawForm(); } },
+      pic, el('span', { class: 'nm' }, it.name || 'Untitled'), el('span', { class: 'pr' }, `$ ${it.price ?? 0}${it.kind === 'upgrade' ? ' · upgrade' : it.target === 'pick' ? ' · on a rival' : ''}${it.stock !== '' && it.stock != null ? ` · ${it.stock} left` : ''}`)));
+  });
+  g.append(el('button', { type: 'button', class: 'tile add', onclick: () => { items.push({ id: '', name: 'New item', pic: '', price: 30, desc: '', kind: 'item', effect: '', minutes: '', qty: 1, stock: '' }); sel = items.length - 1; touch(true); } }, '+ New item'));
+}
+function drawForm() {
+  const f = $('form'); f.textContent = '';
+  const it = items[sel];
+  if (!it) { f.append(el('p', { class: 'hint' }, 'No items. Press “+ New item”.')); return; }
+  const big = el('div', { class: 'big' + (it.pic ? ' has' : '') }, '?'); if (it.pic) big.style.backgroundImage = `url("${it.pic}")`;
+  const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: '' });
+  file.onchange = async () => {
+    if (!file.files[0]) return;
+    const r = await fetch('api/upload', { method: 'POST', headers: { 'X-Admin-Key': key }, body: file.files[0] }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    if (r && r.ok) { it.pic = d.url; touch(true); } else $('msg').textContent = d.error || 'Upload failed.';
+  };
+  f.append(big, el('div', { class: 'btns' }, el('button', { type: 'button', onclick: () => file.click() }, it.pic ? 'Change picture' : 'Picture'),
+      it.pic ? el('button', { type: 'button', class: 'x', onclick: () => { it.pic = ''; touch(true); } }, 'Remove picture') : null, file),
+    field('Name', bind('input', it, 'name', { maxlength: 40 })),
+    el('div', { class: 'row' }, field('Price (money)', bind('input', it, 'price', { type: 'number', min: 0, step: 1 }, true)),
+      field('Stock (empty = unlimited)', bind('input', it, 'stock', { type: 'number', min: 0, step: 1 }, true))),
+    field('Description (shown in the shop and in the bag)', bind('textarea', it, 'desc', { maxlength: 400, rows: 4 })),
+    field('Kind', kindSel(it)),
+    ...(it.kind === 'upgrade' ? [
+      el('div', { class: 'row' }, field('Upgrade', bind('select', it, 'upgrade', { options: [['dice', 'Dice']] })),
+        field('Level it gives', bind('select', it, 'level', { options: [['1', '1 · Lucky six (6 = 10%)'], ['2', '2 · Proper die (all ≈ 1 in 6)']] }, true))),
+    ] : [
+      el('div', { class: 'row' }, field('Does', bind('select', it, 'effect', { options: [['', 'Nothing (label only)'], ['shield', 'Defence (eats a debuff)'], ['curse', 'Blocks the whole site']] })),
+        field('Goes to', bind('select', it, 'target', { options: [['self', 'The buying team'], ['pick', 'Another team (picked when buying)']] }))),
+      el('div', { class: 'row' }, field('Minutes in the bag (empty = no limit)', bind('input', it, 'minutes', { type: 'number', min: 0, step: 'any' }, true)),
+        field('Quantity given', bind('input', it, 'qty', { type: 'number', min: 1, max: 999, step: 1 }, true))),
+    ]),
+    el('p', { class: 'hint' }, 'Buying takes the price from the team's money. An item goes into a bag (the buyer's, or the picked team's); an upgrade is kept for the whole camp and a team cannot buy one it already has. Pictures look best in portrait (3:4).'),
+    el('div', { class: 'btns' }, el('button', { type: 'button', class: 'x', onclick: () => { if (confirm(`Delete “${it.name}”?`)) { items.splice(sel, 1); sel = Math.max(0, sel - 1); touch(true); } } }, 'Delete item')),
+    el('p', { class: 'msg', id: 'msg', role: 'alert' }));
+}
+// changing the kind swaps the fields below it (an upgrade has no bag fields)
+function kindSel(it) {
+  const s = bind('select', it, 'kind', { options: [['item', 'Item'], ['buff', 'Buff'], ['debuff', 'Debuff'], ['upgrade', 'Permanent upgrade']] });
+  s.addEventListener('input', () => { if (it.kind === 'upgrade') { it.upgrade = it.upgrade || 'dice'; it.level = it.level || 1; } else { it.target = it.target || 'self'; it.qty = it.qty || 1; } drawForm(); });
+  return s;
+}
+async function save() {
+  const r = await fetch('api/admin/shop', { method: 'PUT', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  if (!r || !r.ok) { $('status').textContent = 'Not saved'; const m = $('msg'); if (m) m.textContent = d.error || 'Could not reach the server.'; return; }
+  items = d.items; dirty = false; $('save').disabled = true;
+  $('status').textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  drawGrid(); drawForm();
+}
+$('save').onclick = save;
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') { e.preventDefault(); if (dirty) save(); } });
+addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+(async () => {
+  const r = await fetch('api/admin/shop', { headers: { 'X-Admin-Key': key }, cache: 'no-store' }).catch(() => null);
+  if (!r || r.status === 401) { $('status').textContent = 'Log in on the Admin page first.'; return; }
+  if (!r.ok) { $('status').textContent = 'Restart the server: it does not know the shop yet.'; return; }
+  items = (await r.json()).items;
+  $('status').textContent = 'Saved';
+  drawGrid(); drawForm();
+})();
+</script>
+</body>
+</html>

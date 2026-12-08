@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <script src="/js/cursor.js"></script>
@@ -39,7 +39,12 @@
   .node:focus-visible { outline: none; } .node:focus-visible .ring { opacity: 1; }
   .lbl { font: 700 2.6px var(--font-ui); fill: var(--text); paint-order: stroke; stroke: var(--surface-2); stroke-width: .8px; text-anchor: middle; pointer-events: none; }
   .nid { font: 2.1px var(--font-mono); fill: var(--muted); text-anchor: middle; pointer-events: none; }
-  .pawn { stroke: var(--surface-2); stroke-width: .35; pointer-events: none; }
+  .pawn { cursor: var(--cur-pointer); }
+  .pawn .disc { fill: #15161a; stroke-width: .5; }
+  .pawn .badge { stroke: #fff; stroke-width: .25; }
+  .pawn text { font: 800 1.5px var(--font-ui); fill: #fff; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .pawn:hover .disc, .pawn:focus-visible .disc { stroke-width: .9; }
+  .pawn:focus-visible { outline: none; }
   .zoom { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; }
   .zoom button { min-width: 40px; min-height: 40px; padding: 0 10px; }
   .pickbar { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #2EC8E6; color: #062a33; font-weight: 700; }
@@ -189,16 +194,22 @@ function draw() {
     else if (n.label) S('text', { class: 'lbl', x, y: y + r + 3 }, nodes).textContent = n.label;
     if (showIds) S('text', { class: 'nid', x, y: y - r - 1 }, nodes).textContent = n.id;
   }
-  // the 12 teams, as small clan dots round their space
+  // the 12 teams: clan logo + A / B badge round their space; click one to open that team on Board control
   const at = {};
   for (const t of data.teams || []) (at[t.node] = at[t.node] || []).push(t);
-  const colour = Object.fromEntries((data.clans || []).map((c) => [c.id, c.color]));
+  const clanOf = Object.fromEntries((data.clans || []).map((c) => [c.id, c]));
   for (const id in at) {
     if (!byId[id]) continue;
-    const [x, y] = P(byId[id]), list = at[id];
+    const [x, y] = P(byId[id]), list = at[id], rr = list.length > 6 ? 6.4 : 5.2;
     list.forEach((t, i) => {
-      const a = -Math.PI / 2 + i * (2 * Math.PI / Math.max(6, list.length)), rr = 4.6;
-      S('circle', { class: 'pawn', cx: x + Math.cos(a) * rr, cy: y + Math.sin(a) * rr, r: t.team === 'A' ? 0.95 : 0.75, fill: colour[t.clan] || '#888' }, pawns);
+      const a = -Math.PI / 2 + i * (2 * Math.PI / Math.max(6, list.length)), px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+      const c = clanOf[t.clan] || {}, col = c.color || '#888', name = `${c.name || t.clan} · Team ${t.team}`;
+      const g = S('g', { class: 'pawn', tabindex: '0', role: 'button', 'aria-label': `${name}: open its panel`, 'data-team': t.id }, pawns);
+      S('title', {}, g).textContent = `${name} · ${t.place || t.node}`;
+      S('circle', { class: 'disc', cx: px, cy: py, r: 1.7, stroke: col }, g);
+      S('image', { href: `clans/${t.clan}.svg`, x: px - 1.25, y: py - 1.25, width: 2.5, height: 2.5 }, g);
+      S('circle', { class: 'badge', cx: px + 1.25, cy: py + 1.15, r: 0.85, fill: col }, g);
+      S('text', { x: px + 1.25, y: py + 1.2 }, g).textContent = t.team;
     });
   }
 }
@@ -327,14 +338,16 @@ async function saveNode() {
 
 // clicks, keyboard, drag to pan, wheel to zoom
 let drag = null;
-svg.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, far: 0, id: e.target.closest('.node')?.dataset.id || '' }; svg.setPointerCapture(e.pointerId); });
+// a team icon: Board control (the page around this map) opens that team's panel
+const openTeam = (id) => { if (embed && parent !== window) parent.postMessage({ team: id }, location.origin); else location.href = 'board-control.html#' + id; };
+svg.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, far: 0, id: e.target.closest('.node')?.dataset.id || '', team: e.target.closest('.pawn')?.dataset.team || '' }; svg.setPointerCapture(e.pointerId); });
 svg.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const k = view.w / svg.clientWidth, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
   if (drag.far > 4) { view.x -= dx * k; view.y -= dy * k; applyView(); }
 });
-svg.addEventListener('pointerup', () => { if (drag && drag.far <= 4) { if (drag.id) select(drag.id); else if (!picking) select(''); } drag = null; });
+svg.addEventListener('pointerup', () => { if (drag && drag.far <= 4) { if (drag.team) openTeam(drag.team); else if (drag.id) select(drag.id); else if (!picking) select(''); } drag = null; });
 svg.addEventListener('pointercancel', () => { drag = null; });
 function zoomAt(f, cx, cy) {
   const nx = cx - (cx - view.x) * f, ny = cy - (cy - view.y) * f;
@@ -351,7 +364,7 @@ $('zin').onclick = () => zoomAt(0.8, ...centre());
 $('zout').onclick = () => zoomAt(1.25, ...centre());
 $('zfit').onclick = fit;
 $('ids').onchange = draw;
-svg.addEventListener('keydown', (e) => { const id = e.target.closest?.('.node')?.dataset.id; if (id && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(id); } });
+svg.addEventListener('keydown', (e) => { const tm = e.target.closest?.('.pawn')?.dataset.team; if (tm && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return openTeam(tm); } const id = e.target.closest?.('.node')?.dataset.id; if (id && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(id); } });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (picking) setPicking(false); else if (!e.target.closest('input, select')) select(''); } });
 
 setEdit(false);

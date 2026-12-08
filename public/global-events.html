@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<script src="/js/cursor.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.png">
+<title>Global event</title>
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  body { margin: 0; min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  header h1 { margin: 0 auto 0 0; font-size: 1.05rem; }
+  main { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; max-width: 1180px; margin: 0 auto; padding: 24px; align-items: start; }
+  h2 { margin: 0 0 4px; font-size: 1rem; }
+  .sub { margin: 0 0 14px; color: var(--muted); font-size: .88rem; }
+  .list { display: grid; gap: 10px; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  .ico { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 1.5rem; font-weight: 700; }
+  .ico.sand { background: rgba(196,140,60,.18); color: #e0b46a; }
+  .ico.curse { background: rgba(180,50,30,.18); color: #ff9a7a; }
+  .txt { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .txt b { font-size: 1.05rem; }
+  .txt small { color: var(--muted); font-size: .84rem; }
+  .num { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .88rem; }
+  .num input { width: 72px; font: inherit; font-size: .95rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+  .row button { min-width: 84px; }
+  #msg { min-height: 1.4em; margin: 12px 2px 0; font-size: .92rem; }
+  #msg.bad { color: #f87171; }
+  /* who is blocked right now */
+  .teams { display: grid; gap: 6px; }
+  .team { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  .team img { width: 22px; height: 22px; }
+  .team .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .team .st { font: .85rem var(--font-mono); color: var(--muted); text-align: right; }
+  .team.blocked { border-color: rgba(224,180,106,.45); background: rgba(196,140,60,.08); }
+  .team.blocked .st { color: #e0b46a; font-weight: 700; }
+  .team .sh { color: var(--accent); font-size: .8rem; margin-right: 6px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Global event</h1>
+  <a class="btn" href="events.html">Events</a>
+  <a class="btn" href="board-control.html">Board control</a>
+  <a class="btn" href="admin.html">← Admin</a>
+</header>
+<main>
+  <section aria-labelledby="h-act">
+    <h2 id="h-act">Every team at once</h2>
+    <p class="sub">A team with a Shield loses the Shield instead of getting a sandstorm or curse. A block given while a team is already blocked starts when the current one ends.</p>
+    <div class="list">
+      <form class="row" data-preset="sandstorm"><span class="ico sand" aria-hidden="true">≋</span><span class="txt"><b>Sandstorm</b><small>Every team can do nothing until it passes</small></span>
+        <label class="num"><input type="number" name="minutes" min="0.1" max="60" step="any" value="1" required aria-label="Sandstorm minutes"> min</label><button type="submit" class="primary">Start</button></form>
+      <form class="row" data-preset="curse"><span class="ico curse" aria-hidden="true">𓂀</span><span class="txt"><b>Pharaoh's Curse</b><small>The same block, with the red curse screen</small></span>
+        <label class="num"><input type="number" name="minutes" min="0.1" max="60" step="any" value="3" required aria-label="Curse minutes"> min</label><button type="submit" class="primary">Start</button></form>
+      <form class="row" data-money><span class="ico" aria-hidden="true">฿</span><span class="txt"><b>Money for every team</b><small>A negative number takes money away (never below 0)</small></span>
+        <label class="num"><input type="number" name="amount" step="1" value="20" required aria-label="Money"></label><button type="submit">Give</button></form>
+      <form class="row" data-clear><span class="ico" aria-hidden="true">✓</span><span class="txt"><b>End every block now</b><small>Removes every sandstorm and curse from every team</small></span>
+        <button type="submit" class="danger">End all</button></form>
+    </div>
+    <p id="msg" role="status"></p>
+  </section>
+  <section aria-labelledby="h-now">
+    <h2 id="h-now">Right now</h2>
+    <p class="sub">Which teams are blocked, and for how long.</p>
+    <div class="teams" id="teams">Loading…</div>
+  </section>
+</main>
+<script src="js/live.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let key = ''; try { key = sessionStorage.getItem('adminKey') || ''; } catch {}
+const ITEMS = {   // the same entries as events.js and Board control's presets
+  sandstorm: { name: 'Sandstorm', kind: 'debuff', qty: 1, effect: 'curse', desc: 'พายุทรายถล่ม! ทีมของน้องทำอะไรไม่ได้จนกว่าพายุจะสงบ' },
+  curse: { name: "Pharaoh's Curse", kind: 'debuff', qty: 1, effect: 'curse', desc: 'The pharaoh has cursed your team: nobody can write code until the curse ends.' },
+};
+const say = (text, bad) => { $('msg').textContent = text; $('msg').classList.toggle('bad', !!bad); };
+
+for (const form of document.querySelectorAll('form.row')) form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(form), p = form.dataset.preset;
+  let body, ask;
+  if (p) { const min = Number(f.get('minutes')); body = { item: { ...ITEMS[p], minutes: min } }; ask = `${ITEMS[p].name} on EVERY team for ${min} min?`; }
+  else if ('money' in form.dataset) { const n = Math.round(Number(f.get('amount')) || 0); body = { money: n }; ask = `${n >= 0 ? 'Give' : 'Take'} ${Math.abs(n)} money ${n >= 0 ? 'to' : 'from'} EVERY team?`; }
+  else { body = { clear: true }; ask = 'End every sandstorm and curse on every team now?'; }
+  if (!confirm(ask)) return;
+  const btn = form.querySelector('button'); btn.disabled = true;
+  const r = await fetch('api/admin/global', { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  btn.disabled = false;
+  if (!r || !r.ok) { say(d.error || (r && r.status === 401 ? 'Log in on the Admin page first.' : 'Could not reach the server.'), true); return; }
+  say(body.clear ? `Ended ${d.teams} block${d.teams === 1 ? '' : 's'}.` : `Done: ${d.teams} team${d.teams === 1 ? '' : 's'}.${d.blocked.length ? ` Blocked by a Shield: ${d.blocked.join(', ')}.` : ''}`);
+  load();
+});
+
+// who is blocked: the longest block per team, counted down here every second
+let teams = [];
+const left = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function draw() {
+  const box = $('teams'); box.textContent = '';
+  const now = Date.now();
+  for (const t of teams) {
+    const blocks = (t.inventory || []).filter((e) => e.effect === 'curse' && (!e.expiresAt || e.expiresAt > now));
+    const until = blocks.length ? Math.max(...blocks.map((e) => e.expiresAt || Infinity)) : 0;
+    const shields = (t.inventory || []).filter((e) => e.effect === 'shield').reduce((a, e) => a + (e.qty || 1), 0);
+    const row = document.createElement('div'); row.className = 'team' + (until ? ' blocked' : '');
+    const img = document.createElement('img'); img.src = `clans/${t.clan}.svg`; img.alt = '';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = t.name;
+    const st = document.createElement('span'); st.className = 'st';
+    if (shields) { const sh = document.createElement('span'); sh.className = 'sh'; sh.textContent = `Shield ×${shields}`; st.append(sh); }
+    st.append(until ? `${[...new Set(blocks.map((e) => e.name))].join(' + ')} ${until === Infinity ? '(no limit)' : left(until - now)}` : 'free');
+    row.append(img, nm, st);
+    box.append(row);
+  }
+}
+async function load() {
+  const r = await fetch('api/admin/clans', { headers: { 'X-Admin-Key': key }, cache: 'no-store' }).catch(() => null);
+  if (r && r.status === 401) { $('teams').textContent = 'Log in on the Admin page first.'; return; }
+  if (!r || !r.ok) return;
+  teams = (await r.json()).clans;
+  draw();
+}
+load(); Live.every(5000, 20000, load); Live.on('state', load);
+setInterval(draw, 1000);
+</script>
+</body>
+</html>

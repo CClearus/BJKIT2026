@@ -13,6 +13,11 @@ mergeInto(LibraryManager.library, {
     if (typeof window !== 'undefined' && window.BoardPage && window.BoardPage.teamChoices)
       window.BoardPage.teamChoices(UTF8ToString(id), UTF8ToString(choices), left);
   },
+  // A walking team crossed a shop: the page opens the shop, then calls BoardTeams.Resume('') to walk on.
+  BoardTeamPassed: function (id, node, left) {
+    if (typeof window !== 'undefined' && window.BoardPage && window.BoardPage.teamPassed)
+      window.BoardPage.teamPassed(UTF8ToString(id), UTF8ToString(node), left);
+  },
   // A team card finished its walk: tell the page so it saves the new place on the server.
   BoardTeamMoved: function (id, node, from, roll) {
     if (typeof window !== 'undefined' && window.BoardPage && window.BoardPage.teamMoved)

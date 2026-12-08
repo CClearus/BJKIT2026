@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <script src="/js/cursor.js"></script>
@@ -224,6 +224,20 @@
   .clans-back { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .55); animation: popIn .15s ease-out; }
   .clans-modal { width: min(1000px, 100%); max-height: min(92vh, 960px); overflow: auto; padding: 18px 20px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
   .cm-head { display: flex; align-items: center; gap: 10px; }
+  .book-modal { width: min(1200px, 100%); height: min(92vh, 960px); display: flex; flex-direction: column; }
+  .book-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; }
+  .book-toc { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid var(--border); padding-right: 12px; }
+  .book-toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; counter-reset: ch; }
+  .book-toc li button { width: 100%; text-align: left; display: flex; gap: 8px; align-items: baseline; padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--text); }
+  .book-toc li button::before { counter-increment: ch; content: counter(ch) "."; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .book-toc li button[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  .book-toc li button:hover { background: var(--surface-2); }
+  .book-page { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+  .book-row { display: flex; gap: 6px; }
+  .book-row input { flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 700; }
+  .book-page .rich-body { min-height: 50vh; }
+  .book-empty { grid-column: 2; align-self: center; justify-self: center; color: var(--muted); }
+  #book-dirty { display: none; } #book-dirty.on { display: inline-block; }
   .cm-head h2 { margin: 0; font-size: 1.15rem; }
   .cm-head .spacer { flex: 1; }
   .cm-sub { margin: 4px 0 14px; color: var(--muted); font-size: .84rem; }
@@ -263,6 +277,7 @@
   .tm-inputs { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: 400; }
   .tm-inputs input { width: 4.2em; }
   .tm-note { margin: 0; font-size: .78rem; color: var(--muted); }
+: var(--font-mono); font-size: .82em; color: var(--muted); }
   #timer-btn-left { font-family: var(--font-mono); font-size: .82em; color: var(--muted); }
   #timer-btn-left.ended { color: var(--err); }
   .scoring { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border); font-size: .8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 14px; }
@@ -579,6 +594,9 @@
     <button id="watch-btn" title="Who left the tab, pressed PrintScreen, pasted big code... with a suspicion score per student">Watch</button>
     <a class="btn" href="admin-leaderboard.html">Leaderboard</a>
     <a class="btn" href="board-control.html">Board</a>
+    <a class="btn" href="events.html" title="Write the board events: story, choices, chances and effects">Events</a>
+    <a class="btn" href="shop-editor.html" title="What the board shop sells: items, prices, stock">Shop</a>
+    <a class="btn" href="global-events.html" title="Hit every team at once: a sandstorm, a curse, money, or end every block">Global event</a>
   </nav>
   <details class="more">
     <summary aria-label="More actions" title="More">⋯</summary>
@@ -586,6 +604,7 @@
       <a class="btn" href="./" id="view-site">View site ↗</a>
       <a class="btn" href="playground.html" target="_blank" rel="noopener" title="A free C editor and compiler for trying code yourself (opens in a new tab)">Code playground ↗</a>
       <a class="btn" href="how-it-works.html" target="_blank" rel="noopener" title="How co-op problems are built and judged, and how to teach it (opens in a new tab)">How it works ↗</a>
+      <button id="book-btn" title="Write the C-Boy Official Reference Book (the first book on the students' reference shelf)">Reference book</button>
       <hr>
       <button id="reset-progress" title="Clear solved marks, hints and saved code in this browser (for testing)">Reset my progress</button>
       <button id="reset-all" class="danger" title="Clear EVERY team's progress, points, money, hints, saved code and Player 1 / Player 2 picks (logins, problems and the timer are kept)">Reset all players…</button>
@@ -993,6 +1012,7 @@
   </div>
 </div>
 
+
 <!-- visibility: which problems players can see -->
 <div class="clans-back" id="vis-back" hidden>
   <div class="clans-modal" role="dialog" aria-modal="true" aria-labelledby="vis-title">
@@ -1035,6 +1055,36 @@
       <th data-k="name">Student</th><th data-k="clan">Clan</th><th data-k="score">Score ▾</th>
       <th data-k="awayMs">Away</th><th data-k="count">Events</th><th data-k="last">Last event</th><th data-k="seen">Seen</th>
     </tr></thead><tbody id="watch-body"></tbody></table>
+  </div>
+</div>
+
+<!-- the camp's own reference book: chapters left, the chosen chapter's editor right -->
+<div class="clans-back" id="book-back" hidden>
+  <div class="clans-modal book-modal" role="dialog" aria-modal="true" aria-labelledby="book-title">
+    <div class="cm-head">
+      <h2 id="book-title">C-Boy Official Reference Book</h2><span class="dirty-dot" id="book-dirty" title="Unsaved changes"></span>
+      <span class="spacer"></span>
+      <a class="btn" href="ref/#book=cboy" target="_blank" rel="noopener">Open on the shelf ↗</a>
+      <button type="button" class="primary" id="book-save" title="Save the whole book (Ctrl+S)">Save book</button>
+      <button type="button" class="icon-btn" id="book-close" aria-label="Close">✕</button>
+    </div>
+    <p class="cm-sub">Students read it on the reference shelf (the first book). Same editor as the problems: pictures, tables, code, maths with $…$. Saving updates the shelf straight away.</p>
+    <div class="book-grid">
+      <nav class="book-toc" aria-label="Chapters">
+        <ol id="book-list"></ol>
+        <button type="button" id="book-add">+ New chapter</button>
+      </nav>
+      <section class="book-page" id="book-page">
+        <div class="book-row">
+          <input id="book-ch-title" placeholder="Chapter title, e.g. ตัวแปรและชนิดข้อมูล" aria-label="Chapter title">
+          <button type="button" id="book-up" title="Move this chapter up" aria-label="Move up">↑</button>
+          <button type="button" id="book-down" title="Move this chapter down" aria-label="Move down">↓</button>
+          <button type="button" class="danger" id="book-del">Delete chapter</button>
+        </div>
+        <div class="rich" data-field="bookPage"></div>
+      </section>
+      <p class="book-empty" id="book-empty">No chapters yet. Press “+ New chapter” to start writing.</p>
+    </div>
   </div>
 </div>
 
@@ -1190,6 +1240,7 @@ const PLACEHOLDERS = {
   hint: 'A nudge in the right direction, e.g. use long long because the sum can get very big',
   p1Hint: 'A nudge for Player 1 only',
   p2Hint: 'A nudge for Player 2 only',
+  bookPage: 'Write the chapter here: explanation, code examples (Code block), tables, pictures, maths with $…$',
   p1Output: 'What Player 1\'s part should produce, e.g. d and s in km and km/h',
   p2Output: 'What Player 2\'s part should print',
   p1Task: 'What Player 1 builds, e.g. "Write to_km() and to_kmh() to convert units"',
@@ -3048,6 +3099,7 @@ async function timerAction(body) {
     toast(e.message === 'Request failed.' ? 'The server has no timer yet: restart it (close the server window and run start.bat).' : e.message);
   }
 }
+
 $('timer-btn').addEventListener('click', () => {
   $('timer-back').hidden = false;
   loadTimerState();
@@ -3412,6 +3464,7 @@ function mazePreview() {
 }
 function setDirty(d) { dirty = d; $('actions').classList.toggle('dirty', d); $('save-hint').textContent = d ? 'Unsaved changes · Ctrl+S to save' : 'Ctrl+S to save'; }
 function changed() {
+  if (!$('book-back').hidden) return bookChanged();   // the editor in the reference book panel
   setDirty(true);
   clearTimeout(previewTimer);
   previewTimer = setTimeout(() => { renderPreview(); refreshCoop(); }, 250);
@@ -3579,7 +3632,71 @@ async function save() {
   finally { $('save').disabled = false; }
 }
 $('save').addEventListener('click', save);
+
+/* ---------- reference book (⋯ → Reference book): chapters in order, each written with the problem editor ---------- */
+const book = { chapters: [], cur: -1, dirty: false };
+const bookHtml = () => (ProblemView.isBlank(rich.bookPage.innerHTML) ? '' : ProblemView.sanitize(richSource('bookPage')));
+function bookChanged() { book.dirty = true; $('book-dirty').classList.add('on'); }
+function bookKeep() {   // the open chapter's title and text back into the list
+  const c = book.chapters[book.cur];
+  if (c) { c.title = $('book-ch-title').value.trim(); c.html = bookHtml(); }
+}
+function bookShow(i) {
+  bookKeep();
+  book.cur = Math.max(-1, Math.min(i, book.chapters.length - 1));
+  const c = book.chapters[book.cur];
+  $('book-page').hidden = !c; $('book-empty').hidden = !!c;
+  $('book-list').textContent = '';
+  book.chapters.forEach((ch, n) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.textContent = ch.title || 'Untitled chapter'; b.setAttribute('aria-current', String(n === book.cur));
+    b.onclick = () => bookShow(n);
+    li.append(b); $('book-list').append(li);
+  });
+  if (!c) return;
+  $('book-ch-title').value = c.title;
+  rich.bookPage.innerHTML = ProblemView.sanitize(c.html || ''); prepareRich(rich.bookPage);
+  $('book-up').disabled = book.cur === 0; $('book-down').disabled = book.cur === book.chapters.length - 1;
+}
+async function openBook() {
+  $('book-back').hidden = false;
+  try { const d = await api('GET', 'api/refbook'); book.chapters = (d.chapters || []).map((c) => ({ ...c })); }
+  catch (e) { if (e.message !== 'auth') toast(e.message); }
+  book.cur = -1; book.dirty = false; $('book-dirty').classList.remove('on');
+  bookShow(0);
+}
+async function saveBook() {
+  bookKeep();
+  $('book-save').disabled = true;
+  try {
+    const d = await api('PUT', 'api/admin/refbook', { chapters: book.chapters });
+    d.chapters.forEach((id, n) => { book.chapters[n].id = id; });
+    book.dirty = false; $('book-dirty').classList.remove('on');
+    toast('Reference book saved.');
+    bookShow(book.cur);
+  } catch (e) { if (e.message !== 'auth') toast(e.message); }
+  finally { $('book-save').disabled = false; }
+}
+function closeBook() {
+  if (book.dirty && !confirm('The reference book has unsaved changes. Close without saving?')) return;
+  $('book-back').hidden = true;
+}
+$('book-btn').addEventListener('click', () => { document.querySelector('details.more').open = false; openBook(); });
+$('book-close').addEventListener('click', closeBook);
+$('book-save').addEventListener('click', saveBook);
+$('book-add').addEventListener('click', () => { bookKeep(); book.chapters.push({ id: '', title: '', html: '' }); bookChanged(); bookShow(book.chapters.length - 1); $('book-ch-title').focus(); });
+$('book-ch-title').addEventListener('input', () => { bookChanged(); const b = $('book-list').children[book.cur]?.firstChild; if (b) b.textContent = $('book-ch-title').value.trim() || 'Untitled chapter'; });
+const bookMove = (d) => { bookKeep(); const i = book.cur, j = i + d; if (j < 0 || j >= book.chapters.length) return; [book.chapters[i], book.chapters[j]] = [book.chapters[j], book.chapters[i]]; book.cur = j; bookChanged(); bookShow(j); };
+$('book-up').addEventListener('click', () => bookMove(-1));
+$('book-down').addEventListener('click', () => bookMove(1));
+$('book-del').addEventListener('click', () => {
+  const c = book.chapters[book.cur];
+  if (!c || !confirm(`Delete the chapter “${c.title || 'Untitled chapter'}”? (It is gone for good once you press Save book.)`)) return;
+  book.chapters.splice(book.cur, 1); book.cur = -1; bookChanged(); bookShow(Math.max(0, book.chapters.length - 1));
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('book-back').hidden && !document.querySelector('.rich-body:focus')) closeBook(); });
 document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && shortcutKey(e) === 's' && !$('book-back').hidden) { e.preventDefault(); saveBook(); return; }
   if ((e.ctrlKey || e.metaKey) && shortcutKey(e) === 's' && !$('admin').hidden) { e.preventDefault(); save(); }
 });
 $('delete').addEventListener('click', async () => {

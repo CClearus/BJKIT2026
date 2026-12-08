@@ -1,0 +1,85 @@
+{
+  "id": "pe2c4fc5751",
+  "number": "2",
+  "name": "ไอ้ชั่วภัทร",
+  "difficulty": "6",
+  "madeBy": [
+    {
+      "name": "คาวบอยภัทร",
+      "rank": ""
+    }
+  ],
+  "reviewedBy": [
+    {
+      "name": "คนออกเป็นม.5 พี่ไม่เกี่ยว",
+      "rank": ""
+    }
+  ],
+  "timeLimit": 1,
+  "memoryLimit": 32,
+  "statement": "<div><b>สามเหลี่ยมเงิน</b></div><div>ณ ดินแดน Wild West อันกว้างใหญ่ไพศาล ในยุคที่กฎหมายยังเข้าไม่ถึงทุกพื้นที่ เมืองเล็ก ๆ กลางทะเลทรายเต็มไปด้วยเหล่าคาวบอย นายพราน และนักผจญภัย ผู้คนต่างใช้ชีวิตท่ามกลางแสงแดดที่แผดเผาและสายลมที่พัดผ่านทุ่งหญ้าแห้งแล้ง</div><div><br></div><div>เสียงกีบม้าดังก้องไปทั่วถนนฝุ่นแดง ร้านเหล้าเล็ก ๆ เปิดต้อนรับผู้เดินทางจากแดนไกล ขณะที่ป้ายประกาศจับหน้าสถานีตำรวจเต็มไปด้วยรายชื่ออาชญากรที่ทางการต้องการตัว</div><div><br></div><div>ในดินแดนแห่งนี้ ชื่อเสียงไม่ได้ได้มาจากเงินทองเพียงอย่างเดียว แต่เกิดจากความกล้าหาญ ความเด็ดเดี่ยว และการเอาตัวรอด ผู้คนต่างรู้ดีว่าเพียงชั่วพริบตา เมืองที่สงบสุขอาจกลายเป็นสมรภูมิแห่งการดวลปืนได้ทุกเมื่อ</div><div><br></div><div>และนี่คือจุดเริ่มต้นของเรื่องราวในดินแดนที่ผู้แข็งแกร่งเท่านั้นจึงจะอยู่รอด...</div><div><br></div><div>คาวบอยภัทรได้ดวลปืนกับศัตรูอันมากมายจนได้เจอแผนที่สมบัติไปสู่เงินจำนวนมหาศาล แต่พอไปถึงแผนที่สมบัติเขาได้เจอกับรูปสามเหลี่ยมปริศนาเราจะเรียกสิ่งๆนี้ว่าสามเหลี่ยมเงิน โดยสามเหลี่ยมเงินจะเป็นรูปสามเหลี่ยมซ้อนกันหลายๆอัน โดยสามเหลี่ยมย่อยจะมีความสูง M และมีสามเหลี่ยมย่อย N ชั้น ดังตัวอย่าง</div><div><br></div><div>โดย = เป็นสามเหลี่ยม O(โอใหญ่) เป็นช่องว่าง X เป็น ฐานของสามเหลี่ยม</div><div><br></div><div style=\"text-align: center\"><img src=\"uploads/74e0e1f5b7952bc883f6a3da6288150f.jpg\" alt=\"\" style=\"width: 60%; display: block; margin-left: auto; margin-right: auto\"><br>สูตรที่อาจเป็นประโยชน์</div><div><br></div>",
+  "input": "<b>บรรทัดที่ 1: </b>รับจำนวนเต็มบวก&nbsp;<code>N</code><br>\n<b>บรรทัดที่ 2: </b>รับจำนวนเต็มบวก&nbsp;<code>M</code>",
+  "output": "รูปสามเหลี่ยมเงิน",
+  "constraints": "$1 ≤ N \\times M ≤ 1000$",
+  "hint": "",
+  "p1Hint": "",
+  "p2Hint": "",
+  "mode": "coop",
+  "node": "",
+  "customScript": false,
+  "shared": "",
+  "p1Task": "<p>น้องเป็นคนวาด<b>ลายต้นแบบ</b>ของสามเหลี่ยมเงิน ข้างในสามเหลี่ยมใหญ่ทุกแถวคือลายเดิมที่วางซ้ำต่อกันไปเรื่อย ๆ</p><p>ลายต้นแบบมี <code>M</code> แถว แถวละ <code>2M</code> ตัวอักษร: สามเหลี่ยม <code>=</code> สูง <code>M</code> หนึ่งอันชิดซ้าย ช่องที่เหลือทางขวาทั้งหมดเป็น <code>X</code> (ดูตัวอย่างของ Player 1)</p>",
+  "p2Task": "<p>น้องเป็นคนประกอบรูปสามเหลี่ยมเงินทั้งรูป จากลายต้นแบบที่เพื่อนวาดไว้ใน <code>tile</code> รูปใหญ่มี <code>N × M</code> แถว แถวละ <code>2NM − 1</code> ตัวอักษร ส่วนที่อยู่นอกสามเหลี่ยมใหญ่เป็น <code>O</code> ส่วนข้างในคือลายต้นแบบที่วางซ้ำต่อกันไปทางขวา</p><p>ใช้ตัวแปรที่เพื่อนเตรียมไว้: <code>int N, M</code> และ <code>char tile[1000][2000]</code></p>",
+  "p1Starter": "#include <stdio.h>\n\nint N, M;\nchar tile[1000][2000];   /* แถวที่ i ของลาย: tile[i][0] ถึง tile[i][2*M - 1] */\n\nint main(void) {\n    \n",
+  "p2Starter": "    \n    return 0;\n}\n",
+  "p1Output": "<p><b>ไม่ต้องแสดงผล</b> เก็บค่าไว้ในตัวแปรที่เตรียมไว้ในโค้ดเริ่มต้น (ห้ามเปลี่ยนชื่อหรือชนิด เพราะ Player 2 จะใช้ต่อ): <code>int N, M</code> และ <code>char tile[1000][2000]</code> โดยแถวที่ <code>i</code> (เริ่มจาก 0) ของลายอยู่ใน <code>tile[i][0]</code> ถึง <code>tile[i][2*M - 1]</code> ไม่ต้องมี <code>'\\0'</code> ปิดท้าย</p>",
+  "p2Output": "<p>พิมพ์รูปสามเหลี่ยมเงิน</p>",
+  "p1Samples": [
+    {
+      "input": "3\n3",
+      "output": "N = 3, M = 3\n=XXXXX\n===XXX\n=====X"
+    },
+    {
+      "input": "2\n4",
+      "output": "N = 2, M = 4\n=XXXXXXX\n===XXXXX\n=====XXX\n=======X"
+    },
+    {
+      "input": "4\n2",
+      "output": "N = 4, M = 2\n=XXX\n===X"
+    }
+  ],
+  "p2Samples": [
+    {
+      "input": "N = 3, M = 3\ntile:\n=XXXXX\n===XXX\n=====X",
+      "output": "OOOOOOOO=OOOOOOOO\nOOOOOOO===OOOOOOO\nOOOOOO=====OOOOOO\nOOOOO=XXXXX=OOOOO\nOOOO===XXX===OOOO\nOOO=====X=====OOO\nOO=XXXXX=XXXXX=OO\nO===XXX===XXX===O\n=====X=====X====="
+    },
+    {
+      "input": "N = 2, M = 4\ntile:\n=XXXXXXX\n===XXXXX\n=====XXX\n=======X",
+      "output": "OOOOOOO=OOOOOOO\nOOOOOO===OOOOOO\nOOOOO=====OOOOO\nOOOO=======OOOO\nOOO=XXXXXXX=OOO\nOO===XXXXX===OO\nO=====XXX=====O\n=======X======="
+    },
+    {
+      "input": "N = 4, M = 2\ntile:\n=XXX\n===X",
+      "output": "OOOOOOO=OOOOOOO\nOOOOOO===OOOOOO\nOOOOO=XXX=OOOOO\nOOOO===X===OOOO\nOOO=XXX=XXX=OOO\nOO===X===X===OO\nO=XXX=XXX=XXX=O\n===X===X===X==="
+    }
+  ],
+  "p1TestHelper": "    printf(\"N = %d, M = %d\\n\", N, M);\n    for (int i = 0; i < M; i++) {\n        for (int j = 0; j < 2 * M; j++) putchar(tile[i][j]);\n        putchar('\\n');\n    }\n    return 0;\n}\n",
+  "p2TestHelper": "#include <stdio.h>\n\nint N, M;\nchar tile[1000][2000];   /* แถวที่ i ของลาย: tile[i][0] ถึง tile[i][2*M - 1] */\n\nint main(void) {\n    scanf(\"%d %d\", &N, &M);\n    for (int i = 0; i < M; i++)\n        for (int j = 0; j < 2 * M; j++)\n            tile[i][j] = j < 2 * i + 1 ? '=' : 'X';\n",
+  "p1Solution": "#include <stdio.h>\n\nint N, M;\nchar tile[1000][2000];   /* แถวที่ i ของลาย: tile[i][0] ถึง tile[i][2*M - 1] */\n\nint main(void) {\n    scanf(\"%d %d\", &N, &M);\n    for (int i = 0; i < M; i++)\n        for (int j = 0; j < 2 * M; j++)\n            tile[i][j] = j < 2 * i + 1 ? '=' : 'X';\n",
+  "p2Solution": "    int R = N * M;\n    for (int r = 0; r < R; r++) {\n        for (int c = 0; c < 2 * R - 1; c++) {\n            int q = c - (R - 1 - r);\n            if (q < 0 || q > 2 * r) putchar('O');\n            else putchar(tile[r % M][q % (2 * M)]);\n        }\n        putchar('\\n');\n    }\n    return 0;\n}\n",
+  "samples": [
+    {
+      "input": "3\n3",
+      "output": "OOOOOOOO=OOOOOOOO\nOOOOOOO===OOOOOOO\nOOOOOO=====OOOOOO\nOOOOO=XXXXX=OOOOO\nOOOO===XXX===OOOO\nOOO=====X=====OOO\nOO=XXXXX=XXXXX=OO\nO===XXX===XXX===O\n=====X=====X====="
+    },
+    {
+      "input": "2\n4",
+      "output": "OOOOOOO=OOOOOOO\nOOOOOO===OOOOOO\nOOOOO=====OOOOO\nOOOO=======OOOO\nOOO=XXXXXXX=OOO\nOO===XXXXX===OO\nO=====XXX=====O\n=======X======="
+    },
+    {
+      "input": "4\n2",
+      "output": "OOOOOOO=OOOOOOO\nOOOOOO===OOOOOO\nOOOOO=XXX=OOOOO\nOOOO===X===OOOO\nOOO=XXX=XXX=OOO\nOO===X===X===OO\nO=XXX=XXX=XXX=O\n===X===X===X==="
+    }
+  ],
+  "createdAt": "2026-12-08T15:33:54.115Z",
+  "updatedAt": "2026-12-08T16:12:55.976Z"
+}

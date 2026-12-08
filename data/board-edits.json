@@ -1,0 +1,44 @@
+{
+  "n08": {
+    "type": "normal"
+  },
+  "n100": {
+    "type": "normal"
+  },
+  "n17": {
+    "type": "normal"
+  },
+  "n21": {
+    "type": "normal"
+  },
+  "n24": {
+    "type": "normal"
+  },
+  "n31": {
+    "type": "normal"
+  },
+  "n33": {
+    "type": "normal"
+  },
+  "n35": {
+    "type": "normal"
+  },
+  "n46": {
+    "type": "normal"
+  },
+  "n47": {
+    "type": "normal"
+  },
+  "n50": {
+    "type": "normal"
+  },
+  "n65": {
+    "type": "normal"
+  },
+  "n86": {
+    "type": "normal"
+  },
+  "n66": {
+    "type": "event"
+  }
+}

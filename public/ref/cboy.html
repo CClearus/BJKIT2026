@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="th" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<script src="/js/cursor.js"></script>
+<script src="/js/no-devtools.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C-Boy Official Reference Book</title>
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="/css/paper.css">
+<style>
+  html, body { margin: 0; } body { height: auto; min-height: 100vh; }
+  body { display: grid; grid-template-columns: 260px minmax(0, 1fr); background: #3a3a3f; }
+  /* table of contents: a strip of the book's own poster colours */
+  nav { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; box-sizing: border-box; padding: 22px 14px; background: #241812; color: #f3e2bd; border-right: 3px solid #8a5a2b; }
+  nav h1 { margin: 0 6px 16px; font: 400 1.25rem/1.25 Rye, Georgia, serif; color: #f6d78b; letter-spacing: .02em; }
+  nav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: ch; }
+  nav a { display: flex; gap: 8px; padding: 7px 8px; border-radius: 6px; color: inherit; text-decoration: none; line-height: 1.35; }
+  nav a::before { counter-increment: ch; content: counter(ch) "."; color: #c99a52; font-variant-numeric: tabular-nums; }
+  nav a:hover { background: rgba(246, 215, 139, .1); }
+  nav a[aria-current="true"] { background: #f6d78b; color: #241812; }
+  nav a[aria-current="true"]::before { color: #8a5a2b; }
+  main { padding: 22px 16px 80px; display: grid; justify-items: center; gap: 22px; }
+  .paper { width: min(860px, 100%); box-sizing: border-box; }
+  .ch-no { margin: 0 0 4px; font: 400 .95rem Rye, Georgia, serif; color: var(--paper-muted); letter-spacing: .08em; }
+  .paper h2.ch-title { margin-top: 0; }
+  .empty { color: #ddd; margin-top: 30vh; font-size: 1.1rem; }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; } nav { position: static; height: auto; } }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rye&display=swap">
+</head>
+<body>
+<nav aria-label="บทในเล่ม"><h1>C-Boy Official Reference Book</h1><ol id="toc"></ol></nav>
+<main id="book"><p class="empty">กำลังเปิดหนังสือ…</p></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script src="/js/problem-view.js"></script>
+<script>
+'use strict';
+// The camp's own book, written in Admin → ⋯ → Reference book (GET /api/refbook). One paper sheet per chapter.
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  let data = { chapters: [] };
+  try { data = await (await fetch('/api/refbook', { cache: 'no-store' })).json(); } catch {}
+  const list = (data.chapters || []).filter((c) => c.title || !ProblemView.isBlank(c.html || ''));
+  if (!list.length) { $('book').innerHTML = '<p class="empty">หนังสือเล่มนี้ยังไม่มีเนื้อหา</p>'; return; }
+  $('book').textContent = '';
+  list.forEach((c, n) => {
+    const sec = document.createElement('article');
+    sec.className = 'paper'; sec.id = 'ch' + (n + 1);
+    const no = document.createElement('p'); no.className = 'ch-no'; no.textContent = 'บทที่ ' + (n + 1);
+    const h = document.createElement('h2'); h.className = 'ch-title'; h.textContent = c.title || 'บทที่ ' + (n + 1);
+    const body = document.createElement('div'); body.innerHTML = ProblemView.sanitize(c.html || '');
+    sec.append(no, h, body); $('book').append(sec);
+    const li = document.createElement('li'), a = document.createElement('a');
+    a.href = location.pathname + '#ch' + (n + 1); a.textContent = c.title || 'บทที่ ' + (n + 1);
+    li.append(a); $('toc').append(li);
+  });
+  ProblemView.mountVideos($('book'));
+  ProblemView.renderMath($('book'));
+  if (ProblemView.relayout) ProblemView.relayout($('book'));
+  // the chapter in the middle of the screen is lit in the contents
+  const links = [...$('toc').querySelectorAll('a')];
+  const seen = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) links.forEach((a) => a.setAttribute('aria-current', String(a.hash === '#' + e.target.id))); }, { rootMargin: '-45% 0px -50% 0px' });
+  document.querySelectorAll('article.paper').forEach((s) => seen.observe(s));
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+})();
+</script>
+</body>
+</html>

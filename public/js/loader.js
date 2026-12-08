@@ -20,6 +20,7 @@
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) .page-loader { background: var(--bg, #111113); }
     }
+    :root[data-theme="dark"] .page-loader { background: var(--bg, #111113); }
     .page-loader.out { opacity: 0; visibility: hidden; }
     .page-loader img {
       width: min(280px, 70vw); height: min(280px, 50vh); object-fit: contain;

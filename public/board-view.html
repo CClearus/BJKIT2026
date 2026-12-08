@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <script src="/js/cursor.js"></script>
@@ -13,18 +13,31 @@
   #board-canvas:active { cursor: var(--cur-grabbing) !important; }   /* !important: Unity writes its own */
   .note { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; color: #f4e9dc; pointer-events: none; }
   .note:empty { display: none; }
-  .turn { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: 700 1.1rem var(--font-ui); white-space: nowrap; }
-  .bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: .85rem var(--font-ui); color: var(--muted); white-space: nowrap; }
+  .turn { position: absolute; top: 14px; transform: translateX(-50%); padding: 8px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: 700 1.1rem var(--font-ui); white-space: nowrap; }
+  /* the full leaderboard (admin-leaderboard.html) down the right side; the board shrinks beside it so nothing hides under it */
+  body { --lbw: 0px; }
+  body.lb-on { --lbw: min(36vw, 640px); }
+  #board-canvas { width: calc(100% - var(--lbw)); }
+  .lb { position: absolute; top: 0; right: 0; bottom: 0; width: var(--lbw); border-left: 1px solid var(--border); background: var(--bg); }
+  .lb iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .note { margin-right: var(--lbw); }
+  .turn, .bar { left: calc((100% - var(--lbw)) / 2); }
+  .lead { position: absolute; top: 14px; left: 14px; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border: 1px solid #b45309; border-radius: 10px; background: #2a1d0e; color: #fde3b0; font: .9rem var(--font-ui); z-index: 5; }
+  .bar { position: absolute; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: .85rem var(--font-ui); color: var(--muted); white-space: nowrap; }
 </style>
 </head>
 <body>
 <canvas id="board-canvas" tabindex="-1" aria-label="Board. Drag or use the arrow keys to move, scroll or + and - to zoom, 0 for the whole board."></canvas>
 <div class="note" id="note" role="status">Loading the board…</div>
 <div class="turn" id="turn" role="status" hidden></div>
-<div class="bar"><span>Drag to move · scroll to zoom</span><button id="all">Whole board</button></div>
+<div class="lead" id="lead" role="status" hidden>Another board window is in charge: this one only watches.<button id="lead-btn">Use this window</button></div>
+<div class="bar"><span>Drag to move · scroll to zoom</span><button id="all">Whole board</button><button id="lb-btn" aria-pressed="false" title="Show or hide the leaderboard (L)">Leaderboard</button></div>
+<aside class="lb" id="lb" hidden aria-label="Leaderboard"></aside>
 <script src="js/live.js"></script>
 <script src="js/dice.js"></script>
 <script src="js/special-watch.js"></script>
+<script src="js/event-roll.js"></script>
+<script src="js/shop-view.js"></script>
 <script>
 // The board alone, for its own window or the projector. board-control.html drives it over the 'bjkit-board' channel.
 const $ = (id) => document.getElementById(id);
@@ -56,15 +69,36 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 const channel = new BroadcastChannel('bjkit-board');
+// Only ONE board window walks teams, saves moves and starts events: the newest one (or the one where
+// "Use this window" was pressed). Two windows answering every roll made Board control flicker between them.
+const me = Math.random().toString(36).slice(2);
+let leader = true;
+function lead(on) { leader = on; $('lead').hidden = on; if (on) channel.postMessage({ claim: me }); report(); }
+$('lead-btn').onclick = () => lead(true);
+// leaderboard panel: the button here, the L key, or Board control's toggle; remembered in this browser
+let lbOn = false;
+function setLb(on) {
+  lbOn = !!on;
+  document.body.classList.toggle('lb-on', lbOn);
+  $('lb').hidden = !lbOn;
+  $('lb-btn').setAttribute('aria-pressed', lbOn);
+  if (lbOn && !$('lb').firstChild) $('lb').innerHTML = '<iframe src="admin-leaderboard.html" title="Leaderboard"></iframe>';
+  try { localStorage.setItem('board-lb', lbOn ? '1' : ''); } catch {}
+  report();
+}
+$('lb-btn').onclick = () => setLb(!lbOn);
+addEventListener('keydown', (e) => { if ((e.key === 'l' || e.key === 'L') && !e.ctrlKey && !e.metaKey && !e.altKey) setLb(!lbOn); });
 // tell the control panel this window is here and what it is doing (it also sends the choices there)
 function report() {
-  if (teamsReady && data) channel.postMessage({ board: true, moving, problem });
+  if (leader && teamsReady && data) channel.postMessage({ board: true, moving, problem, lb: lbOn });
   const turn = $('turn');
   turn.hidden = !moving && !problem;
   turn.textContent = problem || (!moving ? '' : moving.choices.length ? `${moving.label}: pick a highlighted space (${moving.left} to go)` : `${moving.label} is moving`);
 }
 setInterval(report, 1000);
+try { if (localStorage.getItem('board-lb')) setLb(true); } catch {}
 async function walk(m) {
+  if (!leader) { Dice.show(m.roll, m.label, m.seed); return; }   // watch the throw; the window in charge walks
   if (moving || !teamsReady) return;
   moving = { id: m.team, label: m.label, choices: [], left: m.roll }; problem = '';
   report();
@@ -73,9 +107,15 @@ async function walk(m) {
 }
 channel.onmessage = (e) => {
   const m = e.data || {};
+  if (m.claim) { if (m.claim !== me && leader) lead(false); return; }
   if (m.board) return;
+  if ('leaderboard' in m) { setLb(m.leaderboard); return; }
+  if (m.event) { EventRoll.show({ ...m.event, mode: 'board' }); return; }
+  if (m.eventClose) { EventRoll.close(); return; }
+  if (m.shop) { openShop(m.shop.team); return; }   // Board control: Open shop
+  if (m.teleport) { if (leader && !moving) { moving = { id: m.teleport.team, label: 'Teleport', choices: [], left: 0 }; send('BoardTeams', 'FocusTeam', m.teleport.team); save(m.teleport.team, m.teleport.node, ''); } return; }   // Board control: as if the team walked there
   if (m.roll) walk(m);
-  else if (m.choose) send('BoardTeams', 'Choose', m.choose);
+  else if (m.choose) { if (leader) send('BoardTeams', 'Choose', m.choose); }
   else if (m.follow) { if (!moving) send('BoardTeams', 'FocusTeam', m.follow); } else if (!moving) showAll();
 };
 async function save(id, node, from) {
@@ -84,6 +124,24 @@ async function save(id, node, from) {
   if (r && r.ok) await load();
   moving = null;
   report();
+  if (r && r.ok && type && type.type === 'shop') openShop(id);   // ended on a shop: the admin buys for the team here
+  // ended on an event space: this window picks the event and Board control shows it to the admin
+  const type = ((data && data.nodes) || []).find((n) => n.id === node);
+  if (r && r.ok && type && type.type === 'event') {
+    const t = data.teams.find((x) => x.id === id), c = t && data.clans.find((x) => x.id === t.clan);
+    const list = await fetch('api/admin/events', { headers: { 'X-Admin-Key': key }, cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    const pick = list ? EventRoll.pick(list.events) : -1;
+    if (pick >= 0) {
+      const ev = { events: list.events, pick, team: id, seed: crypto.getRandomValues(new Uint32Array(1))[0] | 0, label: c ? `${c.name} · Team ${t.team.toUpperCase()}` : '' };
+      channel.postMessage({ event: ev });
+      EventRoll.show({ ...ev, mode: 'board' });
+    }
+  }
+}
+
+function openShop(id, onClose) {
+  const t = data && data.teams.find((x) => x.id === id), c = t && data.clans.find((x) => x.id === t.clan);
+  if (t) ShopView.open({ team: id, key, label: `${c.name} · Team ${t.team.toUpperCase()}`, onClose }); else if (onClose) onClose();
 }
 
 function sendTeams() {
@@ -104,10 +162,13 @@ async function load() {
   if (first) focusChosen();
 }
 window.BoardPage = { ready() { $('note').textContent = ''; }, teamsReady() { teamsReady = true; sendTeams(); focusChosen(); }, teamMoved(id, node, from) { save(id, node, from); },
+  // the walk crossed a shop (Unity waits there): open it, and walk on when it is closed
+  teamPassed(id, node, left) { if (leader) openShop(id, () => send('BoardTeams', 'Resume', '')); else send('BoardTeams', 'Resume', ''); },
   teamChoices(id, list, left) { if (moving) { moving.left = left; moving.choices = list ? list.split(',').map((c) => { const [n, arrow] = c.split(':'); return { node: n, arrow }; }) : []; report(); } } };
 // a team picked in the control panel before this window finished loading
 function focusChosen() { let id = ''; try { id = localStorage.getItem('bjkitFocus') || ''; } catch {} if (id && data) send('BoardTeams', 'FocusTeam', id); }
 
+channel.postMessage({ claim: me });   // the newest window takes over from any older one
 load(); Live.every(3000, 20000, load);
 Live.on('board', load); Live.on('state', load);   // a move, a warp, money, a cleared mission: at once
 SpecialWatch.start({ headers: { 'X-Admin-Key': key }, timers: (json) => send('BoardTeams', 'SetTimers', json) });

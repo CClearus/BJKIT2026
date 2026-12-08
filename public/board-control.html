@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <script src="/js/cursor.js"></script>
@@ -18,6 +18,8 @@
   #teams { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .team { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 0 12px; min-height: 84px; padding: 12px; text-align: left; border: 2px solid color-mix(in srgb, var(--c) 55%, var(--surface)); border-radius: 12px; background: color-mix(in srgb, var(--c) 12%, var(--surface)); }
   .team:hover { border-color: var(--c); background: color-mix(in srgb, var(--c) 24%, var(--surface)); }
+  .ab { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; background: var(--c); color: #1d1d1f; font: 800 .85rem/1 var(--font-ui); }
+  .team .fan { grid-row: span 2; width: 48px; height: 50px; object-fit: contain; }
   .letter { grid-row: span 2; display: grid; place-content: center; width: 48px; height: 48px; border-radius: 8px; background: var(--c); color: #1d1d1f; font: 700 1.6rem/1 var(--font-ui); }
   .name { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
   .name img { flex: none; width: 16px; height: 16px; padding: 3px; box-sizing: content-box; border-radius: 6px; background: var(--c); }
@@ -26,10 +28,27 @@
   /* one team */
   #one { display: grid; gap: 16px; }
   #one > .act { justify-self: start; }
-  .who { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 12px; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 18%, var(--surface)); }
-  .who .letter { width: 72px; height: 72px; font-size: 2.4rem; }
-  .who h2 { margin: 0; font: 700 1.35rem var(--font-ui); }
-  .who p { margin: 0; }
+  /* the team's banner: fan | name + chips | roll */
+  .who { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(260px, 330px); align-items: center; gap: 8px 22px; padding: 14px 20px 14px 14px; border-radius: 14px; overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--c) 55%, var(--border));
+    background: radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--c) 30%, transparent), transparent 60%), var(--surface); }
+  .who .fan { width: 96px; height: 100px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+  .who .letter { width: 80px; height: 80px; font-size: 2.6rem; }
+  .who h2 { margin: 0; font: 700 1.6rem/1.15 var(--font-ui); }
+  .who .thai { margin: 2px 0 10px; color: var(--muted); }
+  .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 3px 11px 3px 6px; border-radius: 999px; background: rgba(0,0,0,.28); border: 1px solid var(--border); font-size: .9rem; white-space: nowrap; }
+  .chip svg { width: 22px; height: 22px; flex: none; color: var(--muted); }
+  .tok { width: 16px; height: 16px; margin-left: 3px; border-radius: 50%; background: var(--t); box-shadow: 0 0 0 2.5px #fff inset, 0 1px 3px rgba(0,0,0,.5); flex: none; }
+  .chip .dot { margin-left: 5px; }
+  .dot.live { border-color: var(--ok); background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+  .acts { display: grid; gap: 8px; }
+  .roll { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .who .roll { font-size: 1.05rem; }
+  .roll .die { width: 34px; height: 34px; flex: none; transition: transform .3s; }
+  .roll:not(:disabled):hover .die { transform: rotate(-14deg) scale(1.08); }
+  @media (prefers-reduced-motion: reduce) { .roll .die { transition: none; } }
+  @media (max-width: 860px) { .who { grid-template-columns: auto minmax(0, 1fr); } .who .acts { grid-column: 1 / -1; } }
   #odds { margin-top: 24px; }
   #odds summary { min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: var(--cur-pointer); }
   #odds summary::before { content: '+'; width: 1ch; }
@@ -42,9 +61,12 @@
   #move { margin-bottom: 16px; font-weight: 700; }
   #move div { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
   #move button { min-width: 72px; min-height: 64px; font-size: 1.8rem; }
-  .roll { min-height: 72px; font-size: 1.25rem; }
+  .roll { min-height: 64px; font-size: 1.15rem; }
   .members { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
   .members li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .av { position: relative; display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; background: color-mix(in srgb, var(--c) 40%, var(--surface-2)); color: var(--text); font-weight: 700; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--border); }
+  .on .av { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ok); }
+  .mname { min-width: 0; overflow-wrap: anywhere; }
   .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--muted); box-sizing: border-box; }
   .on .dot { border-color: var(--ok); background: var(--ok); }
   .status { margin-left: auto; color: var(--muted); font-size: .85rem; }
@@ -54,9 +76,22 @@
   dt { color: var(--muted); }
   dd { margin: 0; text-align: right; font-weight: 700; }
   .box label { display: block; margin-bottom: 8px; font-weight: 700; }
-  .money { display: flex; flex-wrap: wrap; gap: 8px; }
-  .money input { width: 120px; min-height: 44px; font-variant-numeric: tabular-nums; }
-  .money .take { margin-left: auto; color: var(--err); }
+  /* money / points / hints: value, quick steps, a custom number */
+  .wallet { display: grid; gap: 0; padding: 6px 16px; }
+  .wrow { display: grid; gap: 8px; padding: 12px 0; }
+  .wrow + .wrow { border-top: 1px solid var(--border); }
+  .wtop { display: flex; align-items: baseline; justify-content: space-between; }
+  .wname { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-weight: 700; }
+  .wname svg { width: 30px; height: 30px; flex: none; }
+  .wval { font: 700 1.7rem/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+  .money .wval { color: #FFC21A; }
+  .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .hints .steps { grid-template-columns: repeat(2, 1fr); }
+  .step { min-height: 40px; padding: 0; font: 700 .95rem var(--font-mono); }
+  .step.up { color: var(--ok); } .step.down { color: var(--err); }
+  .own { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; }
+  .own input { min-width: 0; min-height: 40px; font-variant-numeric: tabular-nums; }
+  .msg.ok { color: var(--muted); } .msg.ok button { min-height: 30px; margin-left: 4px; }
   /* the team desk: controls left, the bag and the missions right */
   main.wide { max-width: 1120px; }
   #one.desk { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
@@ -71,6 +106,13 @@
   .aslot img { width: 100%; height: 100%; object-fit: contain; }
   .aslot.buff { border-color: var(--ok); } .aslot.debuff { border-color: var(--err); }
   .aslot[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft, var(--surface-2)); box-shadow: 0 0 0 2px var(--accent); }
+  .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 8px 0; }
+  .pcard { display: flex; flex-direction: column; padding: 0; border-radius: 10px; overflow: hidden; text-align: center; border: 2px solid var(--border); background: var(--surface); color: var(--text); }
+  .pcard .pp { aspect-ratio: 3/4; display: grid; place-items: center; background: #141417 center/cover no-repeat; font: 700 1.8rem var(--font-ui); color: var(--muted); }
+  .pcard .pn { padding: 5px 6px 0; font-weight: 600; font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pcard .pt { padding: 0 6px 6px; font: .72rem var(--font-mono); color: var(--muted); }
+  .pcard.buff { border-color: var(--ok); } .pcard.debuff { border-color: var(--err); } .pcard.custom { border-style: dashed; }
+  .pcard:hover { border-color: var(--accent); }
   .aslot.add { border-style: dashed; color: var(--muted); font-size: 1.8rem; }
   .aslot.free { border-style: dashed; opacity: .35; cursor: var(--cur-arrow); }
   .aslot .q { position: absolute; right: 5px; bottom: 2px; font: 700 .78rem var(--font-mono); }
@@ -84,6 +126,25 @@
   .inv-form .row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
   .inv-form .row .take { margin-left: auto; }
   .kinds { display: flex; gap: 0; margin-top: 2px; }
+  /* dice upgrade: three dice to pick from, each with its six chances as bars (6 lit) */
+  .lock { display: grid; grid-template-columns: 1.6fr repeat(6, 1fr); gap: 6px; }
+  .lock button { display: grid; place-items: center; padding: 6px 4px; border-radius: 10px; border: 2px solid var(--border); background: var(--surface-2); font-weight: 700; }
+  .lock button .die { width: 30px; height: 30px; }
+  .lock button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .tp { display: flex; gap: 8px; }
+  .tp select { flex: 1; min-width: 0; }
+  .dice-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .dlv { display: grid; justify-items: center; gap: 4px; padding: 12px 8px 10px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface-2); color: var(--text); }
+  .dlv .die { width: 48px; height: 48px; margin-bottom: 4px; }
+  .dlv .lvl { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .dlv strong { font-size: .95rem; }
+  .dlv .bars { display: flex; align-items: flex-end; gap: 3px; height: 26px; margin-top: 4px; }
+  .dlv .bars i { width: 7px; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--muted) 55%, transparent); }
+  .dlv .bars i.six { background: #FFC21A; }
+  .dlv .six-pct { font: 700 .78rem var(--font-mono); color: #FFC21A; }
+  .dlv[aria-pressed="true"] { border-color: #FFC21A; background: color-mix(in srgb, #FFC21A 12%, var(--surface-2)); box-shadow: 0 0 0 1px #FFC21A; }
+  .dlv:not([aria-pressed="true"]):hover { border-color: var(--muted); }
+  .lab { color: var(--muted); font-size: .85rem; }
   .kinds button { flex: 1; min-height: 40px; border-radius: 0; }
   .kinds button:first-child { border-radius: 8px 0 0 8px; } .kinds button:last-child { border-radius: 0 8px 8px 0; }
   .kinds button[aria-pressed="true"] { background: var(--accent); color: #1d1d1f; border-color: var(--accent); }
@@ -98,6 +159,7 @@
   .ledger li::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: color-mix(in srgb, var(--ok) 22%, transparent); }
   .ledger li.done::before { background: color-mix(in srgb, var(--ok) 34%, transparent); }
   .ledger li > * { position: relative; }
+  .ledger .lv { flex: none; min-width: 30px; padding: 1px 6px; border-radius: 6px; text-align: center; font: 700 .78rem var(--font-mono); color: #111; background: var(--l); }
   .ledger .n { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .ledger .v { font: 700 .85rem var(--font-mono); white-space: nowrap; }
   .ledger .done .v { color: var(--ok); }
@@ -125,6 +187,9 @@
   <h1>Board control</h1>
   <button class="primary" id="open">Open board window ↗</button>
   <button id="all">Show whole board</button>
+  <button id="lb" aria-pressed="false" title="Show or hide the full leaderboard on the board window">Leaderboard on board: off</button>
+  <button id="evtest" title="Spin the event reel here and on the board window. Nothing is given to any team.">Test event roll</button>
+  <a class="btn" href="events.html" target="_blank" title="Write the events: story, choices, chances and effects">Events ↗</a>
   <button id="edit" aria-pressed="false" title="Only while this is on can a click on the map change a space">Edit map: off</button>
   <a class="btn" href="admin.html">← Admin</a>
 </header>
@@ -142,6 +207,7 @@
 <script src="js/live.js"></script>
 <script src="js/dice.js"></script>
 <script src="js/special-watch.js"></script>
+<script src="js/event-roll.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const channel = new BroadcastChannel('bjkit-board');   // board-view.html listens
@@ -155,6 +221,8 @@ function setEdit(on) {
 }
 $('edit').onclick = () => setEdit(!editing);
 $('mapframe').addEventListener('load', () => setEdit(editing));
+// a team icon clicked on the map opens that team (board-map.html#… standalone links here with the team in the hash)
+addEventListener('message', (e) => { if (e.origin === location.origin && e.data && typeof e.data.team === 'string') select(e.data.team); });
 let data = null;
 // the admin password typed on the Admin page (same tab session; the board window gets a copy)
 let key = ''; try { key = sessionStorage.getItem('adminKey') || ''; } catch {}
@@ -176,7 +244,6 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 function button(text, onclick, cls) { const b = el('button', cls, text); b.type = 'button'; b.onclick = onclick; return b; }
 function logo(c) { const img = el('img'); img.src = `clans/${c.id}.svg`; img.alt = ''; return img; }
 const place = (t) => t.place || `Space ${t.node}`;
-let amount = '';   // kept across redraws, cleared when another team is opened
 const lastRoll = {};   // team id -> number, only for this page (nothing is moved or charged)
 // chance of each face in %, set under "Dice chances"; kept in this browser (the roll is chosen on this page)
 let weights = Dice.defaults;
@@ -223,16 +290,107 @@ function showBoardState() {
   }
   if (data) { load(); render(); }
 }
-channel.onmessage = (e) => { if (e.data && e.data.board) { board = e.data; boardSeen = performance.now(); showBoardState(); } };
+channel.onmessage = (e) => {
+  const m = e.data || {};
+  if (m.board) { board = m; boardSeen = performance.now(); showBoardState(); showLb(); }
+  else if (m.event) playEvent(m.event);   // the board window: a team ended its move on an event space
+};
+// event reel: here with the names, then the story + choices to read out; the board window shows only the reel.
+// The server rolls the chosen option's result and gives its effects (a test roll from the button gives nothing).
+function playEvent(ev) {
+  EventRoll.show({ ...ev, mode: 'admin', onClose: () => channel.postMessage({ eventClose: true }),
+    onChoose: async (i, e) => {
+      const r = await fetch('api/admin/events/resolve', { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: e.id, choice: i, team: ev.team || '', dry: !ev.team }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && data) { await load(); render(); }
+      return r.ok ? d : { error: d.error || 'Could not reach the server.' };
+    } });
+}
+$('evtest').onclick = async () => {
+  const d = await fetch('api/admin/events', { headers: { 'X-Admin-Key': key } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!d) { alert('Could not load the events. Log in on the Admin page first.'); return; }
+  const pick = EventRoll.pick(d.events);
+  if (pick < 0) { alert('No event can come up: every event has chance 0. Open Events to change that.'); return; }
+  const ev = { events: d.events, pick, seed: crypto.getRandomValues(new Uint32Array(1))[0] | 0, label: 'Test' };
+  channel.postMessage({ event: ev });
+  playEvent(ev);
+};
+// the board window reports whether its leaderboard panel is open; this button flips it
+function showLb() { const on = boardOpen() && !!board.lb; $('lb').setAttribute('aria-pressed', on); $('lb').textContent = 'Leaderboard on board: ' + (boardOpen() ? (on ? 'on' : 'off') : 'no window'); }
+$('lb').onclick = () => { if (!boardOpen()) { $('open').click(); return; } channel.postMessage({ leaderboard: !board.lb }); };
+setInterval(showLb, 1500);
 setInterval(showBoardState, 1000);
+// the dice upgrade: level 0 = the chances under "Dice chances", 1 = a better chance of 6, 2 = a proper die (all about equal)
+const DICE_LEVELS = [
+  { name: 'Normal', note: 'the chances below' },
+  { name: 'Lucky six', note: '6 comes up 10% of the time', odds: [3, 20, 23, 23, 21, 10] },
+  { name: 'Proper die', note: 'every face about 1 in 6', odds: [17, 17, 16, 16, 17, 17] },
+];
+const diceLevel = (id) => ((stats[id] || {}).upgrades || {}).dice || 0;
+const diceOdds = (id) => DICE_LEVELS[diceLevel(id)].odds || weights;
+const DIE_LOOK = [{}, { face: '#f6cf4a', pip: '#3a2406', edge: '#a4720e' }, { face: '#fbfaf7', pip: '#c9302c', edge: '#c9c3b8' }];
+function upgradesBox(team, c) {
+  const box = el('div', 'box'), msg = el('p', 'msg'); msg.setAttribute('role', 'alert');
+  const head = el('h3', '', 'Dice upgrade'); head.append(el('small', '', 'kept for the whole camp'));
+  const lv = diceLevel(team.id);
+  const row = el('div', 'dice-levels');
+  DICE_LEVELS.forEach((d, n) => {
+    const odds = d.odds || weights, top = Math.max(...odds);
+    const b = button('', async () => {
+      if (n === lv || !confirm(`Dice for ${c.name} · Team ${team.team}: ${d.name}?\n\n${d.note}`)) return;
+      const r = await fetch(`api/admin/clans/${team.id}/upgrade`, { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'dice', level: n }) }).catch(() => null);
+      if (r && r.ok) { await load(); render(); } else msg.textContent = (r && (await r.json().catch(() => ({}))).error) || 'Could not reach the server.';
+    }, 'dlv');
+    b.setAttribute('aria-pressed', n === lv); b.dataset.k = 'dice' + n;
+    b.setAttribute('aria-label', `${d.name}: ${d.note}. Chances of 1 to 6: ${odds.join(', ')} percent`);
+    b.innerHTML = die(6, '', DIE_LOOK[n]);
+    const bars = el('span', 'bars');
+    odds.forEach((o, i) => { const bar = el('i', i === 5 ? 'six' : ''); bar.style.height = Math.max(4, Math.round(100 * o / top)) + '%'; bar.title = `${i + 1}: ${o}%`; bars.append(bar); });
+    b.append(el('span', 'lvl', n ? `Level ${n}` : 'Start'), el('strong', '', d.name), bars, el('span', 'six-pct', `6 = ${odds[5]}%`));
+    row.append(b);
+  });
+  box.append(head, row, msg);
+  return box;
+}
 function roll(team, c) {
   if (!boardOpen() || board.moving) return;
   board.moving = { label: `${c.name} · Team ${team.team}`, choices: [], left: 0 };   // no second roll before the board answers
-  const value = lastRoll[team.id] = Dice.pick(weights), label = `${c.name} · Team ${team.team}`;
+  const value = lastRoll[team.id] = diceLock[team.id] || Dice.pick(diceOdds(team.id)), label = `${c.name} · Team ${team.team}`;
   const seed = crypto.getRandomValues(new Uint32Array(1))[0] | 0;
   channel.postMessage({ roll: value, label, seed, team: team.id });   // the board plays the same throw, then walks
   Dice.show(value, label, seed);
   render();
+}
+
+// ---------- pictures (drawn here, no files) ----------
+// board token colours, as Unity draws them (Board.cs / board-map.html)
+const TOKEN = { normal: '#2E7CF6', event: '#E8473B', special: '#FFC21A', shop: '#9B5CF6', start: '#F3E6C4', warp: '#2EC8E6', tunnel: '#2EC8E6', station: '#E8873B' };
+const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+  5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[29, 26], [71, 26], [29, 50], [71, 50], [29, 74], [71, 74]] };
+// a die face; no number = an empty dashed die. look: { face, pip, edge, hot: pips drawn in the hot colour }
+function die(n, cls = '', look = {}) {
+  const { face = '#f4efe4', pip = '#26211c', edge = '#b9ad98' } = look;
+  if (!PIPS[n]) return `<svg class="die ${cls}" viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="8" width="84" height="84" rx="20" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="10 9" opacity=".45"/></svg>`;
+  return `<svg class="die ${cls}" viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="12" width="84" height="84" rx="20" fill="${edge}"/><rect x="8" y="6" width="84" height="84" rx="20" fill="${face}"/>`
+    + PIPS[n].map(([x, y]) => `<circle cx="${x}" cy="${y - 2}" r="8.5" fill="${pip}"/>`).join('') + '</svg>';
+}
+const sheriff = (() => {   // six-point sheriff's star with balls on the tips
+  const pts = [], balls = [];
+  for (let i = 0; i < 12; i++) { const a = -Math.PI / 2 + i * Math.PI / 6, rr = i % 2 ? 8.6 : 16; pts.push(`${(20 + Math.cos(a) * rr).toFixed(1)},${(20 + Math.sin(a) * rr).toFixed(1)}`); if (!(i % 2)) balls.push(`<circle cx="${(20 + Math.cos(a) * 16.5).toFixed(1)}" cy="${(20 + Math.sin(a) * 16.5).toFixed(1)}" r="2.6" fill="#e9eef5"/>`); }
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><polygon points="${pts.join(' ')}" fill="#cfd6e0" stroke="#8d97a6" stroke-width="1"/>${balls.join('')}<circle cx="20" cy="20" r="6" fill="none" stroke="#8d97a6" stroke-width="1.4"/></svg>`;
+})();
+const ICON = {
+  money: `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="22" rx="16" ry="15.5" fill="#9a6410"/><circle cx="20" cy="19.5" r="15.5" fill="#f2c03a"/><circle cx="20" cy="19.5" r="11.2" fill="none" stroke="#c68a14" stroke-width="2"/><path d="M20 12l2.1 4.4 4.8.6-3.5 3.3.9 4.8L20 22.8l-4.3 2.3.9-4.8-3.5-3.3 4.8-.6z" fill="#c68a14"/></svg>`,
+  points: sheriff,
+  hints: `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3.5v5" stroke="#8d97a6" stroke-width="2"/><path d="M15 8.5h10" stroke="#8d97a6" stroke-width="2.4" stroke-linecap="round"/><rect x="12" y="9.5" width="16" height="4" rx="1.6" fill="#6b4a2b"/><path d="M13.2 13.5h13.6l-1.4 16H14.6z" fill="#ffe7a8"/><ellipse cx="20" cy="22.5" rx="3.2" ry="5.4" fill="#ff9a2a"/><ellipse cx="20" cy="23.6" rx="1.5" ry="2.8" fill="#fff3cf"/><path d="M13.2 13.5h13.6M15.6 13.5l-.9 16M24.4 13.5l.9 16M20 13.5v3" stroke="#6b4a2b" stroke-width="1.5" fill="none"/><rect x="12" y="29.5" width="16" height="4.2" rx="1.6" fill="#6b4a2b"/></svg>`,
+  flag: `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 6v30" stroke="#a0a0a8" stroke-width="2.4" stroke-linecap="round"/><path d="M12 7h19l-4.5 6.5L31 20H12z" fill="#86efac"/></svg>`,
+};
+// the clan's fan on a stick with the A / B pennant (leaderboard pictures); the letter if the picture is missing
+function fan(t, c) {
+  const im = el('img', 'fan'); im.src = `leaderboard/${t.id}.png`; im.alt = ''; im.width = 96; im.height = 100;
+  im.onerror = () => im.replaceWith(el('span', 'letter', t.team));
+  return im;
 }
 
 function render() {
@@ -243,12 +401,12 @@ function render() {
   list.textContent = ''; one.textContent = '';
   if (!team) {
     for (const c of data.clans) for (const t of data.teams.filter((x) => x.clan === c.id)) {
-      const b = button('', () => { amount = ''; select(t.id); $('one').querySelector('button').focus(); }, 'team');
+      const b = button('', () => { select(t.id); $('one').querySelector('button').focus(); }, 'team');
       b.style.setProperty('--c', c.color); b.dataset.k = t.id;
       b.setAttribute('aria-label', `${c.name} team ${t.team}, ${place(t)}, money ${stats[t.id]?.money ?? 0}`);
-      const name = el('span', 'name'); name.append(logo(c), c.name);
+      const name = el('span', 'name', c.name); name.append(el('span', 'ab', t.team));
       const meta = el('span', 'meta'); meta.append(el('span', '', place(t)), el('span', '', `Money ${stats[t.id]?.money ?? '…'}`));
-      b.append(el('span', 'letter', t.team), name, meta);
+      b.append(fan(t, c), name, meta);
       list.append(b);
     }
   } else {
@@ -256,23 +414,98 @@ function render() {
     one.style.setProperty('--c', c.color);
     const back = button('← All teams', () => { select(''); $('teams').querySelector(`[data-k="${team.id}"]`).focus(); }, 'act');
     back.dataset.k = 'back';
-    const who = el('div', 'who'), words = el('div');
-    words.append(el('h2', '', `${c.name} · Team ${team.team}`), el('p', '', c.thai));
-    who.append(el('span', 'letter', team.team), words);
-    const zoom = button('Zoom board to this team', () => select(team.id), 'act'); zoom.dataset.k = 'zoom';
-    const warpBtn = team.warp ? warpButton(team, c, s.money) : null;
-    const facts = el('dl', 'box');
-    for (const [label, value] of [['On the board', place(team)], ['Money', s.money], ['Points', s.score], ['Missions cleared', s.cleared], ['Hints left', s.hintsLeft], ['Last roll', lastRoll[team.id] ?? '–']]) facts.append(el('dt', '', label), el('dd', '', value ?? '…'));
-    const dice = button(!boardOpen() ? 'Open the board window to roll' : board.moving ? 'A team is moving…' : 'Roll the dice', () => roll(team, c), 'act primary roll'); dice.dataset.k = 'roll';
+    // the team's banner: its fan, name, where it stands, last roll, missions, who is online; roll on the right
+    const who = el('section', 'who'), words = el('div', 'words');
+    who.setAttribute('aria-label', `${c.name} Team ${team.team}`);
+    who.append(fan(team, c));
+    words.append(el('h2', '', `${c.name} · Team ${team.team}`), el('p', 'thai', c.thai));
+    const chips = el('ul', 'chips');
+    const chip = (html, text, title) => { const li = el('li', 'chip'); li.title = title; li.innerHTML = html; li.append(el('span', '', text)); chips.append(li); };
+    const typeOfNode = ((data.nodes || []).find((n) => n.id === team.node) || {}).type || 'normal';
+    chip(`<span class="tok" style="--t:${TOKEN[typeOfNode] || TOKEN.normal}"></span>`, place(team), `On the board: ${place(team)} (${typeOfNode})`);
+    chip(die(lastRoll[team.id], 'chip-die'), lastRoll[team.id] ? `rolled ${lastRoll[team.id]}` : 'no roll yet', 'Last roll on this page');
+    chip(ICON.flag, `${s.cleared ?? 0} cleared`, 'Missions cleared');
+    const mine = members[team.id] || [], on = mine.filter((m) => m.online).length;
+    chip(`<span class="dot${on ? ' live' : ''}"></span>`, `${on} of ${mine.length} online`, 'Members online now');
+    words.append(chips);
+    const acts = el('div', 'acts');
+    const dice = button('', () => roll(team, c), 'act primary roll'); dice.dataset.k = 'roll';
+    dice.innerHTML = die(6, 'roll-die') ; dice.append(el('span', '', !boardOpen() ? 'Open the board window to roll' : board.moving ? 'A team is moving…' : 'Roll the dice'));
     dice.disabled = !boardOpen() || !!board.moving;
+    const zoom = button('Zoom board to this team', () => select(team.id), 'act'); zoom.dataset.k = 'zoom';
+    // the shop opens on the board window (it also opens by itself when the team ends on a shop space)
+    const shop = button(boardOpen() ? 'Open shop on the board' : 'Shop: open the board window first', () => channel.postMessage({ shop: { team: team.id } }), 'act'); shop.dataset.k = 'shop';
+    shop.disabled = !boardOpen();
+    acts.append(dice, zoom, shop);
+    who.append(words, acts);
+    const warpBtn = team.warp ? warpButton(team, c, s.money) : null;
     const left = el('div', 'col'), right = el('div', 'col');
-    left.append(who, dice);
     if (warpBtn) left.append(warpBtn);
-    left.append(zoom, facts, moneyBox(team, c, s.money), membersBox(team));
-    right.append(inventoryBox(team, c), missionsBox(team));
-    one.append(back, left, right);
+    left.append(controlBox(team, c), walletBox(team, c, s), membersBox(team, c));
+    right.append(upgradesBox(team, c), inventoryBox(team, c), missionsBox(team));
+    one.append(back, who, left, right);
   }
   if (focused) document.querySelector(`[data-k="${focused}"]`)?.focus();
+}
+
+// Admin tools: lock the die on one face (every roll of this team, until set back to Random; kept in this browser)
+// and teleport the team to any space. With the board window open the teleport goes through it, so the space works
+// as if the team had walked there (an event space rolls an event, a warp offers its warp).
+let diceLock = {}; try { diceLock = JSON.parse(localStorage.getItem('bjkitDiceLock')) || {}; } catch {}
+let layoutNodes = null, tpPick = {};   // [{id, type, label}] from the map, fetched once
+async function nodeList() {
+  if (layoutNodes) return layoutNodes;
+  const r = await fetch('api/admin/board/layout', { headers: { 'X-Admin-Key': key } }).catch(() => null);
+  if (r && r.ok) layoutNodes = (await r.json()).nodes.map((n) => ({ id: n.id, type: n.type, label: n.label || '' }));
+  return layoutNodes || [];
+}
+const TYPE_ORDER = ['start', 'special', 'event', 'shop', 'warp', 'tunnel', 'normal'];
+function controlBox(team, c) {
+  const box = el('div', 'box'), msg = el('p', 'msg'); msg.setAttribute('role', 'alert');
+  box.style.display = 'grid'; box.style.gap = '10px';
+  const head = el('h3', '', 'Dice lock'); head.append(el('small', '', diceLock[team.id] ? `every roll = ${diceLock[team.id]}` : 'random'));
+  const lock = el('div', 'lock');
+  [0, 1, 2, 3, 4, 5, 6].forEach((n) => {
+    const b = button('', () => {
+      if (n) diceLock[team.id] = n; else delete diceLock[team.id];
+      try { localStorage.setItem('bjkitDiceLock', JSON.stringify(diceLock)); } catch {}
+      render();
+    });
+    b.dataset.k = 'lock' + n; b.setAttribute('aria-pressed', String((diceLock[team.id] || 0) === n));
+    if (n) { b.innerHTML = die(n); b.setAttribute('aria-label', `Lock the die on ${n}`); } else b.textContent = 'Random';
+    lock.append(b);
+  });
+  const sel = el('select'); sel.dataset.k = 'tp-node'; sel.setAttribute('aria-label', 'Space to teleport to');
+  sel.append(el('option', '', 'Teleport to…'));
+  nodeList().then((nodes) => {
+    for (const type of TYPE_ORDER) {
+      const group = nodes.filter((n) => (TYPE_ORDER.includes(n.type) ? n.type : 'normal') === type).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+      if (!group.length) continue;
+      const og = document.createElement('optgroup'); og.label = type[0].toUpperCase() + type.slice(1);
+      for (const n of group) { const o = el('option', '', `${n.label ? n.label + ' · ' : ''}${n.id}${n.id === team.node ? '  (here)' : ''}`); o.value = n.id; og.append(o); }
+      sel.append(og);
+    }
+    if (tpPick.team === team.id) sel.value = tpPick.node;   // the 3 s refresh rebuilds the desk
+  });
+  sel.onchange = () => { tpPick = { team: team.id, node: sel.value }; };
+  const go = button('Teleport', async () => {
+    const node = sel.value, n = (layoutNodes || []).find((x) => x.id === node);
+    if (!n) { msg.textContent = 'Pick a space first.'; return; }
+    if (!confirm(`Teleport ${c.name} · Team ${team.team} to ${n.label || n.id} (${n.type})?`)) return;
+    if (boardOpen()) {
+      if (board.moving) { msg.textContent = 'Wait until the team on the board finishes moving.'; return; }
+      channel.postMessage({ teleport: { team: team.id, node } });   // the board saves it and runs the space
+      msg.textContent = '';
+      return;
+    }
+    const r = await fetch('api/admin/board/teams/move', { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: team.id, node, from: '' }) }).catch(() => null);
+    if (r && r.ok) { msg.textContent = n.type === 'event' ? 'Moved. Open the board window to roll events.' : ''; await load(); }
+    else msg.textContent = (r && (await r.json().catch(() => ({}))).error) || 'Could not reach the server.';
+  }, 'act'); go.dataset.k = 'tp-go';
+  const tp = el('div', 'tp'); tp.append(sel, go);
+  const head2 = el('h3', '', 'Teleport'); head2.append(el('small', '', boardOpen() ? 'the space works as if walked to' : 'board window closed: moves only'));
+  box.append(head, lock, head2, tp, msg);
+  return box;
 }
 
 // the team ended its move on a warp: pay the price and jump to the warp's target (asks first)
@@ -297,7 +530,7 @@ Money ${money ?? 0} → ${(money ?? 0) - w.cost}`)) return;
 }
 
 // who is in the team and whether their browser is talking to the server right now
-function membersBox(team) {
+function membersBox(team, c) {
   const box = el('div', 'box'), list = el('ul', 'members');
   const mine = members[team.id] || [];
   box.append(el('strong', '', `Members · ${mine.filter((m) => m.online).length} of ${mine.length} online`), list);
@@ -305,43 +538,124 @@ function membersBox(team) {
     const row = el('li', m.online ? 'on' : '');
     const status = m.online === undefined ? 'Restart the server' : m.online ? (m.mission ? `Online · on “${m.mission}”` : 'Online')
       : m.minutesAgo ? `Offline · seen ${m.minutesAgo} min ago` : 'Offline';
-    row.append(el('span', 'dot'), el('span', '', `${m.name} (${m.username})`), el('span', 'status', status));
+    const av = el('span', 'av', [...(m.name || '?')].find((ch) => /\p{L}/u.test(ch)) || '?');
+    av.style.setProperty('--c', c.color);
+    row.append(av, el('span', 'mname', `${m.name} (${m.username})`), el('span', 'status', status));
     list.append(row);
   }
   return box;
 }
 
-// Give and Take away are far apart, and both ask first with the team's name and the new total
-function moneyBox(team, c, now) {
-  const form = el('form', 'box');
-  const label = el('label', '', 'Change money'); label.htmlFor = 'amount';
-  const row = el('div', 'money');
-  const input = el('input'); input.id = input.dataset.k = 'amount'; input.inputMode = 'numeric'; input.autocomplete = 'off'; input.placeholder = 'Amount'; input.value = amount;
-  input.oninput = () => { amount = input.value; };
-  const msg = el('p', 'msg'); msg.setAttribute('role', 'alert');
-  const change = async (sign) => {
-    const n = Number(input.value.trim());
-    if (!Number.isInteger(n) || n <= 0) { msg.textContent = 'Type a whole number above 0, for example 50.'; return input.focus(); }
-    const after = Math.max(0, (now ?? 0) + sign * n);
-    if (!confirm(`${sign > 0 ? 'Give' : 'Take away'} ${n} ${sign > 0 ? 'to' : 'from'} ${c.name} · Team ${team.team}?\n\nMoney ${now ?? 0} → ${after}`)) return;
-    for (const b of row.querySelectorAll('button')) b.disabled = true;   // no double pay
-    const r = await fetch(`api/admin/clans/${team.id}/money`, { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: sign * n }) }).catch(() => null);
-    if (r && r.ok) { amount = input.value = ''; await load(); }
-    else msg.textContent = (r && (await r.json().catch(() => ({}))).error) || 'Could not reach the server. Check the money before trying again.';
-    for (const b of row.querySelectorAll('button')) b.disabled = false;
+// Money, points and hints by hand: quick steps (no question asked, with Undo), or a custom number to add or set (asks first).
+// Each row changes only itself: points move the score and leaderboard, not the money.
+const WALLET = [
+  { k: 'money', name: 'Money', field: 'money', steps: [-50, -20, -10, 10, 20, 50] },
+  { k: 'points', name: 'Points', field: 'score', steps: [-50, -20, -10, 10, 20, 50] },
+  { k: 'hints', name: 'Hints left', field: 'hintsLeft', steps: [-1, 1] },
+];
+let custom = {}, lastChange = null;   // typed numbers per row and the last change (for Undo); both per team
+function walletBox(team, c, s) {
+  if (custom.team !== team.id) { custom = { team: team.id }; lastChange = null; }
+  const box = el('div', 'box wallet'), msg = el('p', 'msg'); msg.setAttribute('role', 'status');
+  const who = `${c.name} · Team ${team.team}`;
+  const send = async (w, body, from) => {
+    for (const b of box.querySelectorAll('button')) b.disabled = true;   // no double pay
+    const r = await fetch(`api/admin/clans/${team.id}/${w.k}`, { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (r && r.ok) { lastChange = { team: team.id, w, from, to: j.value }; await load(); render(); }
+    else { msg.className = 'msg'; msg.textContent = j.error || `Could not reach the server. Check the ${w.name.toLowerCase()} before trying again.`; for (const b of box.querySelectorAll('button')) b.disabled = false; }
   };
-  const give = button('Give', () => change(1), 'act'), take = button('Take away', () => change(-1), 'act take');
-  give.dataset.k = 'give'; take.dataset.k = 'take';
-  form.onsubmit = (e) => e.preventDefault();   // Enter must not pay by accident
-  row.append(input, give, take);
-  form.append(label, row, msg);
-  return form;
+  for (const w of WALLET) {
+    const now = s[w.field] ?? 0;
+    const row = el('div', 'wrow ' + w.k);
+    const top = el('div', 'wtop'), nm = el('span', 'wname'); nm.innerHTML = ICON[w.k]; nm.append(w.name);
+    top.append(nm, el('span', 'wval', s[w.field] ?? '…'));
+    const steps = el('div', 'steps');
+    for (const n of w.steps) {
+      const b = button((n > 0 ? '+' : '−') + Math.abs(n), () => send(w, { amount: n }, now), 'act step ' + (n > 0 ? 'up' : 'down'));
+      b.dataset.k = `${w.k}${n}`; b.disabled = n < 0 && now <= 0;
+      b.setAttribute('aria-label', `${n > 0 ? 'Add' : 'Take away'} ${Math.abs(n)} ${w.name.toLowerCase()}`);
+      steps.append(b);
+    }
+    const own = el('div', 'own');
+    const input = el('input'); input.dataset.k = 'in-' + w.k; input.inputMode = 'numeric'; input.autocomplete = 'off';
+    input.placeholder = w.k === 'hints' ? 'e.g. 2 or -1' : 'e.g. 35 or -35'; input.value = custom[w.k] || '';
+    input.setAttribute('aria-label', `${w.name}: number to add or set`);
+    input.oninput = () => { custom[w.k] = input.value; };
+    const num = () => { const n = Number(input.value.trim()); if (input.value.trim() === '' || !Number.isInteger(n)) { msg.className = 'msg'; msg.textContent = 'Type a whole number, for example 35 or -35.'; input.focus(); return null; } return n; };
+    const add = button('Add', () => {
+      const n = num(); if (n == null || n === 0) return;
+      if (!confirm(`${n > 0 ? 'Give' : 'Take away'} ${Math.abs(n)} ${w.name.toLowerCase()} ${n > 0 ? 'to' : 'from'} ${who}?\n\n${w.name} ${now} → ${Math.max(0, now + n)}`)) return;
+      custom[w.k] = ''; send(w, { amount: n }, now);
+    }, 'act');
+    const set = button('Set to', () => {
+      const n = num(); if (n == null) return;
+      if (n < 0) { msg.className = 'msg'; msg.textContent = 'Set needs 0 or more.'; return; }
+      if (!confirm(`Set ${who}'s ${w.name.toLowerCase()} to ${n}?\n\n${w.name} ${now} → ${n}`)) return;
+      custom[w.k] = ''; send(w, { set: n }, now);
+    }, 'act');
+    add.dataset.k = 'add-' + w.k; set.dataset.k = 'set-' + w.k;
+    input.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };   // Enter must not pay by accident
+    own.append(input, add, set);
+    row.append(top, steps, own);
+    box.append(row);
+  }
+  if (lastChange) {
+    const { w, from, to } = lastChange;
+    msg.className = 'msg ok'; msg.textContent = `${w.name} ${from} → ${to}. `;
+    const undo = button('Undo', () => send(w, { set: from }, to), 'act'); undo.dataset.k = 'undo';
+    msg.append(undo);
+  }
+  box.append(msg);
+  return box;
 }
 
 // Inventory: the same grid the students see. Click an item to change it, the dashed + to add one.
 // "Time limit" counts from the moment you press Save. The draft survives the 3 s refresh.
 let draft = null;   // { team, open, uid, name, kind, qty, minutes, pic, stats[{name,value}], desc }
-const blankDraft = (team, open) => ({ team, open: !!open, uid: '', name: '', kind: 'item', qty: '1', minutes: '', pic: '', stats: [], desc: '' });
+const blankDraft = (team, open) => ({ team, open: !!open, uid: '', name: '', kind: 'item', qty: '1', minutes: '', pic: '', stats: [], desc: '', effect: '' });
+// ready-made entries the game acts on (clans.js INV_EFFECTS)
+const PRESETS = {
+  curse: { name: "Pharaoh's Curse", kind: 'debuff', qty: '1', minutes: '3', effect: 'curse', desc: 'The pharaoh has cursed your team: nobody can write code until the curse ends.' },
+  shield: { name: 'Shield', kind: 'item', qty: '1', minutes: '', effect: 'shield', desc: 'Used up by itself when a debuff hits your team: the debuff does nothing.' },
+};
+// + in the bag first shows the ready items (the shop's bag items + Sandstorm) as picture cards: one click puts one in, free.
+let catalog = null;
+const SANDSTORM = { name: 'Sandstorm', kind: 'debuff', qty: 1, minutes: 1, effect: 'curse', pic: '', desc: 'พายุทรายถล่ม! ทีมของน้องทำอะไรไม่ได้จนกว่าพายุจะสงบ' };
+function pickerBox(team, c, msg) {
+  const wrap = el('div', 'picker');
+  if (!catalog) {
+    wrap.append(el('p', 'hint', 'Loading the items…'));
+    fetch('api/admin/shop', { headers: { 'X-Admin-Key': key }, cache: 'no-store' }).then((r) => (r.ok ? r.json() : { items: [] })).catch(() => ({ items: [] })).then((d) => {
+      const list = d.items.filter((x) => x.kind !== 'upgrade').map((x) => ({ name: x.name, kind: x.kind, qty: x.qty || 1, minutes: x.minutes === '' ? null : x.minutes, effect: x.effect, pic: x.pic, desc: x.desc }));
+      if (!list.some((x) => x.name === SANDSTORM.name)) list.push(SANDSTORM);
+      catalog = list; render();
+    });
+    return wrap;
+  }
+  const grid = el('div', 'pick-grid');
+  for (const it of catalog) {
+    const b = button('', async () => {
+      b.disabled = true;
+      const r = await fetch(`api/admin/clans/${team.id}/inventory`, { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ item: { ...it, stats: [] } }) }).catch(() => null);
+      const j = r ? await r.json().catch(() => ({})) : {};
+      b.disabled = false;
+      if (!r || !r.ok) { msg.textContent = j.error || 'Could not reach the server.'; return; }
+      if (j.blocked) alert(`${c.name} · Team ${team.team}'s Shield blocked “${it.name}”. One Shield was used up.`);
+      draft = blankDraft(team.id); await load(); render();
+    }, 'pcard ' + it.kind);
+    const pic = el('span', 'pp'); if (it.pic) pic.style.backgroundImage = `url("${it.pic}")`; else pic.textContent = it.name.slice(0, 1).toUpperCase();
+    b.append(pic, el('span', 'pn', it.name), el('span', 'pt', it.minutes ? `${it.minutes} min` : it.kind));
+    b.title = it.desc || it.name;
+    grid.append(b);
+  }
+  const custom = button('', () => { draft = blankDraft(team.id, true); render(); }, 'pcard custom');
+  custom.append(el('span', 'pp', '+'), el('span', 'pn', 'Custom…'), el('span', 'pt', 'any entry'));
+  grid.append(custom);
+  const row = el('div', 'row'); row.append(button('Cancel', () => { draft = blankDraft(team.id); render(); }, 'act'));
+  wrap.append(el('p', 'hint', 'Click an item to put one in this team\'s bag (free). The list comes from the Shop page.'), grid, row);
+  return wrap;
+}
 const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 function inventoryBox(team, c) {
   const items = (stats[team.id] || {}).inventory || [];
@@ -359,20 +673,22 @@ function inventoryBox(team, c) {
       if (it.pic) { const im = el('img'); im.src = it.pic; im.alt = it.name; b.append(im); } else b.textContent = it.name.slice(0, 1).toUpperCase();
       if (it.qty > 1) b.append(el('span', 'q', '×' + it.qty));
       if (it.expiresAt) b.append(el('span', 't', 'till ' + hhmm(it.expiresAt)));
-      b.onclick = () => { draft = { team: team.id, open: true, uid: it.uid, name: it.name, kind: it.kind, qty: String(it.qty), minutes: '', pic: it.pic, stats: it.stats.map((x) => ({ ...x })), desc: it.desc }; render(); };
+      b.onclick = () => { draft = { team: team.id, open: true, uid: it.uid, name: it.name, kind: it.kind, qty: String(it.qty), minutes: '', pic: it.pic, stats: it.stats.map((x) => ({ ...x })), desc: it.desc, effect: it.effect || '' }; render(); };
     } else if (i === items.length) {
       b.textContent = '+'; b.title = 'Add an item'; b.setAttribute('aria-label', 'Add an item');
-      b.onclick = () => { draft = blankDraft(team.id, true); render(); };
+      b.onclick = () => { draft = { ...blankDraft(team.id, true), pick: true }; render(); };
     } else b.disabled = true;
     bag.append(b);
   }
   box.append(bag);
   if (!draft.open) { box.append(el('p', 'hint', items.length ? 'Pick an item to change it, or press + to add one.' : 'The bag is empty. Press + to add an item.')); return box; }
+  if (draft.pick) { box.append(pickerBox(team, c, msg), msg); return box; }
 
   const post = async (what, body) => {
     const r = await fetch(`api/admin/clans/${team.id}/${what}`, { method: 'POST', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     msg.textContent = r && r.ok ? '' : j.error || 'Could not reach the server.';
+    if (j.blocked) alert(`${c.name} · Team ${team.team}'s Shield blocked “${draft.name}”. One Shield was used up.`);
     return r && r.ok;
   };
   const old = items.find((x) => x.uid === draft.uid);
@@ -383,6 +699,13 @@ function inventoryBox(team, c) {
     i.value = draft[name]; i.oninput = () => { draft[name] = i.value; };
     l.append(i); form.append(l); return i;
   };
+  if (!old) {
+    const qb = el('div', 'wide'); qb.append(el('span', 'lab', 'Ready-made (does something in the game)'));
+    const qr = el('div', 'kinds');
+    for (const [k, p] of Object.entries(PRESETS)) qr.append(button(p.name, () => { Object.assign(draft, p, { stats: [] }); render(); }, '')), qr.lastChild.setAttribute('aria-pressed', draft.effect === k);
+    qb.append(qr); form.append(qb);
+  }
+  if (draft.effect) form.append(el('p', 'hint wide', draft.effect === 'curse' ? 'Curse: while this is in the bag the team cannot write code.' : 'Shield: blocks the next debuff given to this team, then is used up (one per quantity).'));
   const nameIn = field('Name', 'name', 'wide');
   const kindBox = el('div', 'wide'); kindBox.append(el('span', 'lab', 'Kind'));
   const kinds = el('div', 'kinds');
@@ -420,7 +743,7 @@ function inventoryBox(team, c) {
   const row = el('div', 'row');
   const save = button(old ? 'Save changes' : 'Add to inventory', async () => {
     const item = { uid: draft.uid || undefined, name: draft.name, kind: draft.kind, qty: draft.qty.trim() === '' ? 1 : Number(draft.qty), pic: draft.pic,
-      stats: draft.stats.filter((x) => x.name.trim() !== '').map((x) => ({ name: x.name, value: Number(x.value) })), desc: draft.desc };
+      stats: draft.stats.filter((x) => x.name.trim() !== '').map((x) => ({ name: x.name, value: Number(x.value) })), desc: draft.desc, effect: draft.effect };
     const m = draft.minutes.trim();
     if (!old) item.minutes = m === '' || Number(m) === 0 ? null : Number(m);
     else if (m !== '') item.minutes = Number(m) === 0 ? null : Number(m);
@@ -450,7 +773,10 @@ function missionsBox(team) {
   for (const m of list) {
     const li = el('li', m.solved ? 'done' : ''), pct = m.solved ? 100 : m.total ? Math.round((100 * m.passed) / m.total) : 0;
     li.style.setProperty('--p', pct + '%');
-    li.append(el('span', 'n', m.name), el('span', 'v', m.solved ? '✓ cleared' : `${m.passed}/${m.total} tests`));
+    const lvl = el('span', 'lv', m.difficulty === 'special' ? '★' : '★' + m.difficulty);
+    lvl.style.setProperty('--l', m.difficulty === 'special' ? '#FFC21A' : `var(--lv${m.difficulty})`);
+    lvl.title = m.difficulty === 'special' ? 'Special mission' : `Level ${m.difficulty}`;
+    li.append(lvl, el('span', 'n', m.name), el('span', 'v', m.solved ? '✓ cleared' : `${m.passed}/${m.total} tests`));
     ul.append(li);
   }
   box.append(ul);
@@ -472,6 +798,7 @@ async function load() {
   shown = now; data = next; render();
 }
 try { localStorage.removeItem('bjkitFocus'); } catch {}
+if (/^[\w-]+-[ab]$/.test(location.hash.slice(1))) select(location.hash.slice(1));   // from a team icon on board-map.html
 load(); Live.every(3000, 20000, load);
 Live.on('board', load); Live.on('state', load);   // a move, a warp, money, a cleared mission: at once
 SpecialWatch.start({ headers: { 'X-Admin-Key': key }, sound: false });   // the board window plays the boom

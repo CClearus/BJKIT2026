@@ -106,7 +106,7 @@ function firstClears(problems) {
   }
   return out;
 }
-function scoreOf(id, problems, firsts = firstClears(problems)) {
+function earnedOf(id, problems, firsts = firstClears(problems)) {
   const s = state[id];
   if (!s) return 0;
   let total = 0;
@@ -129,11 +129,16 @@ function scoreOf(id, problems, firsts = firstClears(problems)) {
   }
   return total;
 }
+// Points shown and ranked = earned + the admin's hand change (scoreAdjust). Never below 0.
+function scoreOf(id, problems, firsts) {
+  const s = state[id];
+  return Math.max(0, earnedOf(id, problems, firsts) + ((s && s.scoreAdjust) || 0));
+}
 // Money: every point the clan earns is also 1 money, plus whatever the admin adds or takes away by
 // hand (moneyAdjust). Never below 0. Nothing can be bought with it yet.
 function moneyOf(id, problems, firsts) {
   const s = state[id];
-  return Math.max(0, scoreOf(id, problems, firsts) + ((s && s.moneyAdjust) || 0));
+  return Math.max(0, earnedOf(id, problems, firsts) + ((s && s.moneyAdjust) || 0));   // the admin's point changes don't touch money
 }
 // Admin: add (or, with a negative amount, take away) money. Returns the new amount.
 function addMoney(id, amount, problems) {
@@ -144,12 +149,33 @@ function addMoney(id, amount, problems) {
   persist('state');
   return moneyOf(id, problems);
 }
+// Admin, Board control: money / points / hints by hand. { amount } adds (negative takes away) or { set } sets it.
+// Each one changes only itself; none goes below 0. Returns the new value.
+function adjust(id, what, { amount, set }, problems) {
+  const s = clanState(id);
+  if (what === 'money') return addMoney(id, set != null ? set - moneyOf(id, problems) : amount, problems);
+  if (what === 'points') {
+    const now = scoreOf(id, problems), to = Math.max(0, set != null ? set : now + amount);
+    s.scoreAdjust = to - earnedOf(id, problems);
+    persist('state');
+    return scoreOf(id, problems);
+  }
+  if (what === 'hints') {
+    const to = Math.max(0, set != null ? set : hintsLeft(id) + amount);
+    s.hintsUsed = HINTS_PER_CLAN - to;   // negative = extra hints given
+    persist('state');
+    return hintsLeft(id);
+  }
+  throw new Error('adjust: ' + what);
+}
 
 /* ---------- inventory ---------- */
 // A team's bag: any number of entries { uid, name, kind: item|buff|debuff, desc, pic, qty, stats: [{name, value}],
 // expiresAt (ms, null = permanent) }. Only the admin puts things in (the item catalogue comes later); an entry whose time
 // has run out is dropped the next time anyone looks. The clock is wall time (it does not stop with the camp timer).
 const INV_KINDS = ['item', 'buff', 'debuff'];
+// effects the game acts on: curse = the team cannot change any code while it lasts; shield = eats the next debuff given
+const INV_EFFECTS = ['', 'curse', 'shield'];
 const INV_MAX = 60;
 const PIC_OK = /^uploads\/[0-9a-f]{32}\.(png|jpe?g|gif|webp)$/;
 function inventoryOf(id) {
@@ -176,6 +202,8 @@ function cleanItem(raw, old) {
     if (!Number.isFinite(v) || Math.abs(v) > 1e6) return { error: `Stat “${n}” needs a number.` };
     stats.push({ name: n, value: v });
   }
+  const effect = r.effect === undefined && old ? old.effect || '' : String(r.effect || '');
+  if (!INV_EFFECTS.includes(effect)) return { error: 'Unknown effect.' };
   let expiresAt = old ? old.expiresAt || null : null;
   if (r.minutes !== undefined) {
     if (r.minutes === '' || r.minutes === null) expiresAt = null;
@@ -185,7 +213,7 @@ function cleanItem(raw, old) {
       expiresAt = Date.now() + Math.round(m * 60000);
     }
   }
-  return { entry: { uid: old ? old.uid : Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, kind: r.kind, desc: str(r.desc, 400), pic, qty, stats, expiresAt } };
+  return { entry: { uid: old ? old.uid : Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, kind: r.kind, desc: str(r.desc, 400), pic, qty, stats, expiresAt, effect } };
 }
 // Add (no uid) or change (uid) one entry. Returns { items } or { error }.
 function putItem(id, raw) {
@@ -195,9 +223,36 @@ function putItem(id, raw) {
   if (!old && list.length >= INV_MAX) return { error: `The bag is full (${INV_MAX}).` };
   const c = cleanItem(raw, old);
   if (c.error) return c;
+  // a new debuff hits a shield first: one shield is used up and the debuff never lands
+  const shield = !old && c.entry.kind === 'debuff' && list.find((e) => e.effect === 'shield');
+  if (shield) {
+    s.inventory = shield.qty > 1 ? list.map((e) => (e === shield ? { ...e, qty: e.qty - 1 } : e)) : list.filter((e) => e !== shield);
+    persist('state');
+    return { items: s.inventory, blocked: true };
+  }
+  // blocks stack: a new timed block starts when the team's current one ends (two 1-minute sandstorms = 2 minutes)
+  const until = !old && c.entry.effect === 'curse' && c.entry.expiresAt ? curseUntil(id) : 0;
+  if (until > Date.now() && until !== Infinity) c.entry.expiresAt += until - Date.now();
   s.inventory = old ? list.map((e) => (e === old ? c.entry : e)) : [...list, c.entry];
   persist('state');
   return { items: s.inventory };
+}
+// when the team's curse ends (ms), 0 = not cursed; a curse with no time limit lasts until the admin removes it
+function curseUntil(id) {
+  const c = inventoryOf(id).filter((e) => e.effect === 'curse');
+  return c.length ? Math.max(...c.map((e) => e.expiresAt || Infinity)) : 0;
+}
+/* ---------- upgrades: permanent levels the admin gives a team (only the dice for now) ---------- */
+// dice: 0 normal, 1 a better chance of 6, 2 a proper (fair) die. Board control picks the odds from the level.
+const UPGRADES = { dice: 2 };   // name -> highest level
+const upgradesOf = (id) => ({ dice: 0, ...((state[id] && state[id].upgrades) || {}) });
+function setUpgrade(id, name, level) {
+  if (!(name in UPGRADES)) return { error: 'No such upgrade.' };
+  if (!Number.isInteger(level) || level < 0 || level > UPGRADES[name]) return { error: `Level 0 to ${UPGRADES[name]}.` };
+  const s = clanState(id);
+  s.upgrades = { ...(s.upgrades || {}), [name]: level };
+  persist('state');
+  return { upgrades: upgradesOf(id) };
 }
 function removeItem(id, uid) {
   const s = clanState(id), before = inventoryOf(id);
@@ -345,6 +400,7 @@ function stateFor(id, problems) {
     started: Object.keys(code[id] || {}).filter((pid) => ids.has(pid)),
     hintsLeft: hintsLeft(id),
     inventory: inventoryOf(id),
+    upgrades: upgradesOf(id),
     revealed: Object.keys(s.revealed),
     firsts: firstClan,
   };
@@ -407,6 +463,7 @@ function overview(problems) {
         cleared: Object.keys(s.solved).filter((pid) => ids.has(pid)).length,
         hintsLeft: Math.max(0, HINTS_PER_CLAN - (s.hintsUsed || 0)),
         inventory: inventoryOf(c.id),
+        upgrades: upgradesOf(c.id),
         // every mission the team has started or cleared: what the admin's team panel lists
         missionList: problems.filter((p) => s.solved[p.id] || (s.progress[p.id] && s.progress[p.id].passed > 0)).map((p) => {
           const g = s.progress[p.id] || {};
@@ -439,6 +496,6 @@ const resetAtOf = (id) => (state[id] && state[id].resetAt) || 0;
 
 module.exports = {
   specialPoints, specialEvents,
-  CLANS, TEAMS, CODE_SLOTS, load, clanOf, teamOf, recordSubmit, suitesOf, hintRevealed, useHint, hintsLeft, getCode, putCode, stateFor, leaderboard, overview, reset, resetAll, resetAtOf, addMoney, inventoryOf, putItem, removeItem,
+  CLANS, TEAMS, CODE_SLOTS, load, clanOf, teamOf, recordSubmit, suitesOf, hintRevealed, useHint, hintsLeft, getCode, putCode, stateFor, leaderboard, overview, reset, resetAll, resetAtOf, addMoney, adjust, inventoryOf, putItem, removeItem, curseUntil, upgradesOf, setUpgrade,
   roleOf, rolesFor, touchRole, takeRole, leaveRole, freeRole,
 };

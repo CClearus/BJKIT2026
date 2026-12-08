@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <script src="/js/cursor.js"></script>
@@ -380,6 +380,7 @@
 <script src="js/floor.js"></script>
 <script src="js/clan.js"></script>
 <script src="js/live.js"></script>
+<script src="js/curse.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -581,7 +582,9 @@ function gotoStage(n) {
 function ensureEditor() {
   if (editor) return;
   editor = createCodeEditor($('code'), { lang: 'c', onRun: () => run(false), onChange: () => { updateLines(); saveSoon(); } });
+  editor.setReadOnly(Curse.active());
 }
+Curse.watch((on) => { if (editor) editor.setReadOnly(on); });   // Pharaoh's curse
 const starterOf = (n) => (stageInfo(n) && stageInfo(n).starter) || '';
 function fillEditor() {
   ensureEditor();

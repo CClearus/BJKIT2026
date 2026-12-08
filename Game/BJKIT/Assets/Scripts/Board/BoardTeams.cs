@@ -27,13 +27,18 @@ namespace BJKIT.BoardGame
     /// Unity tells the page back (Plugins/WebGL/BoardBridge.jslib → window.BoardPage):
     ///   teamsReady()                          the component is ready to get SetTeams
     ///   teamMoved(id, node, from, roll)       a walk has finished: the page saves it on the server
+    ///   teamPassed(id, node, left)            the walk crossed a shop and waits there until the page calls Resume('')
     public class BoardTeams : MonoBehaviour
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void BoardTeamsReady();
         [DllImport("__Internal")] static extern void BoardTeamMoved(string id, string node, string from, int roll);
         [DllImport("__Internal")] static extern void BoardTeamChoices(string id, string choices, int left);
+        [DllImport("__Internal")] static extern void BoardTeamPassed(string id, string node, int left);
+        const bool HoldAtShops = true;    // the page opens the shop, then calls Resume
 #else
+        static void BoardTeamPassed(string id, string node, int left) { Debug.Log($"[BoardTeams] {id} passes shop {node} ({left} left)"); }
+        const bool HoldAtShops = false;   // no page in the editor: keep walking
         static void BoardTeamsReady() { }
         static void BoardTeamChoices(string id, string choices, int left) { if (choices != "") Debug.Log($"[BoardTeams] {id}: pick {choices} ({left} left)"); }
         static void BoardTeamMoved(string id, string node, string from, int roll) { Debug.Log($"[BoardTeams] {id} -> {node} (from {from}, rolled {roll})"); }
@@ -242,6 +247,10 @@ namespace BJKIT.BoardGame
         }
 
         [Preserve]
+        // the page closed the shop a walking team stopped at on its way: walk on
+        bool held;
+        public void Resume(string _) { held = false; }
+
         public void Choose(string nodeId)
         {
             if (options != null) picked = options.FirstOrDefault(n => n.id == nodeId);
@@ -294,6 +303,13 @@ namespace BJKIT.BoardGame
                 }
                 yield return Hop(t, to);
                 if (board.stopOnSpecial && to.type == NodeType.Special) break;
+                // passing a shop (not ending on it): the page opens the shop and the walk waits until it is closed
+                if (left > 1 && to.type == NodeType.Shop)
+                {
+                    held = HoldAtShops;
+                    BoardTeamPassed(t.id, to.id, left - 1);
+                    while (held) yield return null;
+                }
             }
             Arrive(t, steps);
         }

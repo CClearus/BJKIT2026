@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <script src="/js/cursor.js"></script>
@@ -384,6 +384,7 @@
 <script src="js/code-editor.js"></script>
 <script src="js/clan.js"></script>
 <script src="js/live.js"></script>
+<script src="js/curse.js"></script>
 <script src="js/tutorial.js"></script>
 <script>
 const STARTER = `#include <stdio.h>
@@ -524,7 +525,8 @@ let roles = { p1: null, p2: null };   // { username, name, away, awayMin } | nul
 let myPart = null;                    // 'p1' | 'p2' | null
 let rolesKnown = false;
 const roleMode = () => !!CLAN && isCoop();
-const canEdit = (slot) => !roleMode() || myPart === `p${slot}`;
+const isMine = (slot) => !roleMode() || myPart === `p${slot}`;
+const canEdit = (slot) => isMine(slot) && !(window.Curse && Curse.active());   // Pharaoh's curse locks every box
 
 function applyRoles(next, me = ME) {
   if (me) ME = me;
@@ -546,7 +548,7 @@ function applyEditable() {
     const ok = canEdit(slot);
     edFor(slot).setReadOnly(!ok);
     const box = $(`box-p${slot}`);
-    const ro = roleMode() && !ok;
+    const ro = !ok && (roleMode() || Curse.active());
     box.classList.toggle('readonly', ro);
     box.querySelector('.ro-tag').hidden = !ro;
   }
@@ -659,7 +661,7 @@ async function pushNow(slot) {
       body: JSON.stringify({ slot: name, code: text }),
     });
     const j = await r.json();
-    if (j.notYours) { sync.pending[name] = false; pullRemote(); return; }   // the part was taken away: reload who's who
+    if (j.notYours || j.cursed) { sync.pending[name] = false; pullRemote(); return; }   // the part was taken away: reload who's who
     if (!r.ok) throw new Error();
     if (sync.pid !== pid) return;
     sync.v[name] = j.v;
@@ -686,7 +688,7 @@ async function pullRemote(first = false) {
         sync.v[name] = rec.v;
         store.set(keyFor(slot), rec.code);
         loaded[slot] = rec.code;
-      } else if (!rec && first && !canEdit(slot)) {
+      } else if (!rec && first && !isMine(slot)) {
         // nothing saved for a part that isn't yours: show its starter, not an old copy from this computer
         setCode(edFor(slot), starter(slot));
         loaded[slot] = edFor(slot).getValue();
@@ -714,6 +716,7 @@ function applyRemote(ed, text) {
 // The partner's code, the Player 1 / 2 picks, hints and progress arrive the moment the server saves them.
 // Without the live connection (it failed or is reconnecting) the old 2 s check takes over.
 Live.on('code', () => pullRemote());
+Curse.watch(() => applyEditable());
 Live.on('state', async () => {
   pullRemote();   // the parts (who holds Player 1 / 2) are team state
   if (!CLAN || !problem) return;

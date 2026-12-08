@@ -1,0 +1,72 @@
+{
+  "createdAt": "2026-12-05T01:33:46.559Z",
+  "number": "1",
+  "name": "คำตอบของโจทย์ 6 ดาวคือ",
+  "difficulty": "1",
+  "madeBy": [],
+  "reviewedBy": [],
+  "timeLimit": 1,
+  "memoryLimit": 256,
+  "statement": "<p>ในระหว่างที่พี่ฉ๋างเอราวัณกำลังหลบหนีจาก Dagestan เขาก็ได้ค้นพบเจอคำตอบของโจทย์ 6 ดาวตกอยู่ในคลอง เขาจึงรีบโทรหารัฐบาลเมือง cspro ให้ประกาศคำตอบให้กับนักสำรวจทุกคน แต่ทว่า ดันมีหน่วยสำรวจทีัมนึงทำให้ทั้งเมืองโดนคำสาปพายุทราย โทรเลขของเมืองจึงโดนพายุทรายซัดจนเพี้ยน ข้อความที่ส่งมาถึงนายอำเภอปูนปั้นจึงกลายเป็นตัวอักษรอ่านไม่รู้เรื่อง ข้อความมีทั้งหมด 4 ตัวอักษร โดยน้องต้องทำระบบถอดรหัสให้นายอำเภอ</p><p><b>วิธีถอดรหัส </b>(นับตัวแรกเป็นตำแหน่งที่ 1)<br>&nbsp; &nbsp;- ตำแหน่งคี่&nbsp;เลื่อนไปข้างหน้า&nbsp;2 ตำแหน่ง<br>&nbsp; &nbsp;- ตำแหน่งคู่ เลื่อนถอยหลัง 2 ตำแหน่ง</p><p><img src=\"uploads/5278300404f02fdba51fab24957d8972.webp\" alt=\"\" style=\"width: 60%; display: block; margin-left: auto; margin-right: auto\"></p><p style=\"text-align: center\">&nbsp;ตารางค่าตัวอักษร ASCII</p><p><br></p>",
+  "input": "<div><b>4 บรรทัด</b></div><div><b>บรรทัดที่ 1:</b> ตัวอักษะตัวเดียวในตัวแปร&nbsp;<code>c1</code><br><b>บรรทัดที่ 2: </b>ตัวอักษะตัวเดียวในตัวแปร&nbsp;<code>c2</code>\n\n&nbsp;<br><b>บรรทัดที่ 3: </b>ตัวอักษะตัวเดียวในตัวแปร <code>c3</code>\n\n&nbsp;<br><b>บรรทัดที่ 4: </b>ตัวอักษะตัวเดียวในตัวแปร <code>c4</code>&nbsp;&nbsp;</div>",
+  "output": "<p><b>บรรทัดที่ 1: </b>ตัวอักษรที่ถอดรหัสแล้ว 4 ตัว พิมพ์ติดกันในบรรทัดเดียว ไม่มีช่องว่าง</p>",
+  "constraints": "<p>ตัวอักษรที่รับเข้ามาเป็นตัวพิมพ์เล็กภาษาอังกฤษ <code>a</code> ถึง <code>z</code></p>",
+  "hint": "<p>ตัวแปรชนิด <code>char</code> เก็บเป็นตัวเลขรหัส ASCII จึงบวกลบได้เลย แล้วพิมพ์ด้วย <code>%c</code></p>",
+  "p1Hint": "<p>กด Enter ก็นับเป็นตัวอักษรหนึ่งตัว ลองเว้นวรรคหน้า <code>%c</code> แบบนี้ <code>\" %c\"</code></p><p>ตัวแปร <code>char</code> บวกเลขได้เลย แล้วเก็บกลับลงตัวเดิม</p>",
+  "p2Hint": "<p>ใช้ <code>- 2</code> กับ <code>c2</code> และ <code>c4</code> เท่านั้น (<code>c1</code> <code>c3</code> ถอดมาแล้ว อย่าบวกซ้ำ) พิมพ์ด้วย <code>%c</code> ถ้าใช้ <code>%d</code> จะได้ตัวเลขแทนตัวอักษร</p>",
+  "mode": "coop",
+  "node": "",
+  "customScript": false,
+  "shared": "",
+  "p1Task": "<p>โทรเลขยาวเกินกว่าที่คนเดียวจะถอดทัน น้องรับผิดชอบ<b>ตัวอักษรตำแหน่งคี่</b></p>",
+  "p2Task": "<p>เพื่อนของน้องรับโทรเลขและถอด <code>c1</code> กับ <code>c3</code> ให้แล้ว ตอนนี้เหลือ<b>ตัวอักษรตำแหน่งคู่<br></b>จงถอดรหัสตัวอักษรที่เหลือแล้วส่งมันไปให่้นายอำเภอ</p>",
+  "p1Starter": "#include <stdio.h>\n\nint main(void) {\n    // Player 1\n    \n",
+  "p2Starter": "    // Player 2\n    \n    return 0;\n}\n",
+  "p1Output": "<p><b>ไม่ต้องแสดงผล</b><br><code>c1</code> <code>c3</code> ต้องถอดรหัสแล้ว ส่วน <code>c2</code> <code>c4</code> ยังเป็นตัวเดิม</p>",
+  "p2Output": "<p>\n<b>บรรทัดที่ 1: </b>\n\nตัวอักษรที่ถอดรหัสแล้ว 4 ตัว ติดกันในบรรทัดเดียว</p>",
+  "p1Samples": [
+    {
+      "input": "a\nb\nc\nd",
+      "output": "c1 = 'c', c2 = 'b', c3 = 'e', c4 = 'd'"
+    },
+    {
+      "input": "p\nc\ng\nn",
+      "output": "c1 = 'r', c2 = 'c', c3 = 'i', c4 = 'n'"
+    }
+  ],
+  "p2Samples": [
+    {
+      "input": "c1 = 'c', c2 = 'b', c3 = 'e', c4 = 'd'",
+      "output": "c`eb"
+    },
+    {
+      "input": "c1 = 'r', c2 = 'c', c3 = 'i', c4 = 'n'",
+      "output": "rail"
+    }
+  ],
+  "p1TestHelper": "    printf(\"%c%c%c%c\\n\", c1, c2, c3, c4);\n    return 0;\n}\n",
+  "p2TestHelper": "#include <stdio.h>\n\nint main(void) {\n    char c1, c2, c3, c4;\n    scanf(\" %c %c %c %c\", &c1, &c2, &c3, &c4);\n    c1 = c1 + 2;\n    c3 = c3 + 2;\n",
+  "p1Solution": "#include <stdio.h>\n\nint main(void) {\n    char c1, c2, c3, c4;\n    scanf(\" %c %c %c %c\", &c1, &c2, &c3, &c4);\n    c1 = c1 + 2;\n    c3 = c3 + 2;\n",
+  "p2Solution": "    c2 = c2 - 2;\n    c4 = c4 - 2;\n    printf(\"%c%c%c%c\\n\", c1, c2, c3, c4);\n    return 0;\n}\n",
+  "samples": [
+    {
+      "input": "a\nb\nc\nd",
+      "output": "c`eb"
+    },
+    {
+      "input": "p\nc\ng\nn",
+      "output": "rail"
+    },
+    {
+      "input": "e\nq\nj\nf",
+      "output": "gold"
+    },
+    {
+      "input": "y\na\nz\nb",
+      "output": "{_|`"
+    }
+  ],
+  "id": "p9fce9d193c",
+  "updatedAt": "2026-12-05T03:44:20.443Z",
+  "visible": true
+}

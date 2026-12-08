@@ -23,6 +23,8 @@ const casino = require('./casino');   // slot machine: the server draws, the pag
 const quest = require('./quest');   // no-code two-player puzzles with number answers
 const proctor = require('./proctor');
 const live = require('./live');   // GET /api/live: pages hear about changes at once
+const boardShop = require('./shop');       // the board shop (data/shop.json): the admin buys items for a team
+const boardEvents = require('./events');   // event spaces: the events, their choices and results (data/events.json)
 const boardTeams = require('./board-teams');   // Team A / Team B pawn positions on the board
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -45,6 +47,8 @@ if (process.env.JUDGE_TMP) {
   fs.mkdirSync(process.env.TMPDIR, { recursive: true });
 }
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+boardEvents.init(DATA_DIR);
+boardShop.init(DATA_DIR);
 const PROBLEMS_DIR = path.join(DATA_DIR, 'problems');            // one <id>.json per problem
 const OLD_PROBLEMS_FILE = path.join(DATA_DIR, 'problems.json');  // old single-file store, migrated on start
 const TESTS_DIR = path.join(DATA_DIR, 'tests');
@@ -333,6 +337,10 @@ function saveTimer() {
   live.emit('timer');
   return fsp.writeFile(TIMER_FILE, JSON.stringify(timer)).catch((e) => console.error('Could not save the timer:', e));
 }
+// The camp's own reference book (written in Admin → Reference book): { chapters: [{ id, title, html }], updatedAt }.
+const REFBOOK_FILE = path.join(DATA_DIR, 'refbook.json');
+let refbook = { chapters: [], updatedAt: null };
+try { refbook = { ...refbook, ...JSON.parse(fs.readFileSync(REFBOOK_FILE, 'utf8')) }; } catch {}
 const timeLeftMs = () => (timer.endsAt ? Math.max(0, timer.endsAt - Date.now()) : timer.remainingMs);
 const timeIsUp = () => timer.durationMs > 0 && timeLeftMs() === 0;
 function timerStatus() {
@@ -788,6 +796,15 @@ async function handle(req, res) {
     const u = students.userOf(req);
     return u ? sendJson(res, 200, { user: students.publicUser(u) }) : needLogin(res);
   }
+  // Pharaoh's curse: a cursed team can only look (GET) and report to the proctor; every action is refused
+  if (method !== 'GET' && !pathname.startsWith('/api/admin/') && pathname !== '/api/proctor' && !isAdmin(req)) {
+    const t = clans.teamOf(req);
+    if (t && clans.curseUntil(t)) {
+      const what = (clans.inventoryOf(t).find((e) => e.effect === 'curse') || {}).name || "Pharaoh's curse";
+      const msg = `${what}: your team can do nothing until it ends.`;
+      return sendJson(res, 423, { ok: false, cursed: true, error: msg, message: msg });
+    }
+  }
 
   // only topic names go out (no data), so any visitor may listen; capped so nobody can hold every connection
   if (pathname === '/api/live' && method === 'GET') {
@@ -795,6 +812,7 @@ async function handle(req, res) {
     return live.open(req, res);
   }
   if (pathname === '/api/timer' && method === 'GET') return sendJson(res, 200, timerStatus());
+  if (pathname === '/api/refbook' && method === 'GET') return sendJson(res, 200, refbook);   // public like the other books on the shelf
 
   // Loading screen: every .gif in data/gif (read fresh each time, so new files show up straight away).
   if (pathname === '/api/loading-gifs' && method === 'GET') {
@@ -1148,6 +1166,24 @@ async function handle(req, res) {
   const adminRoute = pathname.startsWith('/api/admin/') || pathname === '/api/upload' || pathname === '/api/upload-video'
     || (pathname === '/api/problems' && method === 'POST') || (problemMatch && method !== 'GET') || testsMatch;
   if (adminRoute && !isAdmin(req)) return sendJson(res, 401, { error: 'Wrong admin password.' });
+  // the reference book: the whole book at once (chapters in order)
+  if (pathname === '/api/admin/refbook' && method === 'PUT') {
+    let body;
+    try { body = await readJson(req, 8 * 1024 * 1024); } catch { return sendJson(res, 400, { error: 'The book is too big or not valid.' }); }
+    const list = Array.isArray(body.chapters) ? body.chapters : null;
+    if (!list || list.length > 200) return sendJson(res, 400, { error: 'Send up to 200 chapters.' });
+    const chapters = [];
+    for (const c of list) {
+      const title = String((c && c.title) || '').trim().slice(0, 160), html = String((c && c.html) || '');
+      if (html.length > 1024 * 1024) return sendJson(res, 400, { error: `Chapter “${title || '?'}” is too long.` });
+      chapters.push({ id: /^[\w-]{1,40}$/.test(c && c.id) ? c.id : crypto.randomBytes(5).toString('hex'), title, html });
+    }
+    refbook = { chapters, updatedAt: new Date().toISOString() };
+    const tmp = REFBOOK_FILE + '.tmp';
+    await fsp.writeFile(tmp, JSON.stringify(refbook));
+    await fsp.rename(tmp, REFBOOK_FILE);
+    return sendJson(res, 200, { ok: true, updatedAt: refbook.updatedAt, chapters: chapters.map((c) => c.id) });
+  }
 
   // the yellow nodes of the board as Unity last exported them (the Admin "Board node" list)
   if (pathname === '/api/admin/board/specials' && method === 'GET') return sendJson(res, 200, { specials: boardTeams.specials() });
@@ -1247,17 +1283,72 @@ async function handle(req, res) {
 
   // every clan's score, cleared missions and hints; reset one clan (testing)
   if (pathname === '/api/admin/clans' && method === 'GET') return sendJson(res, 200, { ...clans.overview(problems), members: membersWithStatus() });
-  // add or take away a clan's money by hand: { amount } (negative takes away)
-  const moneyMatch = pathname.match(/^\/api\/admin\/clans\/([\w-]+)\/money$/);
+  // change a team's money, points or hints by hand: { amount } (negative takes away) or { set }
+  const moneyMatch = pathname.match(/^\/api\/admin\/clans\/([\w-]+)\/(money|points|hints)$/);
   if (moneyMatch && method === 'POST') {
     if (!clans.TEAMS.some((c) => c.id === moneyMatch[1])) return sendJson(res, 404, { error: 'No such team.' });
     let body;
     try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
-    const amount = Number(body.amount);
-    if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 1e6) return sendJson(res, 400, { error: 'Enter a whole amount, e.g. 50 or -20.' });
-    return sendJson(res, 200, { money: clans.addMoney(moneyMatch[1], amount, problems) });
+    const whole = (v, min) => Number.isInteger(v) && v >= min && Math.abs(v) <= 1e6;
+    const amount = Number(body.amount), set = body.set == null ? null : Number(body.set);
+    if (set != null ? !whole(set, 0) : !whole(amount, -1e6) || amount === 0) return sendJson(res, 400, { error: 'Enter a whole number, e.g. 50 or -20 (set: 0 or more).' });
+    const value = clans.adjust(moneyMatch[1], moneyMatch[2], set != null ? { set } : { amount }, problems);
+    return sendJson(res, 200, { [moneyMatch[2]]: value, value });
   }
 
+  // a team's upgrade level (admin): POST { name: 'dice', level: 0..2 }
+  const upMatch = pathname.match(/^\/api\/admin\/clans\/([\w-]+)\/upgrade$/);
+  if (upMatch && method === 'POST') {
+    if (!clans.TEAMS.some((c) => c.id === upMatch[1])) return sendJson(res, 404, { error: 'No such team.' });
+    let body;
+    try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    const r = clans.setUpgrade(upMatch[1], String(body.name || ''), Number(body.level));
+    return r.error ? sendJson(res, 400, r) : sendJson(res, 200, r);
+  }
+  // board events: the editor saves the whole list; resolve rolls a choice's result on the server and applies it
+  if (pathname === '/api/admin/events' && method === 'GET') return sendJson(res, 200, boardEvents.all());
+  if (pathname === '/api/admin/events' && method === 'PUT') {
+    let body;
+    try { body = await readJson(req, 4 * 1024 * 1024); } catch { return sendJson(res, 400, { error: 'Not valid.' }); }
+    try { const d = boardEvents.save(body); live.emit('board'); return sendJson(res, 200, d); }
+    catch (e) { return sendJson(res, 400, { error: e.message }); }
+  }
+  // the shop: the editor saves the whole list; buy = the admin buys one item for a team (money, then the bag)
+  if (pathname === '/api/admin/shop' && method === 'GET') return sendJson(res, 200, boardShop.all());
+  if (pathname === '/api/admin/shop' && method === 'PUT') {
+    let body;
+    try { body = await readJson(req, 1024 * 1024); } catch { return sendJson(res, 400, { error: 'Not valid.' }); }
+    try { const d = boardShop.save(body); live.emit('board'); return sendJson(res, 200, d); }
+    catch (e) { return sendJson(res, 400, { error: e.message }); }
+  }
+  if (pathname === '/api/admin/shop/buy' && method === 'POST') {
+    let body;
+    try { body = await readJson(req, 1024); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    const r = boardShop.buy(String(body.team || ''), String(body.item || ''), clans, problems, String(body.on || ''));
+    if (!r.error) live.emit('board');   // stock changed
+    return sendJson(res, r.error ? 400 : 200, r);
+  }
+  // a global event from the Admin page, for every team at once: { item } into every bag (shields still block a debuff),
+  // { money } to every team (- takes), or { clear: true } = end every block (curse / sandstorm) now
+  if (pathname === '/api/admin/global' && method === 'POST') {
+    let body;
+    try { body = await readJson(req, 4096); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    const blocked = [];
+    let changed = 0;
+    for (const t of clans.TEAMS) {
+      if (body.item) { const r = clans.putItem(t.id, body.item); if (r.error) return sendJson(res, 400, r); if (r.blocked) blocked.push(t.name); else changed++; }
+      else if (body.money != null) { clans.addMoney(t.id, Math.round(Number(body.money) || 0), problems); changed++; }
+      else if (body.clear) { for (const e of clans.inventoryOf(t.id).filter((x) => x.effect === 'curse')) { clans.removeItem(t.id, e.uid); changed++; } }
+      else return sendJson(res, 400, { error: 'Nothing to do.' });
+    }
+    return sendJson(res, 200, { ok: true, teams: changed, blocked });
+  }
+  if (pathname === '/api/admin/events/resolve' && method === 'POST') {
+    let body;
+    try { body = await readJson(req, 4096); } catch { return sendJson(res, 400, { error: 'Bad request.' }); }
+    const r = boardEvents.resolve({ event: String(body.event || ''), choice: Number(body.choice), team: String(body.team || ''), dry: !!body.dry }, clans, problems);
+    return sendJson(res, r.error ? 400 : 200, r);
+  }
   // a team's inventory (admin): POST { item } adds (no uid) or changes (uid); POST /remove { uid }
   const invMatch = pathname.match(/^\/api\/admin\/clans\/([\w-]+)\/inventory(\/remove)?$/);
   if (invMatch && method === 'POST') {

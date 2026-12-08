@@ -1,0 +1,53 @@
+{
+ "items": [
+  {
+   "id": "defence-card",
+   "name": "Defence Card",
+   "pic": "uploads/2ea7b17f449ee4a2e101a24f91ac9883.webp",
+   "price": 50,
+   "desc": "การ์ดป้องกัน: เมื่อทีมของน้องโดนดีบัฟ (เช่น พายุทราย หรือคำสาปฟาโรห์) การ์ดใบนี้จะรับไว้แทน แล้วหายไป",
+   "kind": "item",
+   "stock": "",
+   "target": "self",
+   "effect": "shield",
+   "minutes": "",
+   "qty": 1
+  },
+  {
+   "id": "pharaoh-curse",
+   "name": "Pharaoh's Curse",
+   "pic": "uploads/53345504d8c2c23c935fb34cae4e8a10.webp",
+   "price": 80,
+   "desc": "คำสาปฟาโรห์: ทีมที่โดนสาปทำอะไรไม่ได้เลย 3 นาที (การ์ดป้องกันกันได้)",
+   "kind": "debuff",
+   "stock": "",
+   "target": "pick",
+   "effect": "curse",
+   "minutes": 3,
+   "qty": 1
+  },
+  {
+   "id": "dice-lucky",
+   "name": "Lucky Six",
+   "pic": "uploads/af74ec7b0fc4ea98ae237a85cb91e391.webp",
+   "price": 150,
+   "desc": "อัปเกรดลูกเต๋าถาวร: ออก 6 ได้บ่อยขึ้น (10%)",
+   "kind": "upgrade",
+   "stock": "",
+   "upgrade": "dice",
+   "level": 1
+  },
+  {
+   "id": "dice-proper",
+   "name": "Proper Die",
+   "pic": "uploads/0fc415213c69e0f2d40837be44e4f0e3.webp",
+   "price": 250,
+   "desc": "อัปเกรดลูกเต๋าถาวร: ทุกหน้ามีโอกาสออกเท่ากัน (ประมาณ 1 ใน 6)",
+   "kind": "upgrade",
+   "stock": "",
+   "upgrade": "dice",
+   "level": 2
+  }
+ ],
+ "updatedAt": "2026-12-08T17:32:54.079Z"
+}

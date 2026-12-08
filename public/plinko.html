@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <script src="/js/cursor.js"></script>
@@ -13,7 +13,7 @@
   :root { --bg: #0e1b26; --panel: #1a2c38; --panel2: #213743; --line: #2f4553; --mute: #8aa2b2; --txt: #e8f0f6; --green: #1fff20; --green2: #00c74d; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { background: var(--bg); color: var(--txt); font: 600 14px 'Outfit', sans-serif; cursor: var(--cur-arrow); display: flex; flex-direction: column; overflow: hidden; }
+  body { background: var(--bg) url(casino/plinko-bg.jpg) center / cover no-repeat; color: var(--txt); font: 600 14px 'Outfit', sans-serif; cursor: var(--cur-arrow); display: flex; flex-direction: column; overflow: hidden; }
   button { font: inherit; color: inherit; cursor: var(--cur-pointer, pointer); border: 0; }
   button:disabled { cursor: var(--cur-arrow); opacity: .5; }
 
@@ -54,7 +54,7 @@
   #go:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #008a35; }
   #msg { min-height: 20px; color: #ffb547; font-size: 13px; text-align: center; }
 
-  .stage { flex: 1; position: relative; background: var(--bg) url(casino/plinko-bg.jpg) center / cover no-repeat; min-width: 0; display: flex; align-items: center; justify-content: center; }
+  .stage { flex: 1; position: relative; background: var(--bg); min-width: 0; display: flex; align-items: center; justify-content: center; }
   canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .history { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; width: 62px; border-radius: 8px; overflow: hidden; }
   .history b { height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #1a0a00; animation: in .3s ease-out; }
@@ -94,9 +94,9 @@
 'use strict';
 const ROWS = 8, WAYS = [1, 8, 28, 56, 70, 56, 28, 8, 1];   // same as plinko.js
 const LEVELS = [
-  { bet: 20, pay: [40, 30, 26, 18, 10, 18, 26, 30, 40] },
-  { bet: 40, pay: [80, 60, 52, 36, 20, 36, 52, 60, 80] },
-  { bet: 60, pay: [100, 88, 78, 54, 30, 54, 78, 88, 100] },
+  { bet: 20, pay: [40, 30, 24, 21, 10, 21, 24, 30, 40] },
+  { bet: 40, pay: [80, 60, 48, 42, 20, 42, 48, 60, 80] },
+  { bet: 60, pay: [100, 88, 72, 63, 30, 63, 72, 88, 100] },
 ];
 const pct = (ways) => { const v = ways / 2.56; return (v < 1 ? v.toFixed(1) : Math.round(v * 10) / 10) + '%'; };   // ways out of 256
 const $ = (id) => document.getElementById(id);

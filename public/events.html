@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<script src="/js/cursor.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.png">
+<title>Events</title>
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  body { margin: 0; min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  header h1 { margin: 0 8px 0 0; font-size: 1.05rem; }
+  header .status { margin-left: auto; }
+  main { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: calc(100vh - 52px); }
+  #list { border-right: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 6px; background: var(--surface-2); }
+  .ev { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; border-radius: 8px; }
+  .ev[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .ev .thumb { flex: none; width: 30px; aspect-ratio: 3/4; border-radius: 4px; border: 1px solid var(--border); background: #141417 center/cover no-repeat; }
+  .ev .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .ev .pct { font: .78rem var(--font-mono); color: var(--muted); }
+  .ev.off .nm, .ev.off .pct { color: var(--muted); text-decoration: line-through; }
+  #form { padding: 18px 26px 80px; max-width: 980px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--muted); }
+  label > input, label > select, label > textarea { font: inherit; font-size: .95rem; color: var(--text); }
+  input, select, textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; color: var(--text); }
+  textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; font: .98rem/1.5 var(--font-ui); }
+  .grow { flex: 1; min-width: 220px; }
+  .pic { width: 120px; aspect-ratio: 3/4; border-radius: 8px; border: 1px dashed var(--border); background: #141417 center/cover no-repeat; display: grid; place-items: center; color: var(--muted); font-size: 2rem; }
+  .pic.has { border-style: solid; font-size: 0; }
+  h2 { font-size: 1rem; margin: 26px 0 10px; color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+  .choice { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; background: var(--surface); }
+  .choice > .top { display: flex; gap: 10px; align-items: flex-start; }
+  .choice > .top .n { font: 700 .8rem var(--font-mono); color: var(--accent); padding-top: 8px; }
+  .outcome { margin: 12px 0 0 26px; padding: 10px 12px; border-left: 2px solid var(--border); background: var(--surface-2); border-radius: 0 8px 8px 0; }
+  .outcome .top { display: flex; gap: 10px; align-items: flex-start; }
+  .outcome input.chance { width: 64px; text-align: right; }
+  .sum { margin: 8px 0 0 26px; font-size: .82rem; color: var(--muted); }
+  .sum.bad { color: #f87171; font-weight: 700; }
+  .fx { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+  .fx input.num { width: 76px; }
+  .fx .desc { flex: 1 1 100%; }
+  .fx .desc input { width: 100%; box-sizing: border-box; }
+  .add { border-style: dashed; color: var(--muted); }
+  .x { padding: 4px 9px; color: var(--muted); }
+  .x:hover { color: #f87171; border-color: #f87171; }
+  .msg { min-height: 1.2em; color: #f87171; font-size: .9rem; }
+  details { margin-top: 30px; }
+  details textarea { min-height: 260px; font: .82rem/1.4 var(--font-mono); }
+  .empty { color: var(--muted); padding: 30px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Events</h1>
+  <button class="primary" id="save" disabled>Save</button>
+  <span class="status" id="status" role="status">Loading…</span>
+  <a class="btn" href="board-control.html">Board control</a>
+</header>
+<main>
+  <nav id="list" aria-label="Events"></nav>
+  <section id="form"></section>
+</main>
+<script>
+// Edits data/events.json through GET / PUT /api/admin/events (the server checks everything again: events.js).
+const $ = (id) => document.getElementById(id);
+let key = ''; try { key = sessionStorage.getItem('adminKey') || ''; } catch {}
+let events = [], sel = 0, dirty = false;
+const TARGETS = [['self', 'This team'], ['others', 'Every other team'], ['all', 'Every team']];
+const BAG = {
+  sandstorm: { name: 'Sandstorm', kind: 'debuff', qty: 1, minutes: 1, effect: 'curse', desc: 'พายุทรายถล่ม! ทีมของน้องทำอะไรไม่ได้จนกว่าพายุจะสงบ', pic: '' },
+  curse: { name: "Pharaoh's Curse", kind: 'debuff', qty: 1, minutes: 3, effect: 'curse', desc: 'The pharaoh has cursed your team: nobody can write code until the curse ends.', pic: '' },
+  shield: { name: 'Shield', kind: 'item', qty: 1, minutes: '', effect: 'shield', desc: 'Used up by itself when a debuff hits your team: the debuff does nothing.', pic: '' },
+  blank: { name: '', kind: 'item', qty: 1, minutes: '', effect: '', desc: '', pic: '' },
+};
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (v != null) e.setAttribute(k, v); }
+  e.append(...kids.filter((k) => k != null));
+  return e;
+}
+function field(label, input, cls) { return el('label', { class: cls }, label, input); }
+// an input bound to obj[prop]; num = keep it a number ('' stays '')
+function bind(tag, obj, prop, attrs = {}, num) {
+  const { options, ...rest } = attrs;
+  const i = el(tag, rest);
+  if (options) for (const [v, t] of options) i.append(el('option', { value: v }, t));
+  i.value = obj[prop] ?? '';
+  i.oninput = () => { obj[prop] = num ? (i.value === '' ? '' : Number(i.value)) : i.value; touch(); };
+  return i;
+}
+function touch(redraw) { dirty = true; $('save').disabled = false; $('status').textContent = 'Not saved'; drawList(); if (redraw) drawForm(); else checkSums(); }
+const totalWeight = () => events.reduce((a, e) => a + Math.max(0, Number(e.weight) || 0), 0);
+
+function drawList() {
+  const list = $('list'); list.textContent = '';
+  const tot = totalWeight();
+  events.forEach((e, i) => {
+    const w = Math.max(0, Number(e.weight) || 0);
+    const b = el('button', { type: 'button', class: 'ev' + (w ? '' : ' off'), 'aria-current': String(i === sel), onclick: () => { sel = i; drawList(); drawForm(); } },
+      el('span', { class: 'thumb' }), el('span', { class: 'nm' }, e.name || 'Untitled'), el('span', { class: 'pct' }, tot ? `${Math.round(w / tot * 1000) / 10}%` : '0%'));
+    if (e.pic) b.firstChild.style.backgroundImage = `url("${e.pic}")`;
+    list.append(b);
+  });
+  list.append(el('button', { type: 'button', class: 'add', onclick: () => {
+    events.push({ id: '', name: 'New event', pic: '', weight: 1, story: '', choices: [{ label: '', outcomes: [{ chance: 100, result: '', effects: [] }] }] });
+    sel = events.length - 1; touch(true);
+  } }, '+ New event'));
+}
+
+function drawForm() {
+  const f = $('form'); f.textContent = '';
+  const e = events[sel];
+  if (!e) { f.append(el('p', { class: 'empty' }, 'No events yet. Press “+ New event”.')); return; }
+  const pic = el('div', { class: 'pic' + (e.pic ? ' has' : '') }, '?');
+  if (e.pic) pic.style.backgroundImage = `url("${e.pic}")`;
+  const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: '' });
+  file.onchange = async () => {
+    if (!file.files[0]) return;
+    const r = await fetch('api/upload', { method: 'POST', headers: { 'X-Admin-Key': key }, body: file.files[0] }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    if (r && r.ok) { e.pic = d.url; touch(true); } else $('msg').textContent = d.error || 'Upload failed.';
+  };
+  const tot = totalWeight(), w = Math.max(0, Number(e.weight) || 0);
+  const weight = bind('input', e, 'weight', { type: 'number', min: 0, step: 'any', style: 'width:90px' }, true);
+  const share = el('span', { class: 'pct', style: 'font-size:.82rem;color:var(--muted);padding-bottom:8px' }, `= ${tot ? Math.round(w / tot * 1000) / 10 : 0}% of event rolls`);
+  weight.addEventListener('input', () => { const t = totalWeight(); share.textContent = `= ${t ? Math.round(Math.max(0, Number(e.weight) || 0) / t * 1000) / 10 : 0}% of event rolls`; });
+  f.append(
+    el('div', { class: 'row' },
+      el('div', {}, pic, el('div', { class: 'row', style: 'margin-top:6px;gap:6px' },
+        el('button', { type: 'button', onclick: () => file.click() }, e.pic ? 'Change' : 'Picture'),
+        e.pic ? el('button', { type: 'button', class: 'x', onclick: () => { e.pic = ''; touch(true); } }, 'Remove') : null, file)),
+      el('div', { class: 'grow', style: 'display:flex;flex-direction:column;gap:12px' },
+        field('Event name', bind('input', e, 'name', { maxlength: 60 })),
+        el('div', { class: 'row' }, field('Chance (weight; 0 = never)', weight), share,
+          el('button', { type: 'button', class: 'x', style: 'margin-left:auto', onclick: () => { if (confirm(`Delete “${e.name}”?`)) { events.splice(sel, 1); sel = Math.max(0, sel - 1); touch(true); } } }, 'Delete event'))),
+    ),
+    el('h2', {}, 'Story'),
+    field('What the admin reads out first', bind('textarea', e, 'story', { rows: 4, maxlength: 3000 })),
+    el('h2', {}, 'Choices'),
+  );
+  e.choices.forEach((c, ci) => f.append(choiceBox(e, c, ci)));
+  f.append(el('button', { type: 'button', class: 'add', onclick: () => { e.choices.push({ label: '', outcomes: [{ chance: 100, result: '', effects: [] }] }); touch(true); } }, '+ Add choice'));
+  f.append(el('p', { class: 'msg', id: 'msg', role: 'alert' }));
+  // the whole file as JSON, for copying or bulk edits
+  const raw = el('textarea', { spellcheck: 'false' }); raw.value = JSON.stringify({ events }, null, 1);
+  f.append(el('details', {}, el('summary', {}, 'JSON (all events)'), raw,
+    el('button', { type: 'button', onclick: () => { try { const d = JSON.parse(raw.value); if (!Array.isArray(d.events)) throw new Error('needs { "events": [...] }'); events = d.events; sel = 0; touch(true); } catch (err) { alert('Not valid JSON: ' + err.message); } } }, 'Use this JSON')));
+  checkSums();
+}
+
+function choiceBox(e, c, ci) {
+  const box = el('div', { class: 'choice' },
+    el('div', { class: 'top' }, el('span', { class: 'n' }, String(ci + 1)),
+      field('Choice (the team hears this)', bind('textarea', c, 'label', { rows: 2, maxlength: 300 }), 'grow'),
+      e.choices.length > 1 ? el('button', { type: 'button', class: 'x', title: 'Remove this choice', onclick: () => { e.choices.splice(ci, 1); touch(true); } }, '×') : null));
+  c.outcomes.forEach((o, oi) => {
+    const fxs = el('div', {});
+    o.effects.forEach((fx, fi) => fxs.append(effectRow(o, fx, fi)));
+    box.append(el('div', { class: 'outcome' },
+      el('div', { class: 'top' },
+        field('Chance %', bind('input', o, 'chance', { type: 'number', min: 0, max: 100, step: 'any', class: 'chance', 'data-sum': ci }, true)),
+        field('Result (read out after the choice)', bind('textarea', o, 'result', { rows: 2, maxlength: 1000 }), 'grow'),
+        c.outcomes.length > 1 ? el('button', { type: 'button', class: 'x', title: 'Remove this result', onclick: () => { c.outcomes.splice(oi, 1); touch(true); } }, '×') : null),
+      fxs,
+      el('div', { class: 'row', style: 'margin-top:8px;gap:6px' },
+        el('button', { type: 'button', class: 'add', onclick: () => { o.effects.push({ type: 'item', target: 'self', item: { ...BAG.sandstorm } }); touch(true); } }, '+ Bag entry (debuff, buff, item)'),
+        el('button', { type: 'button', class: 'add', onclick: () => { o.effects.push({ type: 'money', target: 'self', amount: 0 }); touch(true); } }, '+ Money'))));
+  });
+  box.append(el('div', { class: 'sum', 'data-for': ci }),
+    el('button', { type: 'button', class: 'add', style: 'margin:8px 0 0 26px', onclick: () => { c.outcomes.push({ chance: 0, result: '', effects: [] }); touch(true); } }, '+ Add result (random)'));
+  return box;
+}
+
+function effectRow(o, fx, fi) {
+  const row = el('div', { class: 'fx' });
+  row.append(field('Who', bind('select', fx, 'target', { options: TARGETS })));
+  if (fx.type === 'money') {
+    row.append(field('Money (+ give, − take)', bind('input', fx, 'amount', { type: 'number', step: 1, class: 'num' }, true)));
+  } else {
+    const it = fx.item;
+    const preset = el('select', {}, el('option', { value: '' }, 'Ready-made…'), el('option', { value: 'sandstorm' }, 'Sandstorm (1 min, blocks)'), el('option', { value: 'curse' }, "Pharaoh's Curse (3 min, blocks)"), el('option', { value: 'shield' }, 'Shield'), el('option', { value: 'blank' }, 'Empty'));
+    preset.onchange = () => { if (preset.value) { fx.item = { ...BAG[preset.value] }; touch(true); } };
+    row.append(field('Bag entry', preset), field('Name', bind('input', it, 'name', { maxlength: 40, style: 'width:140px' })),
+      field('Kind', bind('select', it, 'kind', { options: [['debuff', 'Debuff'], ['buff', 'Buff'], ['item', 'Item']] })),
+      field('Does', bind('select', it, 'effect', { options: [['', 'Nothing (label only)'], ['curse', 'Blocks the whole site'], ['shield', 'Shield (eats a debuff)']] })),
+      field('Minutes (empty = no limit)', bind('input', it, 'minutes', { type: 'number', min: 0, step: 'any', class: 'num' }, true)),
+      field('Qty', bind('input', it, 'qty', { type: 'number', min: 1, max: 999, step: 1, class: 'num' }, true)),
+      field('What the team reads in its bag', bind('input', it, 'desc', { maxlength: 400 }), 'desc'));
+  }
+  row.append(el('button', { type: 'button', class: 'x', title: 'Remove this effect', onclick: () => { o.effects.splice(fi, 1); touch(true); } }, '×'));
+  return row;
+}
+
+// each choice's result chances must add up to 100
+function checkSums() {
+  const e = events[sel]; if (!e) return;
+  e.choices.forEach((c, ci) => {
+    const s = document.querySelector(`.sum[data-for="${ci}"]`); if (!s) return;
+    const sum = Math.round(c.outcomes.reduce((a, o) => a + (Number(o.chance) || 0), 0) * 1000) / 1000;
+    s.classList.toggle('bad', sum !== 100);
+    s.textContent = c.outcomes.length === 1 && sum === 100 ? 'Always this result.' : `Chances add up to ${sum}%${sum === 100 ? '' : ' (must be 100%)'}`;
+  });
+}
+
+async function save() {
+  const r = await fetch('api/admin/events', { method: 'PUT', headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ events }) }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  if (!r || !r.ok) { $('status').textContent = 'Not saved'; const m = $('msg'); if (m) m.textContent = (d && d.error) || 'Could not reach the server.'; else alert(d.error || 'Could not reach the server.'); return; }
+  events = d.events; dirty = false; $('save').disabled = true;
+  $('status').textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  drawList(); drawForm();
+}
+$('save').onclick = save;
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') { e.preventDefault(); if (dirty) save(); } });
+addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+
+(async () => {
+  const r = await fetch('api/admin/events', { headers: { 'X-Admin-Key': key }, cache: 'no-store' }).catch(() => null);
+  if (!r || r.status === 401) { $('status').textContent = ''; $('form').append(el('p', { class: 'empty' }, 'Log in on the Admin page first, then open Events from Board control.')); return; }
+  if (!r.ok) { $('status').textContent = 'Restart the server: it does not know events yet.'; return; }
+  events = (await r.json()).events;
+  $('status').textContent = 'Saved';
+  drawList(); drawForm();
+})();
+</script>
+</body>
+</html>

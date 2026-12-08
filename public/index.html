@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <script src="/js/cursor.js"></script>
@@ -474,6 +474,7 @@
 <script src="js/problem-view.js"></script>
 <script src="js/clan.js"></script>
 <script src="js/live.js"></script>
+<script src="js/curse.js"></script>
 <script src="js/special-watch.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -503,7 +504,7 @@ document.addEventListener('keydown', (e) => {
   const looks = [...document.querySelectorAll('#me-menu [data-look]')];
   const markLook = () => looks.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.look === BoardLook.mode())));
   looks.forEach((b) => b.addEventListener('click', () => { BoardLook.use(b.dataset.look); markLook(); }));
-  markLook();
+  addEventListener('DOMContentLoaded', markLook);   // BoardLook is defined in a later <script>; calling it here stopped this whole script
   const picks = [...document.querySelectorAll('#me-menu [data-pack]')];
   const mark = () => picks.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pack === Cursors.pack())));
   picks.forEach((b) => b.addEventListener('click', () => { Cursors.use(b.dataset.pack); mark(); }));

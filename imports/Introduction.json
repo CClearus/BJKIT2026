@@ -1,5 +1,5 @@
 {
-  "id": "p404d307075",
+  "createdAt": "2026-12-03T12:00:00.000Z",
   "number": "1",
   "name": "Introduction",
   "difficulty": "0",
@@ -13,11 +13,14 @@
   "timeLimit": 1,
   "memoryLimit": 64,
   "statement": "<i>\"น้อง ๆ ยังจำการเขียนโปรแกรมภาษา C ที่ได้เรียนตอนเทอมที่แล้วได้เหรอเปล่า เรามาลองดูกันในข้อทดสอบนี้เถอะ ถ้าไม่ได้ให้ไปทวนมาสักหน่อยนะ\"</i><p><br></p><p>ในระหว่างที่น้องกำลังเดินเข้าซาลูน น้องก็ได้ไปเจอประกาศรับสมัครจากรัฐบาลภาคะวะหน่วยสำรวจคาวบอย์และคาวเกิลหน้าไหม่ไปออกรับภารกิจต่าง ๆ โดยเพื่อที่ทดสอบว่าน้องทีความสามารถเพียงพอ น้องต้องทดสอบทักษะด้านยการคำนวนและการอ่าน โดยให้<br>บวกแลขสองตัว และ อ่านออกเสียงคำข้างล่างใบประกาศดัง ๆ&nbsp;</p><p><img src=\"uploads/9f2fa1c7851d1c3d8dfdc2326e4fa172.png\" alt=\"\" style=\"width: 80.4%; display: block; margin-left: auto; margin-right: auto\"><br></p><p><strike>ยังมีภาพวิชานี้ในเครื่องอยู่เลย&nbsp;\n<span>😭</span>\n<span>😭</span>\n<span>😭</span></strike>\n\n</p>",
-  "input": "<b>บรรทัดที่ 1:</b> จำนวนเต็ม&nbsp;<code>a</code><br><b>บรรทัดที่ 2:</b> จำนวนเต็ม&nbsp;<code>b</code>",
-  "output": "<b>บรรทัดที่ 1:</b> ผลบวกของ <code>a</code> และ <code>b</code><br><b>บรรทัดที่ 2:</b> <code>Welcome to ComCamp 2026, Cybering Saloon!!!</code>",
+  "input": "<b>บรรทัดที่ 1:</b> จำนวนเต็ม $a$<br><b>บรรทัดที่ 2:</b> จำนวนเต็ม $b$",
+  "output": "<b>บรรทัดที่ 1:</b> ผลบวกของ $a$ และ $b$<br><b>บรรทัดที่ 2:</b> <code>Welcome to ComCamp 2026, Cybering Saloon!!!</code>",
   "constraints": "<ul><li>$0 \\le a, b \\le 1000$</li></ul>",
   "hint": "<img src=\"uploads/9b4198903c8a34d4607860f6349b1d7c.jpg\" alt=\"\" style=\"width: 60%; display: block; margin-left: auto; margin-right: auto\"><p><br><br></p>",
+  "p1Hint": "<img src=\"uploads/76ecfdd18dc486d592c4f1cd37cdc826.jpg\" alt=\"\" style=\"width: 60%; display: block; margin-left: auto; margin-right: auto\"><p><br><br></p>",
+  "p2Hint": "<img src=\"uploads/2a6f902bf56bce6aacf3d807bd83c151.jpg\" alt=\"\" style=\"width: 60%; display: block; margin-left: auto; margin-right: auto\"><p><br><br></p>",
   "mode": "coop",
+  "node": "",
   "customScript": false,
   "shared": "",
   "p1Task": "<p>Player 1 รับตัวเลขและบวก <b>ไม่ต้องพิมพ์อะไร</b></p><ul><li>สร้างตัวแปร <code>int</code> ชื่อ <code>a</code>, <code>b</code> และ <code>sum</code> (ต้องใช้ชื่อนี้ เพราะ Player 2 จะใช้ <code>sum</code> ต่อ)</li><li>อ่าน <code>a</code> และ <code>b</code> ด้วย <code>scanf</code></li><li>เก็บผลบวกไว้ใน <code>sum</code></li></ul>",
@@ -26,8 +29,6 @@
   "p2Starter": "\n    \n    return 0;\n}\n",
   "p1Output": "<p>ว่าง ตอนตรวจ ระบบจะเอาค่า <code>sum</code> ของน้องไปเทียบเอง</p>",
   "p2Output": "<p>ผลบวก 1 บรรทัด ตามด้วยข้อความต้อนรับ 1 บรรทัด ตรงทุกตัวอักษร ตัวพิมพ์เล็ก-ใหญ่ตามโจทย์</p>",
-  "p1Hint": "<img src=\"uploads/76ecfdd18dc486d592c4f1cd37cdc826.jpg\" alt=\"\" style=\"width: 60%; display: block; margin-left: auto; margin-right: auto\"><p><br><br></p>",
-  "p2Hint": "<img src=\"uploads/2a6f902bf56bce6aacf3d807bd83c151.jpg\" alt=\"\" style=\"width: 60%; display: block; margin-left: auto; margin-right: auto\"><p><br><br></p>",
   "p1Samples": [],
   "p2Samples": [
     {
@@ -49,87 +50,7 @@
       "output": "30\nWelcome to ComCamp 2026, Cybering Saloon!!!"
     }
   ],
-  "createdAt": "2026-12-03T12:00:00.000Z",
-  "updatedAt": "2026-12-03T14:58:51.364Z",
-  "visible": true,
-  "tests": {
-    "team": [
-      {
-        "input": "3\n5\n",
-        "output": "8\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      },
-      {
-        "input": "10\n20\n",
-        "output": "30\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      },
-      {
-        "input": "0\n0\n",
-        "output": "0\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      },
-      {
-        "input": "1000\n1000\n",
-        "output": "2000\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      },
-      {
-        "input": "0\n7\n",
-        "output": "7\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      },
-      {
-        "input": "999\n1\n",
-        "output": "1000\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      }
-    ],
-    "p1": [
-      {
-        "input": "3\n5\n",
-        "output": "8\n"
-      },
-      {
-        "input": "10\n20\n",
-        "output": "30\n"
-      },
-      {
-        "input": "0\n0\n",
-        "output": "0\n"
-      },
-      {
-        "input": "1000\n1000\n",
-        "output": "2000\n"
-      },
-      {
-        "input": "0\n7\n",
-        "output": "7\n"
-      },
-      {
-        "input": "999\n1\n",
-        "output": "1000\n"
-      }
-    ],
-    "p2": [
-      {
-        "input": "3\n5\n",
-        "output": "8\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      },
-      {
-        "input": "10\n20\n",
-        "output": "30\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      },
-      {
-        "input": "0\n0\n",
-        "output": "0\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      },
-      {
-        "input": "1000\n1000\n",
-        "output": "2000\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      },
-      {
-        "input": "0\n7\n",
-        "output": "7\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      },
-      {
-        "input": "999\n1\n",
-        "output": "1000\nWelcome to ComCamp 2026, Cybering Saloon!!!\n"
-      }
-    ]
-  }
+  "id": "p404d307075",
+  "updatedAt": "2026-12-07T13:22:53.531Z",
+  "visible": true
 }
